@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 
 export interface File {
     _id: mongoose.Types.ObjectId;
-    userId: string; // UUID des Benutzers statt MongoDB ObjectId
+    userId: string;
     objectKey: string;
     originalName: string;
     mimeType: string;

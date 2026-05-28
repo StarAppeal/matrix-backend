@@ -42,7 +42,7 @@ export class WebsocketEventHandler {
             const { type, payload } = messageJson;
             logger.debug(`Received WebSocket message of type "${type}"`, { messageData: messageJson });
 
-            // emit only the payload — type is already captured in the event name
+
             this.webSocket.emit(type, payload);
         });
     }
