@@ -1,19 +1,15 @@
-FROM node:20-alpine AS builder
+FROM oven/bun:1 as builder
 WORKDIR /app
 
-COPY package*.json ./
-RUN npm install
+COPY package.json bun.lock ./
+RUN bun install
+
+FROM oven/bun:1
+WORKDIR /app
+
+COPY --from=builder /app/node_modules ./node_modules
 
 COPY . .
-RUN npm run build
-
-FROM node:20-alpine
-WORKDIR /app
-
-COPY package*.json ./
-RUN npm install --omit=dev
-
-COPY --from=builder /app/dist ./dist
 
 EXPOSE 3000
-CMD [ "node", "dist/index.js" ]
+CMD ["bun", "run", "src/index.ts"]
