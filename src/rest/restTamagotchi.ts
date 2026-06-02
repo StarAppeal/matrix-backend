@@ -64,15 +64,13 @@ export class RestTamagotchi {
             })
         );
 
+
+
         router.post(
-            "/sleep",
+            "/revive",
             asyncHandler(async (req, res) => {
                 const uuid = req.payload.uuid;
-                if (this.tamagotchiService.isBusy(uuid)) {
-                    return badRequest(res, "Pet is currently busy");
-                }
-
-                const payload = await this.tamagotchiService.sleep(uuid);
+                const payload = await this.tamagotchiService.revive(uuid);
                 return ok(res, payload);
             })
         );
