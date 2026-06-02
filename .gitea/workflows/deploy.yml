@@ -32,7 +32,7 @@ jobs:
 
   deploy:
     needs: build
-    uses: starappeal/deployment/.github/workflows/deploy.yml@main
+    uses: starappeal/deployment/.github/workflows/deploy.yml@5bd423f41254b8f1e55e16a89127ed4a212016a1
     with:
       service: backend
       deploy_path:  ${{ vars.DEPLOY_PATH }}
