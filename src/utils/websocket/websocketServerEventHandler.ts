@@ -22,6 +22,7 @@ export class WebsocketServerEventHandler {
             const user = await this.userService.getUserByUUID(request.payload.uuid);
 
             if (!user) {
+                logger.warn(`Rejected WebSocket connection: User with UUID ${request.payload.uuid} not found in database.`);
                 ws.terminate();
                 return;
             }
