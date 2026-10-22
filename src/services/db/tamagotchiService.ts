@@ -68,6 +68,7 @@ export class TamagotchiService {
     }
 
     public async revive(uuid: string): Promise<TamagotchiPayload> {
+        this._clearAnimationTimer(uuid);
         const pet = await this.getOrEvaluatePet(uuid);
         pet.hunger = 100;
         pet.happiness = 100;
@@ -86,6 +87,7 @@ export class TamagotchiService {
     }
 
     public async updateStats(uuid: string, stats: Partial<TamagotchiPayload>): Promise<TamagotchiPayload> {
+        this._clearAnimationTimer(uuid);
         const pet = await this.getOrEvaluatePet(uuid);
         
         if (stats.hunger !== undefined) pet.hunger = Math.min(100, Math.max(0, stats.hunger));
@@ -163,6 +165,7 @@ export class TamagotchiService {
     }
 
     public async sleep(uuid: string): Promise<TamagotchiPayload> {
+        this._clearAnimationTimer(uuid);
         const pet = await this.getOrEvaluatePet(uuid);
         if (pet.status === TamagotchiState.DEAD) return TamagotchiService.toPayload(pet);
 
@@ -218,9 +221,16 @@ export class TamagotchiService {
         }
     }
 
-    private _emitTransientAction(uuid: string, pet: ITamagotchi, transientStatus: TamagotchiState) {
+    private _clearAnimationTimer(uuid: string) {
         const existingTimer = this._activeAnimationTimers.get(uuid);
-        if (existingTimer) clearTimeout(existingTimer);
+        if (existingTimer) {
+            clearTimeout(existingTimer);
+            this._activeAnimationTimers.delete(uuid);
+        }
+    }
+
+    private _emitTransientAction(uuid: string, pet: ITamagotchi, transientStatus: TamagotchiState) {
+        this._clearAnimationTimer(uuid);
 
         appEventBus.emit(TAMAGOTCHI_STATE_UPDATED_EVENT, {
             uuid,
