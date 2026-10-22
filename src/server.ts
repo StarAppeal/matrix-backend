@@ -17,6 +17,7 @@ import { authLimiter, weatherLimiter, previewLimiter } from "./rest/middleware/r
 import { extractTokenFromCookie } from "./rest/middleware/extractTokenFromCookie";
 import { JwtAuthenticator } from "./utils/jwtAuthenticator";
 import { authenticateJwt } from "./rest/middleware/authenticateJwt";
+import { isAdmin } from "./rest/middleware/isAdmin";
 import { watchUserChanges } from "./db/models/userWatch";
 import { UserService } from "./services/db/UserService";
 import { disconnectFromDatabase } from "./services/db/database.service";
@@ -164,7 +165,7 @@ export class Server {
         this.app.use("/api/admin", _authenticateJwt, restAdmin.createRouter());
         this.app.use("/api/preview", _authenticateJwt, previewLimiter, restPreview.createRouter());
 
-        this.app.use("/api/websocket", _authenticateJwt, (req, res, next) => {
+        this.app.use("/api/websocket", _authenticateJwt, isAdmin(userService), (req, res, next) => {
             if (this.webSocketServer) {
                 const restWebSocket = new RestWebSocket(this.webSocketServer);
                 restWebSocket.createRouter()(req, res, next);
