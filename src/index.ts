@@ -77,6 +77,7 @@ async function bootstrap() {
 
     const imageHttpClient = new HttpClient({
         timeout: 10000,
+        maxRedirects: 0,
     });
 
     const cacheService = new CacheService();
