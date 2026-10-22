@@ -20,6 +20,9 @@ export class MusicPollingService implements IUserPollingService {
 
         logger.info(`Starting Music polling service for user ${uuid}`);
 
+        // Invalidate cache on new subscription so the current track is immediately emitted
+        this.userStateCache.delete(uuid);
+
         const poll = async () => {
             if (!this.activePolls.has(uuid)) return;
 
@@ -57,6 +60,10 @@ export class MusicPollingService implements IUserPollingService {
         }
 
         const currentState = await this.musicApiService.getCurrentlyPlaying(user.lastFmUsername);
+
+        // Check if polling was cancelled while awaiting Last.fm
+        if (!this.activePolls.has(uuid)) return;
+
         const lastState = this.userStateCache.get(uuid);
 
         if (this._hasStateChanged(lastState, currentState)) {
