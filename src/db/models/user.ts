@@ -40,7 +40,7 @@ export interface UserConfig {
 
 export interface MatrixState {
     global: {
-        mode: "image" | "text" | "idle" | "music" | "clock" | "game_of_life";
+        mode: "image" | "text" | "idle" | "music" | "clock" | "game_of_life" | "tamagotchi";
         brightness: number;
     };
     text: {
@@ -70,7 +70,7 @@ export interface MatrixState {
 const matrixStateSchema = new Schema(
     {
         global: {
-            mode: { type: String, enum: ["image", "text", "idle", "music", "clock", "game_of_life"], default: "idle" },
+            mode: { type: String, enum: ["image", "text", "idle", "music", "clock", "game_of_life", "tamagotchi"], default: "idle" },
             brightness: { type: Number, min: 0, max: 100, default: 50 },
         },
         text: {
@@ -164,10 +164,19 @@ userSchema.virtual("id").get(function (this: mongoose.Document & IUser) {
     return (this._id as mongoose.Types.ObjectId)?.toHexString() ?? this._id;
 });
 
+/**
+ * Checks whether a given string is already a valid bcrypt hash.
+ * Used as an idempotent safety net to avoid double-hashing passwords.
+ */
 function isBcryptHash(value: unknown): boolean {
     return typeof value === "string" && /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(value);
 }
 
+/**
+ * Safety-net hashing function for Mongoose models.
+ * REST controllers (auth, restUser, restAdmin) hash passwords before passing them to UserService,
+ * but these pre-hooks ensure that any plain password is safely hashed if not already hashed.
+ */
 async function hashIfNeeded(next: (error?: mongoose.CallbackError) => void, user: IUser) {
     if (!user.isModified?.("password")) return next();
     if (isBcryptHash(user.password)) return next();
