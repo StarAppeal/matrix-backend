@@ -52,7 +52,7 @@ export class RestStorage {
                 const userId = req.payload.uuid;
                 const objectKey = req.params[0];
 
-                if (!objectKey || !objectKey.startsWith(`user-${userId}`)) {
+                if (!objectKey || !objectKey.startsWith(`user-${userId}/`)) {
                     return forbidden(res);
                 }
 

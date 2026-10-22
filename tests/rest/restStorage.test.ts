@@ -130,6 +130,16 @@ describe("RestStorage", () => {
             expect(mockS3Service.getSignedDownloadUrl).not.toHaveBeenCalled();
         });
 
+        it("should return 403 Forbidden on path-prefix collision without trailing slash", async () => {
+            const objectKey = `user-${requestingUserUUID}-extra/secret.txt`;
+
+            await request(app)
+                .get(`/storage/files/${encodeURIComponent(objectKey)}/url?variant=original`)
+                .expect(403);
+
+            expect(mockS3Service.getSignedDownloadUrl).not.toHaveBeenCalled();
+        });
+
         it("should return 404 Not Found if the file does not exist", async () => {
             const objectKey = `user-${requestingUserUUID}/non-existent.jpg`;
             mockS3Service.getSignedDownloadUrl.mockRejectedValue({ name: "NoSuchKey" });
