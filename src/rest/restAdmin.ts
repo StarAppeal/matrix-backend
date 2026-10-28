@@ -5,6 +5,7 @@ import { v, validateBody, validateParams } from "./middleware/validate";
 import { badRequest, created, notFound, ok } from "./utils/responses";
 import { isAdmin } from "./middleware/isAdmin";
 import { UserService } from "../services/db/UserService";
+import { UsernameTakenError } from "../services/db/errors";
 import { ExtendedWebSocketServer } from "../websocket";
 import { JwtAuthenticator } from "../utils/jwtAuthenticator";
 import { PasswordUtils } from "../utils/passwordUtils";
@@ -111,8 +112,15 @@ export class RestAdmin {
                     location,
                 };
 
-                const result = await this.userService.createUser(newUser);
-                return created(res, { user: result });
+                try {
+                    const result = await this.userService.createUser(newUser);
+                    return created(res, { user: result });
+                } catch (error: unknown) {
+                    if (error instanceof UsernameTakenError) {
+                        return badRequest(res, "Username already exists", { field: "username", code: "USERNAME_TAKEN" });
+                    }
+                    throw error;
+                }
             })
         );
 

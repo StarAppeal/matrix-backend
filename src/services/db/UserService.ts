@@ -1,5 +1,6 @@
 import { CreateUserPayload, IUser, UserModel } from "../../db/models/user";
 import logger from "../../utils/logger";
+import { UsernameTakenError } from "./errors";
 
 interface MongooseError extends Error {
     code?: number;
@@ -7,11 +8,29 @@ interface MongooseError extends Error {
     name: string;
 }
 
+function isDuplicateNameError(error: unknown): boolean {
+    const mongoError = error as MongooseError;
+    return mongoError?.code === 11000 && !!mongoError.keyPattern?.name;
+}
+
+async function translateDuplicateName<T>(operation: () => Promise<T>): Promise<T> {
+    try {
+        return await operation();
+    } catch (error: unknown) {
+        if (isDuplicateNameError(error)) {
+            throw new UsernameTakenError();
+        }
+        throw error;
+    }
+}
+
 export class UserService {
     public async updateUserById(id: string, user: Partial<IUser>): Promise<IUser | null> {
-        return await UserModel.findByIdAndUpdate(id, user, {
-            new: true,
-        }).exec();
+        return await translateDuplicateName(() =>
+            UserModel.findByIdAndUpdate(id, user, {
+                new: true,
+            }).exec()
+        );
     }
 
     public async updateUserByUUID(uuid: string, updates: Partial<IUser>): Promise<IUser | null> {
@@ -38,6 +57,10 @@ export class UserService {
         return await UserModel.findOne({ name, isDeleted: { $ne: true } }).collation({ locale: "en", strength: 2 }).exec();
     }
 
+    public async getUserAuthByUUID(uuid: string): Promise<IUser | null> {
+        return await UserModel.findOne({ uuid, isDeleted: { $ne: true } }).select("+password").exec();
+    }
+
     public async getUserAuthByName(name: string): Promise<IUser | null> {
         return await UserModel.findOne({ name, isDeleted: { $ne: true } }).collation({ locale: "en", strength: 2 }).select("+password").exec();
     }
@@ -53,6 +76,10 @@ export class UserService {
         } catch (error: unknown) {
             const mongoError = error as MongooseError;
 
+            if (isDuplicateNameError(error)) {
+                throw new UsernameTakenError();
+            }
+
             if (mongoError.code === 11000 && mongoError.keyPattern?.uuid) {
                 throw new Error("User with that uuid already exists");
             }
@@ -67,7 +94,12 @@ export class UserService {
     }
 
     public async existsUserByName(name: string): Promise<boolean> {
-        return (await UserModel.countDocuments({ name, isDeleted: { $ne: true } })) > 0;
+        return (
+            (await UserModel.countDocuments({ name, isDeleted: { $ne: true } }).collation({
+                locale: "en",
+                strength: 2,
+            })) > 0
+        );
     }
 
     public async clearLastFmUsernameByUUID(uuid: string): Promise<IUser | null> {
@@ -83,11 +115,13 @@ export class UserService {
     }
 
     public async restoreUser(id: string): Promise<IUser | null> {
-        return await UserModel.findByIdAndUpdate(
-            id,
-            { $set: { isDeleted: false }, $unset: { deletedAt: 1 } },
-            { new: true }
-        ).exec();
+        return await translateDuplicateName(() =>
+            UserModel.findByIdAndUpdate(
+                id,
+                { $set: { isDeleted: false }, $unset: { deletedAt: 1 } },
+                { new: true }
+            ).exec()
+        );
     }
 
     public async countUsers(): Promise<number> {

@@ -37,6 +37,7 @@ export const createMockUserService = () => ({
     existsUserByName: vi.fn(),
     createUser: vi.fn(),
     getUserAuthByName: vi.fn(),
+    getUserAuthByUUID: vi.fn(),
     updateUserByUUID: vi.fn(),
     clearLastFmUsernameByUUID: vi.fn(),
 });

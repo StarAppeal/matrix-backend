@@ -1,6 +1,7 @@
 import "dotenv/config";
 import mongoose, { Schema, Document, CallbackError } from "mongoose";
 import { PasswordUtils } from "../../utils/passwordUtils";
+import logger from "../../utils/logger";
 
 export interface IUser extends Document {
     name: string;
@@ -163,6 +164,18 @@ const userSchema = new Schema(
     }
 );
 
+// Case-insensitive uniqueness (same collation as login) among non-deleted users. Soft-deleted
+// users are excluded so their names can be reused.
+userSchema.index(
+    { name: 1 },
+    {
+        name: "name_unique_active_ci",
+        unique: true,
+        collation: { locale: "en", strength: 2 },
+        partialFilterExpression: { isDeleted: false },
+    }
+);
+
 userSchema.virtual("id").get(function (this: mongoose.Document & IUser) {
     return (this._id as mongoose.Types.ObjectId)?.toHexString() ?? this._id;
 });
@@ -214,6 +227,13 @@ userSchema.pre("findOneAndUpdate", async function (next) {
 });
 
 export const UserModel = mongoose.model<IUser>("User", userSchema);
+
+// Index creation fails if the collection already holds duplicate names; make that visible.
+UserModel.on("index", (error?: Error) => {
+    if (error) {
+        logger.error(`Failed to build user indexes (duplicate user names in the collection?): ${error.message}`);
+    }
+});
 
 /**
  * Validates a client-supplied state against the schema without touching the DB.

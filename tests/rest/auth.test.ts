@@ -5,6 +5,7 @@ import { RestAuth } from "../../src/rest/auth";
 import { JwtAuthenticator } from "../../src/utils/jwtAuthenticator";
 import { PasswordUtils } from "../../src/utils/passwordUtils";
 import { createMockJwtAuthenticator, createMockUserService, createPublicTestApp } from "../helpers/testSetup";
+import { UsernameTakenError } from "../../src/services/db/errors";
 import crypto from "crypto";
 
 vi.mock("../../src/db/services/db/UserService", () => ({
@@ -114,6 +115,18 @@ describe("RestAuth", () => {
             expect(response.body.ok).toBe(false);
             expect(response.body.data.message).toBe("Username already exists");
             expect(response.body.data.details.field).toBe("username");
+            expect(response.body.data.details.code).toBe("USERNAME_TAKEN");
+        });
+
+        it("should return conflict when a parallel registration wins the unique index race", async () => {
+            mockUserService.existsUserByName.mockResolvedValue(false);
+            mockPasswordUtils.validatePassword.mockReturnValue({ valid: true });
+            mockPasswordUtils.hashPassword.mockResolvedValue("hashed");
+            mockCrypto.randomUUID.mockReturnValue("uuid-1");
+            mockUserService.createUser.mockRejectedValue(new UsernameTakenError());
+
+            const response = await request(app).post("/auth/register").send(validRegistrationData).expect(409);
+
             expect(response.body.data.details.code).toBe("USERNAME_TAKEN");
         });
 

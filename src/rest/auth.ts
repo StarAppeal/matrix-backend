@@ -7,6 +7,7 @@ import { asyncHandler } from "./middleware/asyncHandler";
 import { validateBody, v } from "./middleware/validate";
 import { ok, badRequest, unauthorized, created, conflict, notFound } from "./utils/responses";
 import { UserService } from "../services/db/UserService";
+import { UsernameTakenError } from "../services/db/errors";
 import { authenticateJwt } from "./middleware/authenticateJwt";
 import { extractTokenFromCookie } from "./middleware/extractTokenFromCookie";
 
@@ -71,8 +72,15 @@ export class RestAuth {
                     location,
                 };
 
-                const result = await this.userService.createUser(newUser);
-                return created(res, { user: result });
+                try {
+                    const result = await this.userService.createUser(newUser);
+                    return created(res, { user: result });
+                } catch (error: unknown) {
+                    if (error instanceof UsernameTakenError) {
+                        return conflict(res, "Username already exists", { field: "username", code: "USERNAME_TAKEN" });
+                    }
+                    throw error;
+                }
             })
         );
 

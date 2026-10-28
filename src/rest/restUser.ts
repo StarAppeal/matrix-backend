@@ -4,6 +4,7 @@ import { asyncHandler } from "./middleware/asyncHandler";
 import { v, validateBody, validateParams } from "./middleware/validate";
 import { badRequest, notFound, ok } from "./utils/responses";
 import { isAdmin } from "./middleware/isAdmin";
+import { passwordChangeLimiter } from "./middleware/rateLimit";
 import { UserService } from "../services/db/UserService";
 import { MatrixState, validateMatrixState } from "../db/models/user";
 import logger from "../utils/logger";
@@ -133,12 +134,15 @@ export class RestUser {
 
         router.put(
             "/me/password",
+            passwordChangeLimiter,
             validateBody({
+                currentPassword: { required: true, validator: v.isString({ nonEmpty: true }) },
                 password: { required: true, validator: v.isString({ nonEmpty: true, min: 8 }) },
                 passwordConfirmation: { required: true, validator: v.isString({ nonEmpty: true, min: 8 }) },
             }),
             asyncHandler(async (req, res) => {
-                const { password, passwordConfirmation } = req.body as {
+                const { currentPassword, password, passwordConfirmation } = req.body as {
+                    currentPassword: string;
                     password: string;
                     passwordConfirmation: string;
                 };
@@ -150,6 +154,19 @@ export class RestUser {
                 const passwordValidation = PasswordUtils.validatePassword(password);
                 if (!passwordValidation.valid) {
                     return badRequest(res, passwordValidation.message ?? "Invalid password");
+                }
+
+                const user = await this.userService.getUserAuthByUUID(req.payload.uuid);
+                if (!user?.password) {
+                    return notFound(res, "User not found");
+                }
+
+                const currentPasswordValid = await PasswordUtils.comparePassword(currentPassword, user.password);
+                if (!currentPasswordValid) {
+                    return badRequest(res, "Aktuelles Passwort ist falsch", {
+                        field: "currentPassword",
+                        code: "INVALID_CURRENT_PASSWORD",
+                    });
                 }
 
                 const newPassword = await PasswordUtils.hashPassword(password);

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { UserModel } from "../../../src/db/models/user";
 import { UserService } from "../../../src/services/db/UserService";
+import { UsernameTakenError } from "../../../src/services/db/errors";
 import { connectToDatabase } from "../../../src/services/db/database.service";
 
 vi.mock("../../../src/services/db/database.service", () => ({
@@ -145,12 +146,51 @@ describe("UserService", () => {
         });
     });
 
+    describe("duplicate user names", () => {
+        const duplicateNameError = Object.assign(new Error("E11000 duplicate key"), {
+            code: 11000,
+            keyPattern: { name: 1 },
+        });
+
+        it("createUser should throw UsernameTakenError on a duplicate name", async () => {
+            mockedUserModel.create.mockRejectedValue(duplicateNameError);
+
+            await expect(userService.createUser({ name: "Alice" } as any)).rejects.toBeInstanceOf(UsernameTakenError);
+        });
+
+        it("updateUserById should throw UsernameTakenError on a duplicate name", async () => {
+            const exec = vi.fn().mockRejectedValue(duplicateNameError);
+            mockedUserModel.findByIdAndUpdate.mockReturnValue({ exec } as any);
+
+            await expect(userService.updateUserById("id", { name: "Alice" })).rejects.toBeInstanceOf(
+                UsernameTakenError
+            );
+        });
+
+        it("restoreUser should throw UsernameTakenError if the name was taken meanwhile", async () => {
+            const exec = vi.fn().mockRejectedValue(duplicateNameError);
+            mockedUserModel.findByIdAndUpdate.mockReturnValue({ exec } as any);
+
+            await expect(userService.restoreUser("id")).rejects.toBeInstanceOf(UsernameTakenError);
+        });
+
+        it("should not translate unrelated errors", async () => {
+            const exec = vi.fn().mockRejectedValue(new Error("boom"));
+            mockedUserModel.findByIdAndUpdate.mockReturnValue({ exec } as any);
+
+            await expect(userService.restoreUser("id")).rejects.toThrow("boom");
+        });
+    });
+
     describe("existsUserByName", () => {
         it("should return true if user exists", async () => {
+            const collation = vi.fn().mockResolvedValue(1);
             // @ts-ignore
-            mockedUserModel.countDocuments.mockReturnValue(1);
+            mockedUserModel.countDocuments.mockReturnValue({ collation });
 
             const result = await userService.existsUserByName("ExistingUser");
+
+            expect(collation).toHaveBeenCalledWith({ locale: "en", strength: 2 });
 
             expect(mockedUserModel.countDocuments).toHaveBeenCalledWith({
                 isDeleted: { $ne: true },
@@ -161,7 +201,7 @@ describe("UserService", () => {
 
         it("should return false if user does not exist", async () => {
             // @ts-ignore
-            mockedUserModel.countDocuments.mockReturnValue(0);
+            mockedUserModel.countDocuments.mockReturnValue({ collation: vi.fn().mockResolvedValue(0) });
 
             const result = await userService.existsUserByName("NonExistentUser");
 

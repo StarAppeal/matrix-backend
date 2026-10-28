@@ -403,6 +403,7 @@ describe("RestUser", () => {
 
     describe("PUT /me/password", () => {
         const validPasswordData = {
+            currentPassword: "oldpassword123",
             password: "newpassword123",
             passwordConfirmation: "newpassword123",
         };
@@ -418,17 +419,43 @@ describe("RestUser", () => {
             };
 
             vi.mocked(PasswordUtils.validatePassword).mockReturnValue({ valid: true });
+            vi.mocked(PasswordUtils.comparePassword).mockResolvedValue(true);
+            mockedUserService.getUserAuthByUUID.mockResolvedValue(mockUser);
             vi.mocked(PasswordUtils.hashPassword).mockResolvedValue("new-hashed-password");
             mockedUserService.updateUserByUUID.mockResolvedValue(mockUser);
 
             const response = await request(testEnv.app).put("/user/me/password").send(validPasswordData).expect(200);
 
             expect(response.body.data.message).toBe("Password changed successfully");
+            expect(PasswordUtils.comparePassword).toHaveBeenCalledWith("oldpassword123", "old-hashed-password");
             expect(PasswordUtils.validatePassword).toHaveBeenCalledWith("newpassword123");
             expect(PasswordUtils.hashPassword).toHaveBeenCalledWith("newpassword123");
             expect(mockedUserService.updateUserByUUID).toHaveBeenCalledWith(mockUser.uuid, {
                 password: "new-hashed-password",
             });
+        });
+
+        it("should reject a wrong current password without updating", async () => {
+            const { PasswordUtils } = await import("../../src/utils/passwordUtils");
+
+            vi.mocked(PasswordUtils.validatePassword).mockReturnValue({ valid: true });
+            vi.mocked(PasswordUtils.comparePassword).mockResolvedValue(false);
+            mockedUserService.getUserAuthByUUID.mockResolvedValue({ uuid: "test-user-uuid", password: "old-hash" });
+
+            const response = await request(testEnv.app).put("/user/me/password").send(validPasswordData).expect(400);
+
+            expect(response.body.data.details.code).toBe("INVALID_CURRENT_PASSWORD");
+            expect(mockedUserService.updateUserByUUID).not.toHaveBeenCalled();
+            expect(PasswordUtils.hashPassword).not.toHaveBeenCalled();
+        });
+
+        it("should return bad request for missing currentPassword", async () => {
+            const invalidData = { password: "newpassword123", passwordConfirmation: "newpassword123" };
+
+            const response = await request(testEnv.app).put("/user/me/password").send(invalidData).expect(400);
+
+            expect(response.body.data.details[0]).toContain("currentPassword");
+            expect(mockedUserService.updateUserByUUID).not.toHaveBeenCalled();
         });
 
         it("should return bad request when passwords don't match", async () => {
@@ -441,6 +468,7 @@ describe("RestUser", () => {
             mockedUserService.getUserByUUID.mockResolvedValue(mockUser);
 
             const invalidData = {
+                currentPassword: "oldpassword123",
                 password: "newpassword123",
                 passwordConfirmation: "differentpassword",
             };
@@ -471,7 +499,7 @@ describe("RestUser", () => {
         });
 
         it("should return bad request for missing password", async () => {
-            const invalidData = { passwordConfirmation: "newpassword123" };
+            const invalidData = { currentPassword: "oldpassword123", passwordConfirmation: "newpassword123" };
 
             const response = await request(testEnv.app).put("/user/me/password").send(invalidData).expect(400);
 
@@ -479,7 +507,7 @@ describe("RestUser", () => {
         });
 
         it("should return bad request for missing passwordConfirmation", async () => {
-            const invalidData = { password: "newpassword123" };
+            const invalidData = { currentPassword: "oldpassword123", password: "newpassword123" };
 
             const response = await request(testEnv.app).put("/user/me/password").send(invalidData).expect(400);
 
@@ -488,6 +516,7 @@ describe("RestUser", () => {
 
         it("should return bad request for short password", async () => {
             const invalidData = {
+                currentPassword: "oldpassword123",
                 password: "short",
                 passwordConfirmation: "short",
             };

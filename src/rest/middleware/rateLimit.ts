@@ -14,6 +14,14 @@ export const authLimiter = rateLimit({
     handler: onLimitReached,
 });
 
+export const passwordChangeLimiter = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: onLimitReached,
+});
+
 export const weatherLimiter = rateLimit({
     windowMs: 60_000,
     limit: 25,
