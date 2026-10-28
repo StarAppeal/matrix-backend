@@ -11,7 +11,7 @@ export class JwtAuthenticator {
         }
 
         try {
-            return jwt.verify(token, this.secret) as DecodedToken;
+            return jwt.verify(token, this.secret, { algorithms: ["HS256"] }) as DecodedToken;
         } catch (error) {
             logger.error("Error while verifying token:", error);
         }

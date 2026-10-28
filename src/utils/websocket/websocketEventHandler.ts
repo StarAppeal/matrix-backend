@@ -2,6 +2,10 @@ import { ExtendedWebSocket } from "../../interfaces/extendedWebsocket";
 import { getEventListeners, WebsocketEvent } from "./websocketCustomEvents/websocketEventUtils";
 import logger from "../../utils/logger";
 
+const MAX_MESSAGES_PER_WINDOW = 100;
+const RATE_WINDOW_MS = 10_000;
+const POLICY_VIOLATION_CLOSE_CODE = 1008;
+
 export class WebsocketEventHandler {
     constructor(
         private readonly webSocket: ExtendedWebSocket
@@ -33,15 +37,34 @@ export class WebsocketEventHandler {
     }
 
     public enableMessageEvent() {
+        // Only events that have a registered handler may be triggered by clients.
+        const allowedTypes = new Set(getEventListeners(this.webSocket).map((e) => e.event));
+        let windowStart = Date.now();
+        let messagesInWindow = 0;
+
         this.webSocket.on("message", (data) => {
+            const now = Date.now();
+            if (now - windowStart > RATE_WINDOW_MS) {
+                windowStart = now;
+                messagesInWindow = 0;
+            }
+            if (++messagesInWindow > MAX_MESSAGES_PER_WINDOW) {
+                logger.warn("WebSocket message rate limit exceeded, closing connection");
+                this.webSocket.close(POLICY_VIOLATION_CLOSE_CODE, "Rate limit exceeded");
+                return;
+            }
+
             const message = data.toString();
             const messageJson = this.validateMessage(message);
             if (!messageJson) {
                 return;
             }
             const { type, payload } = messageJson;
-            logger.debug(`Received WebSocket message of type "${type}"`, { messageData: messageJson });
-
+            if (typeof type !== "string" || !allowedTypes.has(type)) {
+                logger.warn("Ignoring WebSocket message with unknown type");
+                return;
+            }
+            logger.debug(`Received WebSocket message of type "${type}"`);
 
             this.webSocket.emit(type, payload);
         });

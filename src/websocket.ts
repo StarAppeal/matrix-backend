@@ -16,6 +16,8 @@ import { UserService } from "./services/db/UserService";
 import { JwtAuthenticator } from "./utils/jwtAuthenticator";
 import logger from "./utils/logger";
 
+const MAX_PAYLOAD_BYTES = 64 * 1024;
+
 export class ExtendedWebSocketServer {
     private readonly uuidClientMap = new Map<string, ExtendedWebSocket>();
 
@@ -31,6 +33,7 @@ export class ExtendedWebSocketServer {
 
         this._wss = new WebSocketServer({
             server,
+            maxPayload: MAX_PAYLOAD_BYTES,
             verifyClient: (info, callback) => verifyClient(info.req, jwtAuthenticator, callback),
         });
 

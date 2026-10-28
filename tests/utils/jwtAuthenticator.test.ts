@@ -45,7 +45,7 @@ describe("JwtAuthenticator", () => {
         (jwt.verify as any).mockReturnValue(payload);
 
         const res = auth.verifyToken("valid.jwt.token");
-        expect(jwt.verify).toHaveBeenCalledWith("valid.jwt.token", secret);
+        expect(jwt.verify).toHaveBeenCalledWith("valid.jwt.token", secret, { algorithms: ["HS256"] });
         expect(res).toEqual(payload);
     });
 

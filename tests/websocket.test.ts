@@ -75,6 +75,7 @@ describe("ExtendedWebSocketServer", () => {
         it("should create a new WebSocket.Server", () => {
             expect(WebSocketServer).toHaveBeenCalledWith({
                 server: mockHttpServer,
+                maxPayload: 64 * 1024,
                 verifyClient: expect.any(Function),
             });
         });
