@@ -11,7 +11,7 @@ const mockLookup = vi.mocked(lookup);
 
 import { RestPreview } from "../../src/rest/restPreview";
 import { TargetMode } from "../../src/services/imageService";
-import { createPublicTestApp } from "../helpers/testSetup";
+import { createPublicTestApp, createTestApp } from "../helpers/testSetup";
 import type { S3Service } from "../../src/services/s3Service";
 import type { ImageServiceFactory } from "../../src/services/imageService";
 
@@ -22,7 +22,7 @@ const parseBinary = (res: any, cb: (err: Error | null, body?: Buffer) => void) =
 };
 
 describe("RestPreview", () => {
-    let app: ReturnType<typeof createPublicTestApp>;
+    let app: ReturnType<typeof createTestApp>;
     let mockS3Service: { downloadToBuffer: ReturnType<typeof vi.fn> };
     let mockImageService: { toMatrixBinaryFrame: ReturnType<typeof vi.fn> };
     let mockImageServiceFactory: {
@@ -51,7 +51,7 @@ describe("RestPreview", () => {
             mockImageServiceFactory as unknown as ImageServiceFactory
         );
 
-        app = createPublicTestApp(restPreview.createRouter(), "/preview");
+        app = createTestApp(restPreview.createRouter(), "/preview", { uuid: "123", username: "u", id: "id-123" });
     });
 
     describe("GET /s3", () => {
@@ -77,14 +77,29 @@ describe("RestPreview", () => {
         });
 
         it("should return 404 if the S3 file does not exist", async () => {
-            mockS3Service.downloadToBuffer.mockResolvedValue(null);
+            mockS3Service.downloadToBuffer.mockRejectedValue(Object.assign(new Error("nope"), { name: "NoSuchKey" }));
 
             const response = await request(app)
                 .get("/preview/s3")
-                .query({ mode: "image", s3_key: "missing.png" })
+                .query({ mode: "image", s3_key: "user-123/missing.png" })
                 .expect(404);
 
             expect(response.body.data.message).toBe("S3 File not found");
+        });
+
+        it("should return 403 for an S3 key of another user", async () => {
+            await request(app)
+                .get("/preview/s3")
+                .query({ mode: "image", s3_key: "user-456/secret.png" })
+                .expect(403);
+
+            expect(mockS3Service.downloadToBuffer).not.toHaveBeenCalled();
+        });
+
+        it("should return 403 for a key without user prefix", async () => {
+            await request(app).get("/preview/s3").query({ mode: "image", s3_key: "missing.png" }).expect(403);
+
+            expect(mockS3Service.downloadToBuffer).not.toHaveBeenCalled();
         });
 
         it("should return 400 if required query params are missing", async () => {

@@ -84,16 +84,29 @@ describe("MatrixStateEventListener", () => {
         const stateHandler = eventBusListeners.get(COMMAND_SEND_STATE);
         const statePayload = {
             global: { mode: "image" },
-            image: { s3_key: "my-key.png", fit: "contain" },
+            image: { s3_key: "user-user-1/my-key.png", fit: "contain" },
         };
 
         await stateHandler!({ uuid: "user-1", state: statePayload });
 
         expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "STATE", statePayload);
-        expect(mockS3Service.downloadToBuffer).toHaveBeenCalledWith("my-key.png");
-        expect(mockImageServiceFactory.fromBuffer).toHaveBeenCalledWith(fakeBuffer, "my-key.png");
+        expect(mockS3Service.downloadToBuffer).toHaveBeenCalledWith("user-user-1/my-key.png");
+        expect(mockImageServiceFactory.fromBuffer).toHaveBeenCalledWith(fakeBuffer, "user-user-1/my-key.png");
         expect(mockImageService.toMatrixBinaryFrame).toHaveBeenCalledWith(TargetMode.ImageMode, 64, 64, "contain");
         expect(mockWss.sendBinary).toHaveBeenCalledWith("user-1", fakeBinary);
+    });
+
+    it("should not fetch S3 if the key belongs to another user", async () => {
+        mockWss.sendPayload.mockReturnValue(true);
+        const stateHandler = eventBusListeners.get(COMMAND_SEND_STATE);
+
+        await stateHandler!({
+            uuid: "user-1",
+            state: { global: { mode: "image" }, image: { s3_key: "user-user-2/secret.png", fit: "contain" } },
+        });
+
+        expect(mockS3Service.downloadToBuffer).not.toHaveBeenCalled();
+        expect(mockWss.sendBinary).not.toHaveBeenCalled();
     });
 
     it("should skip S3 fetch if oldState settings match newState settings", async () => {
@@ -102,7 +115,7 @@ describe("MatrixStateEventListener", () => {
 
         const statePayload = {
             global: { mode: "image" },
-            image: { s3_key: "my-key.png", fit: "contain" },
+            image: { s3_key: "user-user-1/my-key.png", fit: "contain" },
         };
 
         await stateHandler!({
@@ -127,11 +140,11 @@ describe("MatrixStateEventListener", () => {
 
         const oldState = {
             global: { mode: "image" },
-            image: { s3_key: "old-key.png", fit: "contain" },
+            image: { s3_key: "user-user-1/old-key.png", fit: "contain" },
         };
         const newState = {
             global: { mode: "image" },
-            image: { s3_key: "new-key.png", fit: "contain" },
+            image: { s3_key: "user-user-1/new-key.png", fit: "contain" },
         };
 
         await stateHandler!({
@@ -141,7 +154,7 @@ describe("MatrixStateEventListener", () => {
         });
 
         expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "STATE", newState);
-        expect(mockS3Service.downloadToBuffer).toHaveBeenCalledWith("new-key.png");
+        expect(mockS3Service.downloadToBuffer).toHaveBeenCalledWith("user-user-1/new-key.png");
         expect(mockWss.sendBinary).toHaveBeenCalledWith("user-1", fakeBinary);
     });
 });

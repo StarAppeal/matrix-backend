@@ -6,6 +6,7 @@ import { ImageServiceFactory, TargetMode } from "../../services/imageService";
 import { MatrixState } from "../../db/models/user";
 import { WebsocketOutboundType } from "../../utils/websocket/websocketCustomEvents/websocketOutboundType";
 import logger from "../../utils/logger";
+import { isKeyOwnedByUser } from "../../utils/s3Keys";
 
 export class MatrixStateEventListener extends BaseEventListener<{ uuid: string; state: MatrixState; oldState?: MatrixState }> {
     constructor(
@@ -32,6 +33,11 @@ export class MatrixStateEventListener extends BaseEventListener<{ uuid: string; 
                     logger.debug(`Image state hasn't changed for user ${uuid}, skipping S3 fetch and binary payload.`);
                     return;
                 }
+            }
+
+            if (!isKeyOwnedByUser(state.image.s3_key, uuid)) {
+                logger.warn(`Rejected S3 key not owned by user ${uuid}: ${state.image.s3_key}`);
+                return;
             }
 
             try {

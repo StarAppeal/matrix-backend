@@ -68,6 +68,18 @@ describe("MusicPollingService", () => {
             expect(mockedApiService.getCurrentlyPlaying).toHaveBeenCalledTimes(3);
         });
 
+        it("should keep polling after a transient error", async () => {
+            mockedUserService.getUserByUUID.mockRejectedValueOnce(new Error("db down"));
+            mockedApiService.getCurrentlyPlaying.mockResolvedValue({ isPlaying: false } as MusicState);
+
+            pollingService.startPollingForUser(mockUser.uuid);
+            await vi.advanceTimersByTimeAsync(0);
+            expect(mockedApiService.getCurrentlyPlaying).not.toHaveBeenCalled();
+
+            await vi.advanceTimersByTimeAsync(4000);
+            expect(mockedApiService.getCurrentlyPlaying).toHaveBeenCalledOnce();
+        });
+
         it("should stop polling if user has no lastFmUsername", async () => {
             const userWithoutLastFm = { ...mockUser};
             delete userWithoutLastFm.lastFmUsername;

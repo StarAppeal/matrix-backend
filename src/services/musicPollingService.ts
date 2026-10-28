@@ -26,7 +26,11 @@ export class MusicPollingService implements IUserPollingService {
         const poll = async () => {
             if (!this.activePolls.has(uuid)) return;
 
-            await this._pollUser(uuid);
+            try {
+                await this._pollUser(uuid);
+            } catch (error) {
+                logger.error(`Music polling failed for user ${uuid}, retrying on next tick:`, error);
+            }
 
             if (this.activePolls.has(uuid)) {
                 const timeoutId = setTimeout(poll, 4000);

@@ -40,7 +40,9 @@ export class PollingCoordinator {
             } else if (topic === "music") {
                 this.musicPollingService.startPollingForUser(uuid);
             } else if (topic === "tamagotchi") {
-                this.tamagotchiPollingService.startPollingForUser(uuid);
+                this.tamagotchiPollingService.startPollingForUser(uuid).catch((error: unknown) => {
+                    logger.error(`Failed to start Tamagotchi polling for user ${uuid}:`, error);
+                });
             } else {
                 logger.debug(`Unknown subscribe topic: ${topic}`);
             }

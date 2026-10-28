@@ -45,7 +45,7 @@ describe("PollingCoordinator", () => {
         } as unknown as Mocked<WeatherPollingService>;
 
         mockTamagotchiService = {
-            startPollingForUser: vi.fn(),
+            startPollingForUser: vi.fn().mockResolvedValue(undefined),
             stopPollingForUser: vi.fn(),
         } as unknown as Mocked<TamagotchiPollingService>;
 

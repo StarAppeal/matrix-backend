@@ -1,6 +1,7 @@
 import express from "express";
 import { asyncHandler } from "./middleware/asyncHandler";
-import { notFound } from "./utils/responses";
+import { forbidden, notFound } from "./utils/responses";
+import { isKeyOwnedByUser } from "../utils/s3Keys";
 import { validateQuery, v } from "./middleware/validate";
 import { blockUnsafeUrlQuery } from "./middleware/blockUnsafeUrlQuery";
 import { ImageFitMode, ImageServiceFactory, TargetMode } from "../services/imageService";
@@ -41,9 +42,18 @@ export class RestPreview {
             asyncHandler(async (req, res) => {
                 const { mode, s3_key, fit } = req.query as { mode: string; s3_key: string; fit?: string };
 
-                const buffer = await this.s3Service.downloadToBuffer(s3_key);
-                if (!buffer) {
-                    return notFound(res, "S3 File not found");
+                if (!isKeyOwnedByUser(s3_key, req.payload.uuid)) {
+                    return forbidden(res);
+                }
+
+                let buffer: Buffer;
+                try {
+                    buffer = await this.s3Service.downloadToBuffer(s3_key);
+                } catch (error: unknown) {
+                    if (error && typeof error === "object" && "name" in error && error.name === "NoSuchKey") {
+                        return notFound(res, "S3 File not found");
+                    }
+                    throw error;
                 }
                 const imageService = this.imageServiceFactory.fromBuffer(buffer, s3_key);
 

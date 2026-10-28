@@ -41,6 +41,10 @@ vi.mock("../src/services/db/database.service", () => ({
     disconnectFromDatabase: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock("../src/db/models/userWatch", () => ({
+    watchUserChanges: vi.fn(() => ({ close: vi.fn().mockResolvedValue(undefined) })),
+}));
+
 vi.mock("../src/websocket", () => ({
     ExtendedWebSocketServer: vi.fn().mockImplementation(() => {
         return {

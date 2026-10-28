@@ -61,6 +61,7 @@ interface ServerConfig {
 export class Server {
     public readonly app: Express;
     private httpServer: HttpServer | null = null;
+    private userWatch: { close: () => Promise<void> } | null = null;
     private webSocketServer: ExtendedWebSocketServer | null = null;
 
     constructor(
@@ -86,7 +87,7 @@ export class Server {
 
         await s3Service.ensureBucketExists();
 
-        watchUserChanges();
+        this.userWatch = watchUserChanges();
 
         this._setupMiddleware();
         this._setupRoutes(userService, jwtAuthenticator, s3Service, lastFmApiService, owmApiService, tamagotchiService);
@@ -114,6 +115,7 @@ export class Server {
 
     public async stop(): Promise<void> {
         logger.info("Shutting down server gracefully...");
+        await this.userWatch?.close();
         await disconnectFromDatabase();
         await new Promise<void>((resolve) => this.httpServer!.close(() => resolve()));
         this.webSocketServer?.closeServer();
