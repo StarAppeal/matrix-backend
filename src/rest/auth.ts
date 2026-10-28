@@ -2,7 +2,7 @@ import express from "express";
 import { JwtAuthenticator } from "../utils/jwtAuthenticator";
 import { PasswordUtils } from "../utils/passwordUtils";
 import { asyncHandler } from "./middleware/asyncHandler";
-import { validateBody, v } from "./middleware/validate";
+import { bodyOf, defineSchema, validateBody, v } from "./middleware/validate";
 import { ok, badRequest, unauthorized, created, conflict } from "./utils/responses";
 import { UserService } from "../services/db/UserService";
 import { createAccount } from "../services/accountService";
@@ -10,6 +10,19 @@ import { toTokenPayload } from "../utils/tokenPayload";
 import { authenticateJwt } from "./middleware/authenticateJwt";
 import { extractTokenFromCookie } from "./middleware/extractTokenFromCookie";
 import { AUTH_COOKIE_NAME, DAY_IN_MS, MONTH_IN_MS, SHORT_LIVED_TOKEN_TTL_MS } from "../config/constants";
+
+const registerSchema = defineSchema({
+    username: { required: true, validator: v.isString({ nonEmpty: true, min: 3 }) },
+    password: { required: true, validator: v.isString({ nonEmpty: true, min: 8 }) },
+    timezone: { required: true, validator: v.isString({ nonEmpty: true }) },
+    location: { required: true, validator: v.isLocation() },
+});
+
+const loginSchema = defineSchema({
+    username: { required: true, validator: v.isString({ nonEmpty: true }) },
+    password: { required: true, validator: v.isString({ nonEmpty: true }) },
+    stayLoggedIn: { required: false, validator: v.isBoolean() },
+});
 
 export class RestAuth {
     private readonly userService: UserService;
@@ -25,23 +38,9 @@ export class RestAuth {
 
         router.post(
             "/register",
-            validateBody({
-                username: { required: true, validator: v.isString({ nonEmpty: true, min: 3 }) },
-                password: { required: true, validator: v.isString({ nonEmpty: true, min: 8 }) },
-                timezone: { required: true, validator: v.isString({ nonEmpty: true }) },
-                location: { required: true, validator: v.isObject({ nonEmpty: true }) },
-            }),
+            validateBody(registerSchema),
             asyncHandler(async (req, res) => {
-                const { username, password, timezone, location } = req.body as {
-                    username: string;
-                    password: string;
-                    timezone: string;
-                    location: {
-                        name: string;
-                        lat: number;
-                        lon: number;
-                    };
-                };
+                const { username, password, timezone, location } = bodyOf(req, registerSchema);
 
                 const result = await createAccount(this.userService, {
                     username,
@@ -63,17 +62,9 @@ export class RestAuth {
 
         router.post(
             "/login",
-            validateBody({
-                username: { required: true, validator: v.isString({ nonEmpty: true }) },
-                password: { required: true, validator: v.isString({ nonEmpty: true }) },
-                stayLoggedIn: { required: false, validator: v.isBoolean() },
-            }),
+            validateBody(loginSchema),
             asyncHandler(async (req, res) => {
-                const { username, password, stayLoggedIn } = req.body as {
-                    username: string;
-                    password: string;
-                    stayLoggedIn: boolean;
-                };
+                const { username, password, stayLoggedIn } = bodyOf(req, loginSchema);
                 const user = await this.userService.getUserAuthByName(username);
 
                 if (!user) {

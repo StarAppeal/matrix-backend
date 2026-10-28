@@ -3,14 +3,27 @@ import { asyncHandler } from "./middleware/asyncHandler";
 import { forbidden, notFound } from "./utils/responses";
 import { isKeyOwnedByUser } from "../utils/s3Keys";
 import { isS3NotFoundError } from "../utils/s3Errors";
-import { validateQuery, v } from "./middleware/validate";
+import { defineSchema, queryOf, validateQuery, v } from "./middleware/validate";
 import { blockUnsafeUrlQuery } from "./middleware/blockUnsafeUrlQuery";
-import { ImageFitMode, ImageServiceFactory, TargetMode } from "../services/imageService";
+import { ImageFitMode, ImageService, ImageServiceFactory, TargetMode } from "../services/imageService";
 import { S3Service } from "../services/s3Service";
 import { MATRIX_HEIGHT, MATRIX_WIDTH } from "../config/constants";
 import { IMAGE_FIT_MODES } from "../db/models/user";
 
-const allowedPreviewModes = ["image", "music"] as const;
+const PREVIEW_MODES = ["image", "music"] as const;
+type PreviewMode = (typeof PREVIEW_MODES)[number];
+
+const s3PreviewSchema = defineSchema({
+    mode: { required: true, validator: v.isEnum(PREVIEW_MODES) },
+    s3_key: { required: true, validator: v.isString({ nonEmpty: true }) },
+    fit: { required: false, validator: v.isEnum(IMAGE_FIT_MODES) },
+});
+
+const urlPreviewSchema = defineSchema({
+    mode: { required: true, validator: v.isEnum(PREVIEW_MODES) },
+    url: { required: true, validator: v.isUrl() },
+    fit: { required: false, validator: v.isEnum(IMAGE_FIT_MODES) },
+});
 
 export class RestPreview {
     constructor(
@@ -18,13 +31,7 @@ export class RestPreview {
         private readonly imageServiceFactory: ImageServiceFactory
     ) {}
 
-    private async buildPreviewFrame(
-        mode: string,
-        fit: ImageFitMode | undefined,
-        imageService:
-            | ReturnType<ImageServiceFactory["fromBuffer"]>
-            | Awaited<ReturnType<ImageServiceFactory["fromUrl"]>>
-    ) {
+    private async buildPreviewFrame(mode: PreviewMode, fit: ImageFitMode | undefined, imageService: ImageService) {
         const targetMode = mode === "music" ? TargetMode.MusicMode : TargetMode.ImageMode;
         const fitMode = mode === "image" ? fit : undefined;
         if (fitMode === undefined) {
@@ -38,13 +45,9 @@ export class RestPreview {
 
         router.get(
             "/s3",
-            validateQuery({
-                mode: { required: true, validator: v.isEnum(allowedPreviewModes) },
-                s3_key: { required: true, validator: v.isString({ nonEmpty: true }) },
-                fit: { required: false, validator: v.isEnum(IMAGE_FIT_MODES) },
-            }),
+            validateQuery(s3PreviewSchema),
             asyncHandler(async (req, res) => {
-                const { mode, s3_key, fit } = req.query as { mode: string; s3_key: string; fit?: string };
+                const { mode, s3_key, fit } = queryOf(req, s3PreviewSchema);
 
                 if (!isKeyOwnedByUser(s3_key, req.payload.uuid)) {
                     return forbidden(res);
@@ -61,7 +64,7 @@ export class RestPreview {
                 }
                 const imageService = this.imageServiceFactory.fromBuffer(buffer, s3_key);
 
-                const frame = await this.buildPreviewFrame(mode, fit as ImageFitMode | undefined, imageService);
+                const frame = await this.buildPreviewFrame(mode, fit, imageService);
 
                 res.setHeader("Content-Type", "application/octet-stream");
                 res.send(frame);
@@ -70,17 +73,13 @@ export class RestPreview {
 
         router.get(
             "/url",
-            validateQuery({
-                mode: { required: true, validator: v.isEnum(allowedPreviewModes) },
-                url: { required: true, validator: v.isUrl() },
-                fit: { required: false, validator: v.isEnum(IMAGE_FIT_MODES) },
-            }),
+            validateQuery(urlPreviewSchema),
             blockUnsafeUrlQuery("url"),
             asyncHandler(async (req, res) => {
-                const { mode, url, fit } = req.query as { mode: string; url: string; fit?: string };
+                const { mode, url, fit } = queryOf(req, urlPreviewSchema);
 
                 const imageService = await this.imageServiceFactory.fromUrl(url);
-                const frame = await this.buildPreviewFrame(mode, fit as ImageFitMode | undefined, imageService);
+                const frame = await this.buildPreviewFrame(mode, fit, imageService);
 
                 res.setHeader("Content-Type", "application/octet-stream");
                 res.send(frame);

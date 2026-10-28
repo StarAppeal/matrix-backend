@@ -1,7 +1,7 @@
 import express from "express";
 import crypto from "crypto";
 import { asyncHandler } from "./middleware/asyncHandler";
-import { v, validateBody, validateParams } from "./middleware/validate";
+import { bodyOf, defineSchema, v, validateBody, validateParams } from "./middleware/validate";
 import { badRequest, conflict, created, notFound, ok } from "./utils/responses";
 import { isAdmin } from "./middleware/isAdmin";
 import { UserService } from "../services/db/UserService";
@@ -9,6 +9,7 @@ import { ExtendedWebSocketServer } from "../websocket/server";
 import { JwtAuthenticator } from "../utils/jwtAuthenticator";
 import { PasswordUtils } from "../utils/passwordUtils";
 import { createAccount } from "../services/accountService";
+import { IUser } from "../db/models/user";
 import { toTokenPayload } from "../utils/tokenPayload";
 import { TamagotchiService } from "../services/db/tamagotchiService";
 import { MONTH_IN_MS } from "../config/constants";
@@ -19,6 +20,36 @@ function generateRandomPassword(length = 12): string {
         .map((b) => chars[b % chars.length])
         .join("");
 }
+
+const createUserSchema = defineSchema({
+    username: { required: true, validator: v.isString({ nonEmpty: true, min: 3 }) },
+    password: { required: true, validator: v.isString({ nonEmpty: true, min: 8 }) },
+    timezone: { required: true, validator: v.isString({ nonEmpty: true }) },
+    location: { required: true, validator: v.isLocation() },
+    isAdmin: { required: false, validator: v.isBoolean() },
+    isVisible: { required: false, validator: v.isBoolean() },
+    canBeModified: { required: false, validator: v.isBoolean() },
+});
+
+const updateUserSchema = defineSchema({
+    name: { required: false, validator: v.isString({ nonEmpty: true, min: 3 }) },
+    timezone: { required: false, validator: v.isString({ nonEmpty: true }) },
+    location: { required: false, validator: v.isLocation() },
+    lastFmUsername: { required: false, validator: v.isString({ nonEmpty: true }) },
+});
+
+const updateConfigSchema = defineSchema({
+    isAdmin: { required: false, validator: v.isBoolean() },
+    isVisible: { required: false, validator: v.isBoolean() },
+    canBeModified: { required: false, validator: v.isBoolean() },
+});
+
+const updateStatsSchema = defineSchema({
+    hunger: { required: false, validator: v.isNumber() },
+    happiness: { required: false, validator: v.isNumber() },
+    hygiene: { required: false, validator: v.isNumber() },
+    energy: { required: false, validator: v.isNumber() },
+});
 
 export class RestAdmin {
     constructor(
@@ -64,15 +95,7 @@ export class RestAdmin {
 
         router.post(
             "/users",
-            validateBody({
-                username: { required: true, validator: v.isString({ nonEmpty: true, min: 3 }) },
-                password: { required: true, validator: v.isString({ nonEmpty: true, min: 8 }) },
-                timezone: { required: true, validator: v.isString({ nonEmpty: true }) },
-                location: { required: true, validator: v.isObject({ nonEmpty: true }) },
-                isAdmin: { required: false, validator: v.isBoolean() },
-                isVisible: { required: false, validator: v.isBoolean() },
-                canBeModified: { required: false, validator: v.isBoolean() },
-            }),
+            validateBody(createUserSchema),
             asyncHandler(async (req, res) => {
                 const {
                     username,
@@ -82,15 +105,7 @@ export class RestAdmin {
                     isAdmin: admin,
                     isVisible,
                     canBeModified,
-                } = req.body as {
-                    username: string;
-                    password: string;
-                    timezone: string;
-                    location: { name: string; lat: number; lon: number };
-                    isAdmin?: boolean;
-                    isVisible?: boolean;
-                    canBeModified?: boolean;
-                };
+                } = bodyOf(req, createUserSchema);
 
                 const result = await createAccount(this.userService, {
                     username,
@@ -127,27 +142,18 @@ export class RestAdmin {
         router.put(
             "/users/:id",
             validateParams({ id: { required: true, validator: v.isObjectId() } }),
-            validateBody({
-                name: { required: false, validator: v.isString({ nonEmpty: true, min: 3 }) },
-                timezone: { required: false, validator: v.isString({ nonEmpty: true }) },
-                location: { required: false, validator: v.isObject({ nonEmpty: true }) },
-                lastFmUsername: { required: false, validator: v.isString({ nonEmpty: true }) },
-            }),
+            validateBody(updateUserSchema),
             asyncHandler(async (req, res) => {
-                const { name, timezone, location, lastFmUsername } = req.body as {
-                    name?: string;
-                    timezone?: string;
-                    location?: { name: string; lat: number; lon: number };
-                    lastFmUsername?: string;
+                const { name, timezone, location, lastFmUsername } = bodyOf(req, updateUserSchema);
+
+                const updates: Partial<IUser> = {
+                    ...(name !== undefined && { name }),
+                    ...(timezone !== undefined && { timezone }),
+                    ...(location !== undefined && { location }),
+                    ...(lastFmUsername !== undefined && { lastFmUsername }),
                 };
 
-                const updates: Record<string, unknown> = {};
-                if (name !== undefined) updates.name = name;
-                if (timezone !== undefined) updates.timezone = timezone;
-                if (location !== undefined) updates.location = location;
-                if (lastFmUsername !== undefined) updates.lastFmUsername = lastFmUsername;
-
-                const user = await this.userService.updateUserById(req.params.id, updates as never);
+                const user = await this.userService.updateUserById(req.params.id, updates);
                 if (!user) return notFound(res, "User not found");
                 return ok(res, { user });
             })
@@ -156,24 +162,12 @@ export class RestAdmin {
         router.put(
             "/users/:id/config",
             validateParams({ id: { required: true, validator: v.isObjectId() } }),
-            validateBody({
-                isAdmin: { required: false, validator: v.isBoolean() },
-                isVisible: { required: false, validator: v.isBoolean() },
-                canBeModified: { required: false, validator: v.isBoolean() },
-            }),
+            validateBody(updateConfigSchema),
             asyncHandler(async (req, res) => {
                 const existing = await this.userService.getUserById(req.params.id);
                 if (!existing) return notFound(res, "User not found");
 
-                const {
-                    isAdmin: admin,
-                    isVisible,
-                    canBeModified,
-                } = req.body as {
-                    isAdmin?: boolean;
-                    isVisible?: boolean;
-                    canBeModified?: boolean;
-                };
+                const { isAdmin: admin, isVisible, canBeModified } = bodyOf(req, updateConfigSchema);
 
                 const config = {
                     isAdmin: admin ?? existing.config.isAdmin,
@@ -181,7 +175,7 @@ export class RestAdmin {
                     canBeModified: canBeModified ?? existing.config.canBeModified,
                 };
 
-                const user = await this.userService.updateUserById(req.params.id, { config } as never);
+                const user = await this.userService.updateUserById(req.params.id, { config });
                 return ok(res, { user });
             })
         );
@@ -196,7 +190,7 @@ export class RestAdmin {
                 const tempPassword = generateRandomPassword();
                 const hashedPassword = await PasswordUtils.hashPassword(tempPassword);
 
-                await this.userService.updateUserById(req.params.id, { password: hashedPassword } as never);
+                await this.userService.updateUserById(req.params.id, { password: hashedPassword });
 
                 return ok(res, { tempPassword });
             })
@@ -265,14 +259,9 @@ export class RestAdmin {
         router.put(
             "/tamagotchis/:uuid",
             validateParams({ uuid: { required: true, validator: v.isString() } }),
-            validateBody({
-                hunger: { required: false, validator: v.isNumber() },
-                happiness: { required: false, validator: v.isNumber() },
-                hygiene: { required: false, validator: v.isNumber() },
-                energy: { required: false, validator: v.isNumber() },
-            }),
+            validateBody(updateStatsSchema),
             asyncHandler(async (req, res) => {
-                const stats = req.body as { hunger?: number; happiness?: number; hygiene?: number; energy?: number };
+                const stats = bodyOf(req, updateStatsSchema);
                 const tamagotchi = await this.tamagotchiService.updateStats(req.params.uuid, stats);
                 return ok(res, { tamagotchi });
             })

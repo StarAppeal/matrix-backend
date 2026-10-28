@@ -11,11 +11,7 @@ export interface IUser extends Document {
     lastState?: MatrixState;
     lastFmUsername?: string;
     timezone: string;
-    location: {
-        name: string;
-        lat: number;
-        lon: number;
-    };
+    location: UserLocation;
     isDeleted: boolean;
     deletedAt?: Date;
 }
@@ -26,11 +22,17 @@ export interface CreateUserPayload {
     uuid: string;
     config: UserConfig;
     timezone: string;
-    location: {
-        name: string;
-        lat: number;
-        lon: number;
-    };
+    location: UserLocation;
+}
+
+export interface UserLocation {
+    name: string;
+    lat: number;
+    lon: number;
+}
+
+export function hasCoordinates(location: Partial<UserLocation> | null | undefined): location is UserLocation {
+    return Number.isFinite(location?.lat) && Number.isFinite(location?.lon);
 }
 
 export interface UserConfig {
@@ -241,4 +243,9 @@ export function validateMatrixState(lastState: unknown): string | null {
     return Object.values(error.errors)
         .map((e) => e.message)
         .join("; ");
+}
+
+export function parseMatrixState(lastState: unknown): { state: MatrixState } | { error: string } {
+    const error = validateMatrixState(lastState);
+    return error === null ? { state: lastState as MatrixState } : { error };
 }

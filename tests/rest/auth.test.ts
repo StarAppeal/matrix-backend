@@ -158,6 +158,9 @@ describe("RestAuth", () => {
             { field: "password", value: "short", message: "password" },
             { field: "timezone", value: "", message: "timezone" },
             { field: "location", value: "", message: "location" },
+            { field: "location", value: { name: "Berlin" }, message: "location must have a lat" },
+            { field: "location", value: { name: "", lat: 1, lon: 1 }, message: "location must have a non-empty name" },
+            { field: "location", value: { name: "x", lat: 1, lon: 200 }, message: "location must have a lon" },
         ])("should return bad request for invalid value in $field", async ({ field, value, message }) => {
             const response = await request(app)
                 .post("/auth/register")

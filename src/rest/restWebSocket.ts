@@ -1,9 +1,18 @@
 import express, { Router, Request, Response } from "express";
 import { ExtendedWebSocketServer } from "../websocket/server";
 import { asyncHandler } from "./middleware/asyncHandler";
-import { v, validateBody } from "./middleware/validate";
+import { bodyOf, defineSchema, v, validateBody } from "./middleware/validate";
 import { ok } from "./utils/responses";
 import { ExtendedWebSocket } from "../interfaces/extendedWebsocket";
+
+const broadcastSchema = defineSchema({
+    payload: { required: true, validator: v.isObject({ nonEmpty: true }) },
+});
+
+const sendMessageSchema = defineSchema({
+    payload: { required: true, validator: v.isObject({ nonEmpty: true }) },
+    users: { required: true, validator: v.isStringArray({ nonEmpty: true }) },
+});
 
 export class RestWebSocket {
     constructor(private webSocketServer: ExtendedWebSocketServer) {}
@@ -13,14 +22,9 @@ export class RestWebSocket {
 
         router.post(
             "/broadcast",
-            validateBody({
-                payload: {
-                    required: true,
-                    validator: v.isObject({ nonEmpty: true }),
-                },
-            }),
+            validateBody(broadcastSchema),
             asyncHandler(async (req: Request, res: Response) => {
-                const payload: string = JSON.stringify(req.body.payload);
+                const payload = JSON.stringify(bodyOf(req, broadcastSchema).payload);
                 this.webSocketServer.broadcast(payload);
                 return ok(res, { status: "OK" });
             })
@@ -28,24 +32,11 @@ export class RestWebSocket {
 
         router.post(
             "/send-message",
-            validateBody({
-                payload: {
-                    required: true,
-                    validator: v.isObject({ nonEmpty: true }),
-                },
-                users: {
-                    required: true,
-                    validator: (value) =>
-                        Array.isArray(value) &&
-                        value.length > 0 &&
-                        value.every((s) => typeof s === "string" && s.trim().length > 0)
-                            ? true
-                            : "must be a non-empty array of strings",
-                },
-            }),
+            validateBody(sendMessageSchema),
             asyncHandler(async (req: Request, res: Response) => {
-                const payload = JSON.stringify(req.body.payload);
-                const users: Array<string> = req.body.users;
+                const body = bodyOf(req, sendMessageSchema);
+                const payload = JSON.stringify(body.payload);
+                const users = body.users;
 
                 users.forEach((user) => this.webSocketServer.sendMessageToUser(user, payload));
 

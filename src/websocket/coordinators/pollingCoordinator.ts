@@ -8,6 +8,7 @@ import { WeatherPollingService } from "../../services/weatherPollingService";
 import { SubscriptionTopic } from "../events/subscriptionTopic";
 import { TamagotchiPollingService } from "../../services/tamagotchiPollingService";
 import logger from "../../utils/logger";
+import { hasCoordinates } from "../../db/models/user";
 import { Disposable, EventSubscriptions } from "../listeners/eventSubscriptions";
 
 export class PollingCoordinator implements Disposable {
@@ -26,7 +27,7 @@ export class PollingCoordinator implements Disposable {
     public register(): this {
         this.subscriptions.on(WEBSOCKET_CLIENT_DISCONNECTED, ({ uuid, user }) => {
             logger.info(`Cleaning up polling subscriptions for disconnected user ${uuid}`);
-            if (user?.location?.lat && user?.location?.lon) {
+            if (hasCoordinates(user?.location)) {
                 this.weatherPollingService.unsubscribeUser(uuid, user.location.lat, user.location.lon);
             }
             this.musicPollingService.stopPollingForUser(uuid);
@@ -36,7 +37,7 @@ export class PollingCoordinator implements Disposable {
         this.subscriptions.on(WEBSOCKET_SUBSCRIBE_REQUEST, ({ uuid, topic, user }) => {
             logger.debug(`Processing subscription request for user ${uuid} on topic ${topic}`);
             if (topic === SubscriptionTopic.WEATHER) {
-                if (user?.location?.lat && user?.location?.lon) {
+                if (hasCoordinates(user?.location)) {
                     this.weatherPollingService.subscribeUser(uuid, user.location.lat, user.location.lon);
                 } else {
                     logger.warn(`User ${uuid} has no location for weather subscription`);
@@ -55,7 +56,7 @@ export class PollingCoordinator implements Disposable {
         this.subscriptions.on(WEBSOCKET_UNSUBSCRIBE_REQUEST, ({ uuid, topic, user }) => {
             logger.debug(`Processing unsubscription request for user ${uuid} from topic ${topic}`);
             if (topic === SubscriptionTopic.WEATHER) {
-                if (user?.location?.lat && user?.location?.lon) {
+                if (hasCoordinates(user?.location)) {
                     this.weatherPollingService.unsubscribeUser(uuid, user.location.lat, user.location.lon);
                 }
             } else if (topic === SubscriptionTopic.MUSIC) {

@@ -180,6 +180,19 @@ describe("RestAdmin User Routes", () => {
             expect(response.body.data.details.code).toBe("USERNAME_TAKEN");
         });
 
+        it("rejects a location without valid coordinates before creating anything", async () => {
+            const response = await request(app)
+                .post("/api/admin/users")
+                .send({ ...validCreateBody, location: { name: "Berlin", lat: "52.5", lon: 13.4 } })
+                .expect(400);
+
+            expect(response.body.data).toEqual({
+                message: "Validation failed",
+                details: ["location must have a lat between -90 and 90"],
+            });
+            expect(mockUserService.existsUserByName).not.toHaveBeenCalled();
+        });
+
         it("returns 400 INVALID_PASSWORD_FORMAT for a weak password", async () => {
             mockPasswordUtils.validatePassword.mockReturnValue({ valid: false, message: "too weak" });
 

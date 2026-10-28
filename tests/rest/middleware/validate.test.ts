@@ -1,5 +1,12 @@
-import { describe, it, expect, vi } from "vitest";
-import { v, validateBody, validateParams, validateQuery } from "../../../src/rest/middleware/validate";
+import { describe, it, expect, expectTypeOf, vi } from "vitest";
+import {
+    bodyOf,
+    defineSchema,
+    v,
+    validateBody,
+    validateParams,
+    validateQuery,
+} from "../../../src/rest/middleware/validate";
 import { Types } from "mongoose";
 
 describe("v.isString", () => {
@@ -60,11 +67,53 @@ describe("v.isEnum", () => {
     });
 });
 
-describe("v.isArrayLength", () => {
-    it("checks the exact length", () => {
-        expect(v.isArrayLength(2)([1, 2])).toBe(true);
-        expect(v.isArrayLength(2)([1])).toBe("must be an array of length 2");
-        expect(v.isArrayLength(2)("not array")).toBe("must be an array of length 2");
+describe("v.isStringArray", () => {
+    it("accepts arrays of non-blank strings", () => {
+        expect(v.isStringArray()([])).toBe(true);
+        expect(v.isStringArray({ nonEmpty: true })(["a", "b"])).toBe(true);
+    });
+
+    it("rejects empty arrays when nonEmpty, blank strings and non-arrays", () => {
+        expect(v.isStringArray({ nonEmpty: true })([])).toBe("must be a non-empty array of strings");
+        expect(v.isStringArray()(["a", " "])).toBe("must be an array of strings");
+        expect(v.isStringArray()(["a", 1])).toBe("must be an array of strings");
+        expect(v.isStringArray()("a")).toBe("must be an array of strings");
+    });
+});
+
+describe("v.isLocation", () => {
+    it("accepts a location, including coordinates of 0", () => {
+        expect(v.isLocation()({ name: "Berlin", lat: 52.5, lon: 13.4 })).toBe(true);
+        expect(v.isLocation()({ name: "Null Island", lat: 0, lon: 0 })).toBe(true);
+    });
+
+    it.each([
+        ["not an object", "Berlin", "must be an object"],
+        ["missing name", { lat: 1, lon: 1 }, "must have a non-empty name"],
+        ["blank name", { name: " ", lat: 1, lon: 1 }, "must have a non-empty name"],
+        ["string lat", { name: "x", lat: "1", lon: 1 }, "must have a lat between -90 and 90"],
+        ["NaN lat", { name: "x", lat: Number.NaN, lon: 1 }, "must have a lat between -90 and 90"],
+        ["lat out of range", { name: "x", lat: 91, lon: 1 }, "must have a lat between -90 and 90"],
+        ["lon out of range", { name: "x", lat: 1, lon: -181 }, "must have a lon between -180 and 180"],
+    ])("rejects %s", (_name, value, message) => {
+        expect(v.isLocation()(value)).toBe(message);
+    });
+});
+
+describe("schema typing", () => {
+    it("infers required and optional fields from defineSchema", () => {
+        const schema = defineSchema({
+            name: { required: true, validator: v.isString() },
+            age: { required: false, validator: v.isNumber() },
+            mode: { required: true, validator: v.isEnum(["a", "b"]) },
+            location: { validator: v.isLocation() },
+        });
+        const req = { body: { name: "x", mode: "a" } } as any;
+
+        expectTypeOf(bodyOf(req, schema)).toEqualTypeOf<
+            { name: string; mode: "a" | "b" } & { age?: number; location?: { name: string; lat: number; lon: number } }
+        >();
+        expect(bodyOf(req, schema)).toBe(req.body);
     });
 });
 

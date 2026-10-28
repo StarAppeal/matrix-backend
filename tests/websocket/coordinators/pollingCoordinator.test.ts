@@ -85,6 +85,20 @@ describe("PollingCoordinator", () => {
     });
 
     describe("WEBSOCKET_SUBSCRIBE_REQUEST", () => {
+        it("subscribes to weather for a location on the equator and prime meridian", () => {
+            const handler = eventBusListeners.get(WEBSOCKET_SUBSCRIBE_REQUEST);
+            handler!({ uuid: "user-123", topic: "clock", user: { location: { name: "Null Island", lat: 0, lon: 0 } } });
+
+            expect(mockWeatherService.subscribeUser).toHaveBeenCalledWith("user-123", 0, 0);
+        });
+
+        it("does not subscribe to weather when coordinates are missing", () => {
+            const handler = eventBusListeners.get(WEBSOCKET_SUBSCRIBE_REQUEST);
+            handler!({ uuid: "user-123", topic: "clock", user: { location: { name: "Nowhere" } } });
+
+            expect(mockWeatherService.subscribeUser).not.toHaveBeenCalled();
+        });
+
         it("should start music polling when topic is music", () => {
             const handler = eventBusListeners.get(WEBSOCKET_SUBSCRIBE_REQUEST);
             handler!({ uuid: "user-123", topic: "music", user: {} });

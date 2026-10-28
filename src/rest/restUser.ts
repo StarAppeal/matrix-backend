@@ -1,16 +1,36 @@
 import express from "express";
 import { PasswordUtils } from "../utils/passwordUtils";
 import { asyncHandler } from "./middleware/asyncHandler";
-import { v, validateBody, validateParams } from "./middleware/validate";
+import { bodyOf, defineSchema, v, validateBody, validateParams } from "./middleware/validate";
 import { badRequest, notFound, ok } from "./utils/responses";
 import { isAdmin } from "./middleware/isAdmin";
 import { passwordChangeLimiter } from "./middleware/rateLimit";
 import { UserService } from "../services/db/UserService";
-import { MatrixState, validateMatrixState } from "../db/models/user";
+import { parseMatrixState } from "../db/models/user";
 import logger from "../utils/logger";
 import { LastFmApiService } from "../services/lastFmApiService";
 import { OwmApiService } from "../services/owmApiService";
 import { appEventBus, COMMAND_SEND_STATE } from "../utils/eventBus";
+
+const locationSchema = defineSchema({
+    name: { required: true, validator: v.isString({ nonEmpty: true }) },
+    lat: { required: true, validator: v.isNumber() },
+    lon: { required: true, validator: v.isNumber() },
+});
+
+const lastFmUsernameSchema = defineSchema({
+    username: { required: true, validator: v.isString({ nonEmpty: true }) },
+});
+
+const stateSchema = defineSchema({
+    lastState: { required: true, validator: v.isObject({ nonEmpty: true }) },
+});
+
+const passwordSchema = defineSchema({
+    currentPassword: { required: true, validator: v.isString({ nonEmpty: true }) },
+    password: { required: true, validator: v.isString({ nonEmpty: true, min: 8 }) },
+    passwordConfirmation: { required: true, validator: v.isString({ nonEmpty: true, min: 8 }) },
+});
 
 export class RestUser {
     private readonly userService: UserService;
@@ -48,13 +68,9 @@ export class RestUser {
 
         router.put(
             "/me/location",
-            validateBody({
-                name: { required: true, validator: v.isString({ nonEmpty: true }) },
-                lat: { required: true, validator: v.isNumber() },
-                lon: { required: true, validator: v.isNumber() },
-            }),
+            validateBody(locationSchema),
             asyncHandler(async (req, res) => {
-                const { name, lat, lon } = req.body as { name: string; lat: number; lon: number };
+                const { name, lat, lon } = bodyOf(req, locationSchema);
 
                 //TODO: probably not saving timezone in database anymore, refactor it to determine it when needed (I guess?)
                 const timezone = this.owmApiService.getTimezoneName(lat, lon);
@@ -71,11 +87,9 @@ export class RestUser {
 
         router.put(
             "/me/lastFmUsername",
-            validateBody({
-                username: { required: true, validator: v.isString({ nonEmpty: true }) },
-            }),
+            validateBody(lastFmUsernameSchema),
             asyncHandler(async (req, res) => {
-                const { username } = req.body as { username: string };
+                const { username } = bodyOf(req, lastFmUsernameSchema);
 
                 const isValid = await this.lastFmApiService.validateUsername(username);
                 if (!isValid) {
@@ -100,22 +114,16 @@ export class RestUser {
 
         router.put(
             "/me/state",
-            validateBody({
-                lastState: {
-                    required: true,
-                    validator: v.isObject({ nonEmpty: true }),
-                },
-            }),
+            validateBody(stateSchema),
             asyncHandler(async (req, res) => {
-                const { lastState } = req.body as { lastState: MatrixState };
-
-                const stateError = validateMatrixState(lastState);
-                if (stateError) {
-                    return badRequest(res, `Invalid state: ${stateError}`, {
+                const parsed = parseMatrixState(bodyOf(req, stateSchema).lastState);
+                if ("error" in parsed) {
+                    return badRequest(res, `Invalid state: ${parsed.error}`, {
                         field: "lastState",
                         code: "INVALID_STATE",
                     });
                 }
+                const lastState = parsed.state;
 
                 const user = await this.userService.getUserByUUID(req.payload.uuid);
                 if (!user) {
@@ -138,17 +146,9 @@ export class RestUser {
         router.put(
             "/me/password",
             passwordChangeLimiter,
-            validateBody({
-                currentPassword: { required: true, validator: v.isString({ nonEmpty: true }) },
-                password: { required: true, validator: v.isString({ nonEmpty: true, min: 8 }) },
-                passwordConfirmation: { required: true, validator: v.isString({ nonEmpty: true, min: 8 }) },
-            }),
+            validateBody(passwordSchema),
             asyncHandler(async (req, res) => {
-                const { currentPassword, password, passwordConfirmation } = req.body as {
-                    currentPassword: string;
-                    password: string;
-                    passwordConfirmation: string;
-                };
+                const { currentPassword, password, passwordConfirmation } = bodyOf(req, passwordSchema);
 
                 if (password !== passwordConfirmation) {
                     return badRequest(res, "Passwörter stimmen nicht überein");

@@ -1,6 +1,6 @@
 import { appEventBus, USER_UPDATED_EVENT, WEATHER_STATE_UPDATED_EVENT } from "../utils/eventBus";
 import { OwmApiService } from "./owmApiService";
-import { IUser } from "../db/models/user";
+import { hasCoordinates, IUser } from "../db/models/user";
 import logger from "../utils/logger";
 import { CurrentWeather } from "openweather-api-node";
 
@@ -123,7 +123,7 @@ export class WeatherPollingService {
 
         if (!oldKey) return;
 
-        if (!updatedUser.location?.lat || !updatedUser.location?.lon) {
+        if (!hasCoordinates(updatedUser.location)) {
             logger.info(`User ${uuid} has no location after update. Unsubscribing from weather.`);
             this._unsubscribeByKey(uuid, oldKey);
             return;

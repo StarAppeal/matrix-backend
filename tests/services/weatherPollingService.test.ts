@@ -134,6 +134,17 @@ describe("WeatherPollingService", () => {
             expect(typeof userUpdateListener).toBe("function");
         });
 
+        it("keeps the subscription for a user who moves to coordinates of 0", () => {
+            const unsubscribeSpy = vi.spyOn(pollingService as any, "_unsubscribeByKey");
+            const subscribeSpy = vi.spyOn(pollingService, "subscribeUser");
+            pollingService.subscribeUser("user-equator", BERLIN_COORDS.lat, BERLIN_COORDS.lon);
+
+            userUpdateListener({ uuid: "user-equator", location: { name: "Null Island", lat: 0, lon: 0 } } as IUser);
+
+            expect(unsubscribeSpy).toHaveBeenCalledOnce();
+            expect(subscribeSpy).toHaveBeenLastCalledWith("user-equator", 0, 0);
+        });
+
         it("should automatically move a user's subscription when their location changes", () => {
             const subscribeSpy = vi.spyOn(pollingService, "subscribeUser");
 
