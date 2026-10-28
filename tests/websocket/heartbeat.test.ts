@@ -1,36 +1,29 @@
-import {describe, it, expect, vi, beforeEach, afterEach} from "vitest";
-import {heartbeat} from "../../src/websocket/heartbeat";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { heartbeat } from "../../src/websocket/heartbeat";
 
 describe("heartbeat(wss)", () => {
     let consoleSpy: ReturnType<typeof vi.spyOn>;
 
     beforeEach(() => {
-        consoleSpy = vi.spyOn(console, "log").mockImplementation(() => {
-        });
+        consoleSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     });
 
     afterEach(() => {
         consoleSpy.mockRestore();
     });
 
-    function makeClient({
-                            isAlive,
-                            username,
-                        }: {
-        isAlive: boolean;
-        username: string;
-    }) {
+    function makeClient({ isAlive, username }: { isAlive: boolean; username: string }) {
         return {
             isAlive,
-            payload: {username},
+            payload: { username },
             ping: vi.fn(),
             terminate: vi.fn(),
         } as any;
     }
 
     it("terminated dead clients and pings alive ones, sets isAlive to false", () => {
-        const alive = makeClient({isAlive: true, username: "alive-user"});
-        const dead = makeClient({isAlive: false, username: "dead-user"});
+        const alive = makeClient({ isAlive: true, username: "alive-user" });
+        const dead = makeClient({ isAlive: false, username: "dead-user" });
 
         const wss = {
             clients: new Set<any>([alive, dead]),

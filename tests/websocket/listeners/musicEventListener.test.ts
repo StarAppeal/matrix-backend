@@ -20,7 +20,6 @@ describe("MusicEventListener", () => {
     let mockWss: Mocked<ExtendedWebSocketServer>;
     let mockImageServiceFactory: Mocked<ImageServiceFactory>;
     let mockImageService: any;
-    let listener: MusicEventListener;
 
     beforeEach(() => {
         vi.clearAllMocks();
@@ -39,7 +38,7 @@ describe("MusicEventListener", () => {
             fromUrl: vi.fn().mockResolvedValue(mockImageService),
         } as unknown as Mocked<ImageServiceFactory>;
 
-        listener = new MusicEventListener(mockWss, mockImageServiceFactory).register();
+        new MusicEventListener(mockWss, mockImageServiceFactory).register();
     });
 
     it("should register MUSIC_STATE_UPDATED_EVENT listener on init", () => {

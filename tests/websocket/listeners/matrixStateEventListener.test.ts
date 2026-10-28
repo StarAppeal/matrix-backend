@@ -22,7 +22,6 @@ describe("MatrixStateEventListener", () => {
     let mockS3Service: Mocked<S3Service>;
     let mockImageServiceFactory: Mocked<ImageServiceFactory>;
     let mockImageService: any;
-    let listener: MatrixStateEventListener;
 
     beforeEach(() => {
         vi.clearAllMocks();
@@ -45,7 +44,7 @@ describe("MatrixStateEventListener", () => {
             fromBuffer: vi.fn().mockReturnValue(mockImageService),
         } as unknown as Mocked<ImageServiceFactory>;
 
-        listener = new MatrixStateEventListener(mockWss, mockS3Service, mockImageServiceFactory).register();
+        new MatrixStateEventListener(mockWss, mockS3Service, mockImageServiceFactory).register();
     });
 
     it("should register COMMAND_SEND_STATE listener on init", () => {

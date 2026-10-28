@@ -19,12 +19,7 @@ vi.mock("@aws-sdk/client-s3", async (importOriginal) => {
 });
 
 import { S3Service, S3ClientConfig } from "../../src/services/s3Service";
-import {
-    S3Client,
-    PutObjectCommand,
-    DeleteObjectCommand,
-    HeadBucketCommand,
-} from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, DeleteObjectCommand, HeadBucketCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { File } from "../../src/db/models/file";
 
@@ -95,7 +90,7 @@ describe("S3Service", () => {
 
             await expect(s3Service.ensureBucketExists()).resolves.toBeUndefined();
 
-                expect(mockSend).toHaveBeenCalledWith(expect.any(HeadBucketCommand));
+            expect(mockSend).toHaveBeenCalledWith(expect.any(HeadBucketCommand));
         });
     });
 

@@ -11,7 +11,7 @@ const mockLookup = vi.mocked(lookup);
 
 import { RestPreview } from "../../src/rest/restPreview";
 import { TargetMode } from "../../src/services/imageService";
-import { createPublicTestApp, createTestApp } from "../helpers/testSetup";
+import { createTestApp } from "../helpers/testSetup";
 import type { S3Service } from "../../src/services/s3Service";
 import type { ImageServiceFactory } from "../../src/services/imageService";
 
@@ -88,10 +88,7 @@ describe("RestPreview", () => {
         });
 
         it("should return 403 for an S3 key of another user", async () => {
-            await request(app)
-                .get("/preview/s3")
-                .query({ mode: "image", s3_key: "user-456/secret.png" })
-                .expect(403);
+            await request(app).get("/preview/s3").query({ mode: "image", s3_key: "user-456/secret.png" }).expect(403);
 
             expect(mockS3Service.downloadToBuffer).not.toHaveBeenCalled();
         });

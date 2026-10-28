@@ -2,11 +2,9 @@ import { describe, it, expect } from "vitest";
 import request from "supertest";
 
 import { JwtTokenPropertiesExtractor } from "../../src/rest/jwtTokenPropertiesExtractor";
-// @ts-ignore
 import { createTestApp } from "../helpers/testSetup";
 
 describe("JwtTokenPropertiesExtractor", () => {
-
     describe("Standard Payload Extraction", () => {
         const standardPayload = {
             id: "test-user-id-123",
@@ -39,21 +37,24 @@ describe("JwtTokenPropertiesExtractor", () => {
             { endpoint: "id", expectedValue: edgeCasePayload.id },
             { endpoint: "username", expectedValue: edgeCasePayload.username },
             { endpoint: "uuid", expectedValue: edgeCasePayload.uuid },
-        ])("should handle $endpoint with edge case value '$expectedValue' gracefully", async ({ endpoint, expectedValue }) => {
-            const response = await request(edgeCaseApp).get(`/jwt/${endpoint}`).expect(200);
+        ])(
+            "should handle $endpoint with edge case value '$expectedValue' gracefully",
+            async ({ endpoint, expectedValue }) => {
+                const response = await request(edgeCaseApp).get(`/jwt/${endpoint}`).expect(200);
 
-            if (expectedValue === undefined) {
-                expect(response.body.data).toBeUndefined();
-            } else {
-                expect(response.body.data).toBe(expectedValue);
+                if (expectedValue === undefined) {
+                    expect(response.body.data).toBeUndefined();
+                } else {
+                    expect(response.body.data).toBe(expectedValue);
+                }
             }
-        });
+        );
 
         it("should handle null values gracefully", async () => {
             const jwtExtractor = new JwtTokenPropertiesExtractor();
             const nullPayloadApp = createTestApp(jwtExtractor.createRouter(), "/jwt", { id: null });
 
-            const response = await request(nullPayloadApp).get('/jwt/id').expect(200);
+            const response = await request(nullPayloadApp).get("/jwt/id").expect(200);
             expect(response.body.data).toBeNull();
         });
     });

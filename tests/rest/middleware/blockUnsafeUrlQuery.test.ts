@@ -35,10 +35,7 @@ describe("blockUnsafeUrlQuery", () => {
     });
 
     it("blocks localhost", async () => {
-        const response = await request(app)
-            .get("/test/check")
-            .query({ url: "http://localhost/secret" })
-            .expect(400);
+        const response = await request(app).get("/test/check").query({ url: "http://localhost/secret" }).expect(400);
 
         expect(response.body.data.message).toBe("URL not allowed");
         expect(response.body.data.details).toBe("Localhost is not allowed");
@@ -46,10 +43,7 @@ describe("blockUnsafeUrlQuery", () => {
     });
 
     it("blocks private IPs in the URL", async () => {
-        const response = await request(app)
-            .get("/test/check")
-            .query({ url: "http://127.0.0.1/secret" })
-            .expect(400);
+        const response = await request(app).get("/test/check").query({ url: "http://127.0.0.1/secret" }).expect(400);
 
         expect(response.body.data.details).toBe("Private IPs are not allowed");
         expect(mockLookup).not.toHaveBeenCalled();
@@ -58,19 +52,13 @@ describe("blockUnsafeUrlQuery", () => {
     it("blocks hostnames that resolve to private IPs", async () => {
         mockLookup.mockResolvedValue([{ address: "10.0.0.5", family: 4 }] as any);
 
-        const response = await request(app)
-            .get("/test/check")
-            .query({ url: "https://internal.example/" })
-            .expect(400);
+        const response = await request(app).get("/test/check").query({ url: "https://internal.example/" }).expect(400);
 
         expect(response.body.data.details).toBe("Private IPs are not allowed");
     });
 
     it("blocks unsupported protocols", async () => {
-        const response = await request(app)
-            .get("/test/check")
-            .query({ url: "ftp://example.com/file" })
-            .expect(400);
+        const response = await request(app).get("/test/check").query({ url: "ftp://example.com/file" }).expect(400);
 
         expect(response.body.data.details).toBe("Unsupported URL protocol");
     });
@@ -78,12 +66,8 @@ describe("blockUnsafeUrlQuery", () => {
     it("blocks when DNS lookup fails", async () => {
         mockLookup.mockRejectedValue(new Error("DNS error"));
 
-        const response = await request(app)
-            .get("/test/check")
-            .query({ url: "https://example.com" })
-            .expect(400);
+        const response = await request(app).get("/test/check").query({ url: "https://example.com" }).expect(400);
 
         expect(response.body.data.details).toBe("Failed to resolve host");
     });
 });
-

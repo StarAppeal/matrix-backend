@@ -3,11 +3,10 @@ import request from "supertest";
 import express from "express";
 import { RestWebSocket } from "../../src/rest/restWebSocket";
 
-// @ts-ignore
 import { createTestApp, createMockWebSocketServer } from "../helpers/testSetup";
 
 vi.mock("../../src/websocket/server", () => ({
-    ExtendedWebSocketServer: vi.fn()
+    ExtendedWebSocketServer: vi.fn(),
 }));
 
 describe("RestWebSocket", () => {
@@ -54,12 +53,18 @@ describe("RestWebSocket", () => {
         });
 
         it("should return bad request for missing payload", async () => {
-            const response = await request(app).post("/websocket/send-message").send({ users: ["user1"] }).expect(400);
+            const response = await request(app)
+                .post("/websocket/send-message")
+                .send({ users: ["user1"] })
+                .expect(400);
             expect(response.body.data.details).toContain("payload is required");
         });
 
         it("should return bad request for missing users", async () => {
-            const response = await request(app).post("/websocket/send-message").send({ payload: validPayload }).expect(400);
+            const response = await request(app)
+                .post("/websocket/send-message")
+                .send({ payload: validPayload })
+                .expect(400);
             expect(response.body.data.details).toContain("users is required");
         });
 

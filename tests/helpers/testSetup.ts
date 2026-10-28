@@ -19,7 +19,7 @@ export const createTestApp = (router: Router, basePath: string, payload: object 
     const app = express();
     app.use(express.json());
 
-    app.use((req, res, next) => {
+    app.use((req, _res, next) => {
         req.payload = <DecodedToken>payload;
         next();
     });
@@ -73,11 +73,6 @@ export const createMockLastFmApiService = () => ({
     getCurrentlyPlaying: vi.fn(),
     validateUsername: vi.fn(),
 });
-
-export const createMockOwmApiService = () => ({
-    getCurrentlyPlaying: vi.fn(),
-    validateUsername: vi.fn(),
-})
 
 export const createMockMusicPollingService = () => ({
     startPollingForUser: vi.fn(),

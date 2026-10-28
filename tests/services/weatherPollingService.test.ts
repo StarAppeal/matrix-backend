@@ -15,15 +15,14 @@ vi.mock("../../src/utils/eventBus", () => ({
     USER_UPDATED_EVENT: "user:updated",
 }));
 
-
 describe("WeatherPollingService", () => {
     let mockedAppEventBus: Mocked<typeof appEventBus>;
     let mockOwmApiService: Mocked<OwmApiService>;
 
     let pollingService: WeatherPollingService;
 
-    const BERLIN_COORDS = { lat: 52.52, lon: 13.40 };
-    const LONDON_COORDS = { lat: 51.50, lon: -0.12 };
+    const BERLIN_COORDS = { lat: 52.52, lon: 13.4 };
+    const LONDON_COORDS = { lat: 51.5, lon: -0.12 };
 
     const BERLIN_KEY = "52.52,13.4";
     const LONDON_KEY = "51.5,-0.12";
@@ -75,7 +74,6 @@ describe("WeatherPollingService", () => {
         });
 
         it("should stop the poll when the last user unsubscribes from a location", async () => {
-            // @ts-ignore - access to private property for test purposes
             const activePolls = (pollingService as any).activeLocationPolls;
 
             pollingService.subscribeUser("user-1", BERLIN_COORDS.lat, BERLIN_COORDS.lon);
@@ -88,7 +86,6 @@ describe("WeatherPollingService", () => {
             pollingService.unsubscribeUser("user-1", BERLIN_COORDS.lat, BERLIN_COORDS.lon);
             expect(activePolls.has(BERLIN_KEY)).toBe(true);
 
-            // @ts-ignore - access to private method spy
             const stopPollingSpy = vi.spyOn(pollingService as any, "_stopPollingForLocation");
 
             pollingService.unsubscribeUser("user-2", BERLIN_COORDS.lat, BERLIN_COORDS.lon);
@@ -144,7 +141,7 @@ describe("WeatherPollingService", () => {
 
             const updatedUser = {
                 uuid: "user-moving",
-                location: LONDON_COORDS
+                location: LONDON_COORDS,
             } as IUser;
 
             userUpdateListener(updatedUser);
@@ -152,7 +149,6 @@ describe("WeatherPollingService", () => {
             expect(subscribeSpy).toHaveBeenCalledTimes(2);
             expect(subscribeSpy).toHaveBeenLastCalledWith("user-moving", LONDON_COORDS.lat, LONDON_COORDS.lon);
 
-            // @ts-ignore
             const subs = (pollingService as any).locationSubscriptions;
             expect(subs.get(BERLIN_KEY)?.has("user-moving")).toBeFalsy();
             expect(subs.get(LONDON_KEY)?.has("user-moving")).toBe(true);
@@ -166,7 +162,7 @@ describe("WeatherPollingService", () => {
             const updatedUser = {
                 uuid: "user-staying",
                 location: BERLIN_COORDS,
-                name: "New Name"
+                name: "New Name",
             } as IUser;
 
             userUpdateListener(updatedUser);

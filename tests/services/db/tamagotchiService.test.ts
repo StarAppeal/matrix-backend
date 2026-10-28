@@ -241,7 +241,7 @@ describe("TamagotchiService", () => {
         });
 
         it("should be tired when energy below threshhold", () => {
-            const pet = createMockPet({ status: TamagotchiState.IDLE_HAPPY,  energy: 15 });
+            const pet = createMockPet({ status: TamagotchiState.IDLE_HAPPY, energy: 15 });
             tamagotchiService.evaluateStatus(pet as any);
             expect(pet.status).toBe(TamagotchiState.IDLE_TIRED);
         });
@@ -251,7 +251,6 @@ describe("TamagotchiService", () => {
             tamagotchiService.evaluateStatus(pet as any);
             expect(pet.status).toBe(TamagotchiState.SLEEPING);
         });
-
     });
 
     describe("Admin operations", () => {
@@ -427,7 +426,11 @@ describe("computeStatus", () => {
     it.each([
         ["dead when hunger and happiness are 0", pet({ hunger: 0, happiness: 0, status: S.SLEEPING }), S.DEAD],
         ["wakes a sleeping pet at full energy", pet({ status: S.SLEEPING, energy: 100 }), S.AWAKING],
-        ["keeps a sleeping pet asleep below full energy", pet({ status: S.SLEEPING, energy: 99, hunger: 5 }), S.SLEEPING],
+        [
+            "keeps a sleeping pet asleep below full energy",
+            pet({ status: S.SLEEPING, energy: 99, hunger: 5 }),
+            S.SLEEPING,
+        ],
         ["falls asleep without energy", pet({ energy: 0, hunger: 5 }), S.SLEEPING],
         ["sad when hungry", pet({ hunger: 29 }), S.IDLE_SAD],
         ["sad when dirty", pet({ hygiene: 29 }), S.IDLE_SAD],

@@ -148,5 +148,4 @@ describe("FileService", () => {
             expect(logger.error).toHaveBeenCalledWith(expect.stringContaining("Error checking file duplicate"));
         });
     });
-
 });

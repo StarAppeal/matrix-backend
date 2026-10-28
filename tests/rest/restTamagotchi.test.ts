@@ -9,8 +9,8 @@ vi.mock("../../src/utils/passwordUtils", () => ({
     PasswordUtils: {
         validatePassword: vi.fn(),
         hashPassword: vi.fn(),
-        comparePassword: vi.fn()
-    }
+        comparePassword: vi.fn(),
+    },
 }));
 
 describe("RestTamagotchi", () => {
@@ -63,9 +63,7 @@ describe("RestTamagotchi", () => {
             // We mock the static method because GET / calls TamagotchiService.toPayload
             vi.spyOn(TamagotchiService, "toPayload").mockReturnValue(mockPayload as any);
 
-            const response = await request(testEnv.app)
-                .get("/tamagotchi")
-                .expect(200);
+            const response = await request(testEnv.app).get("/tamagotchi").expect(200);
 
             expect(mockTamagotchiService.getOrEvaluatePet).toHaveBeenCalledWith("test-user-uuid");
             expect(response.body.data).toEqual(mockPayload);
@@ -76,9 +74,7 @@ describe("RestTamagotchi", () => {
         it("should return badRequest if busy", async () => {
             mockTamagotchiService.isBusy.mockReturnValue(true);
 
-            const response = await request(testEnv.app)
-                .post("/tamagotchi/feed")
-                .expect(400);
+            const response = await request(testEnv.app).post("/tamagotchi/feed").expect(400);
 
             expect(response.body.data.message).toBe("Pet is currently busy");
         });
@@ -87,9 +83,7 @@ describe("RestTamagotchi", () => {
             mockTamagotchiService.isBusy.mockReturnValue(false);
             mockTamagotchiService.feed.mockResolvedValue(mockPayload);
 
-            const response = await request(testEnv.app)
-                .post("/tamagotchi/feed")
-                .expect(200);
+            const response = await request(testEnv.app).post("/tamagotchi/feed").expect(200);
 
             expect(mockTamagotchiService.feed).toHaveBeenCalledWith("test-user-uuid");
             expect(response.body.data).toEqual(mockPayload);
@@ -100,9 +94,7 @@ describe("RestTamagotchi", () => {
         it("should return badRequest if busy", async () => {
             mockTamagotchiService.isBusy.mockReturnValue(true);
 
-            const response = await request(testEnv.app)
-                .post("/tamagotchi/play")
-                .expect(400);
+            const response = await request(testEnv.app).post("/tamagotchi/play").expect(400);
 
             expect(response.body.data.message).toBe("Pet is currently busy");
         });
@@ -111,9 +103,7 @@ describe("RestTamagotchi", () => {
             mockTamagotchiService.isBusy.mockReturnValue(false);
             mockTamagotchiService.play.mockResolvedValue(mockPayload);
 
-            const response = await request(testEnv.app)
-                .post("/tamagotchi/play")
-                .expect(200);
+            const response = await request(testEnv.app).post("/tamagotchi/play").expect(200);
 
             expect(mockTamagotchiService.play).toHaveBeenCalledWith("test-user-uuid");
             expect(response.body.data).toEqual(mockPayload);
@@ -125,9 +115,7 @@ describe("RestTamagotchi", () => {
             mockTamagotchiService.isBusy.mockReturnValue(false);
             mockTamagotchiService.clean.mockResolvedValue(mockPayload);
 
-            const response = await request(testEnv.app)
-                .post("/tamagotchi/clean")
-                .expect(200);
+            const response = await request(testEnv.app).post("/tamagotchi/clean").expect(200);
 
             expect(mockTamagotchiService.clean).toHaveBeenCalledWith("test-user-uuid");
             expect(response.body.data).toEqual(mockPayload);
@@ -139,9 +127,7 @@ describe("RestTamagotchi", () => {
             mockTamagotchiService.isBusy.mockReturnValue(false);
             mockTamagotchiService.sleep.mockResolvedValue(mockPayload);
 
-            const response = await request(testEnv.app)
-                .post("/tamagotchi/sleep")
-                .expect(200);
+            const response = await request(testEnv.app).post("/tamagotchi/sleep").expect(200);
 
             expect(mockTamagotchiService.sleep).toHaveBeenCalledWith("test-user-uuid");
             expect(response.body.data).toEqual(mockPayload);

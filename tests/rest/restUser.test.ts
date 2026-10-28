@@ -2,11 +2,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import request from "supertest";
 
 import { RestUser } from "../../src/rest/restUser";
-// @ts-ignore
 import {
     createMockLastFmApiService,
     createMockUserService,
-    createMockWebSocketServer,
     setupTestEnvironment,
     type TestEnvironment,
 } from "../helpers/testSetup";
@@ -56,10 +54,10 @@ describe("RestUser", () => {
         };
 
         const restUser = new RestUser(
-            // @ts-ignore
+            // @ts-expect-error -- partial mock instead of a full UserService
             mockedUserService,
             mockedLastFmApiService as any,
-            mockOwmApiService as any,
+            mockOwmApiService as any
         );
         testEnv = setupTestEnvironment(restUser.createRouter(), "/user");
     });
@@ -107,7 +105,8 @@ describe("RestUser", () => {
             // TODO: mock timezone
             expect(response.body.data).toEqual(mockUser);
             expect(mockedUserService.updateUserByUUID).toHaveBeenCalledWith("test-user-uuid", {
-                location: validLocationData, timezone: "Europe/Berlin",
+                location: validLocationData,
+                timezone: "Europe/Berlin",
             });
         });
 

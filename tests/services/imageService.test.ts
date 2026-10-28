@@ -31,12 +31,8 @@ describe("ImageService", () => {
         expect(mockSharp).toHaveBeenCalledWith(input);
         expect(instance.resize).toHaveBeenCalledWith(16, 8, { fit: "contain" });
         expect(instance.png).toHaveBeenCalledWith({ palette: true, quality: 80 });
-        expect(result.subarray(0, 4)).toEqual(
-            Buffer.from([0, 0, 0, mockPngBuffer.length])
-        );
-        expect(result.subarray(4, 8)).toEqual(
-            Buffer.from([TargetMode.ImageMode, PayloadType.COMPRESSED_IMAGE, 16, 8])
-        );
+        expect(result.subarray(0, 4)).toEqual(Buffer.from([0, 0, 0, mockPngBuffer.length]));
+        expect(result.subarray(4, 8)).toEqual(Buffer.from([TargetMode.ImageMode, PayloadType.COMPRESSED_IMAGE, 16, 8]));
         expect(result.subarray(8)).toEqual(mockPngBuffer);
     });
 
@@ -50,12 +46,8 @@ describe("ImageService", () => {
         expect(mockSharp).toHaveBeenCalledWith(input, { pages: -1 });
         expect(instance.resize).toHaveBeenCalledWith(32, 16, { fit: "contain" });
         expect(instance.gif).toHaveBeenCalledOnce();
-        expect(result.subarray(0, 4)).toEqual(
-            Buffer.from([0, 0, 0, mockPngBuffer.length])
-        );
-        expect(result.subarray(4, 8)).toEqual(
-            Buffer.from([TargetMode.MusicMode, PayloadType.COMPRESSED_GIF, 32, 16])
-        );
+        expect(result.subarray(0, 4)).toEqual(Buffer.from([0, 0, 0, mockPngBuffer.length]));
+        expect(result.subarray(4, 8)).toEqual(Buffer.from([TargetMode.MusicMode, PayloadType.COMPRESSED_GIF, 32, 16]));
     });
 
     it("should call toBuffer for compressed output", async () => {

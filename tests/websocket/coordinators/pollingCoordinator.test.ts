@@ -28,7 +28,6 @@ describe("PollingCoordinator", () => {
     let mockMusicService: Mocked<MusicPollingService>;
     let mockWeatherService: Mocked<WeatherPollingService>;
     let mockTamagotchiService: Mocked<TamagotchiPollingService>;
-    let coordinator: PollingCoordinator;
 
     beforeEach(() => {
         vi.clearAllMocks();
@@ -49,7 +48,7 @@ describe("PollingCoordinator", () => {
             stopPollingForUser: vi.fn(),
         } as unknown as Mocked<TamagotchiPollingService>;
 
-        coordinator = new PollingCoordinator(mockMusicService, mockWeatherService, mockTamagotchiService).register();
+        new PollingCoordinator(mockMusicService, mockWeatherService, mockTamagotchiService).register();
     });
 
     it("should register event bus listeners on init", () => {

@@ -4,7 +4,13 @@ import { GetStateEvent } from "../../../src/websocket/events/getStateEvent";
 import { GetSettingsEvent } from "../../../src/websocket/events/getSettingsEvent";
 import { SubscribeEvent } from "../../../src/websocket/events/subscribeEvent";
 import { UnsubscribeEvent } from "../../../src/websocket/events/unsubscribeEvent";
-import { appEventBus, COMMAND_SEND_STATE, COMMAND_SEND_SETTINGS, WEBSOCKET_SUBSCRIBE_REQUEST, WEBSOCKET_UNSUBSCRIBE_REQUEST } from "../../../src/utils/eventBus";
+import {
+    appEventBus,
+    COMMAND_SEND_STATE,
+    COMMAND_SEND_SETTINGS,
+    WEBSOCKET_SUBSCRIBE_REQUEST,
+    WEBSOCKET_UNSUBSCRIBE_REQUEST,
+} from "../../../src/utils/eventBus";
 import { ErrorEvent } from "../../../src/websocket/events/errorEvent";
 import logger from "../../../src/utils/logger";
 

@@ -48,7 +48,10 @@ describe("asyncHandler", () => {
             {
                 description: "a synchronously thrown Error",
                 error: new Error("Sync error"),
-                setup: (fn: Mocked<any>) => fn.mockImplementation(() => { throw new Error("Sync error"); }),
+                setup: (fn: Mocked<any>) =>
+                    fn.mockImplementation(() => {
+                        throw new Error("Sync error");
+                    }),
             },
             {
                 description: "a rejected promise with a string",

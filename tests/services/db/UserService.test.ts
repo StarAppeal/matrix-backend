@@ -127,7 +127,6 @@ describe("UserService", () => {
             expect(mockedUserModel.create).toHaveBeenCalledWith(userData);
             expect(result).not.toHaveProperty("password");
             expect(result.name).toBe("New User");
-            // @ts-ignore
             expect(result._id).toBe("newUser1");
         });
     });
@@ -171,7 +170,7 @@ describe("UserService", () => {
     describe("existsUserByName", () => {
         it("should return true if user exists", async () => {
             const collation = vi.fn().mockResolvedValue(1);
-            // @ts-ignore
+            // @ts-expect-error -- countDocuments is mocked as a query exposing only collation()
             mockedUserModel.countDocuments.mockReturnValue({ collation });
 
             const result = await userService.existsUserByName("ExistingUser");
@@ -186,7 +185,7 @@ describe("UserService", () => {
         });
 
         it("should return false if user does not exist", async () => {
-            // @ts-ignore
+            // @ts-expect-error -- countDocuments is mocked as a query exposing only collation()
             mockedUserModel.countDocuments.mockReturnValue({ collation: vi.fn().mockResolvedValue(0) });
 
             const result = await userService.existsUserByName("NonExistentUser");

@@ -28,8 +28,8 @@ const userObj = {
 };
 
 class FakeWSS {
-    handlers = new Map<string, Function>();
-    on(event: string, handler: Function) {
+    handlers = new Map<string, (...args: any[]) => void>();
+    on(event: string, handler: (...args: any[]) => void) {
         this.handlers.set(event, handler);
     }
     emit(event: string, ...args: any[]) {
@@ -37,8 +37,7 @@ class FakeWSS {
     }
 }
 
-const createFakeWs = (readyState = 1) =>
-    Object.assign(new EventEmitter(), { readyState, terminate: vi.fn() }) as any;
+const createFakeWs = (readyState = 1) => Object.assign(new EventEmitter(), { readyState, terminate: vi.fn() }) as any;
 
 describe("WebsocketServerEventHandler", () => {
     let wss: FakeWSS;

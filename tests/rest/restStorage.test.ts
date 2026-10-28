@@ -4,7 +4,6 @@ import express from "express";
 import { RestStorage } from "../../src/rest/restStorage";
 import { S3Service } from "../../src/services/s3Service";
 
-// @ts-ignore
 import { createMockS3Service, createTestApp } from "../helpers/testSetup";
 
 vi.mock("../../src/services/s3Service");

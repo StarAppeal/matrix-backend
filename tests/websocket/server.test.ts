@@ -61,14 +61,10 @@ describe("ExtendedWebSocketServer", () => {
             close: vi.fn(),
         } as unknown as Mocked<WebSocketServer>;
 
-        // @ts-ignore
+        // @ts-expect-error -- partial mock instead of a full UserService
         mockUserService = createMockUserService();
 
-        extendedWss = new ExtendedWebSocketServer(
-            mockHttpServer,
-            mockUserService,
-            createMockJwtAuthenticator() as any
-        );
+        extendedWss = new ExtendedWebSocketServer(mockHttpServer, mockUserService, createMockJwtAuthenticator() as any);
     });
 
     describe("Constructor and Setup", () => {
@@ -106,8 +102,20 @@ describe("ExtendedWebSocketServer", () => {
 
     describe("sendMessageToUser", () => {
         it("should send a message to a specific user by their UUID", () => {
-            const client1 = { readyState: WebSocket.OPEN, payload: { uuid: "uuid-1" }, user: { uuid: "uuid-1" }, send: vi.fn(), emit: vi.fn() };
-            const client2 = { readyState: WebSocket.OPEN, payload: { uuid: "uuid-2" }, user: { uuid: "uuid-2" }, send: vi.fn(), emit: vi.fn() };
+            const client1 = {
+                readyState: WebSocket.OPEN,
+                payload: { uuid: "uuid-1" },
+                user: { uuid: "uuid-1" },
+                send: vi.fn(),
+                emit: vi.fn(),
+            };
+            const client2 = {
+                readyState: WebSocket.OPEN,
+                payload: { uuid: "uuid-2" },
+                user: { uuid: "uuid-2" },
+                send: vi.fn(),
+                emit: vi.fn(),
+            };
             const connectionHandler = vi.mocked(mockServerEventHandler.enableConnectionEvent).mock.calls[0][0];
             connectionHandler(client1 as any, {} as any);
             connectionHandler(client2 as any, {} as any);
@@ -170,7 +178,13 @@ describe("ExtendedWebSocketServer", () => {
 
     describe("sendPayload", () => {
         it("should send serialized JSON payload to open client", () => {
-            const client = { readyState: WebSocket.OPEN, payload: { uuid: "uuid-1" }, user: { uuid: "uuid-1" }, send: vi.fn(), emit: vi.fn() };
+            const client = {
+                readyState: WebSocket.OPEN,
+                payload: { uuid: "uuid-1" },
+                user: { uuid: "uuid-1" },
+                send: vi.fn(),
+                emit: vi.fn(),
+            };
             const connectionHandler = vi.mocked(mockServerEventHandler.enableConnectionEvent).mock.calls[0][0];
             connectionHandler(client as any, {} as any);
 
@@ -190,7 +204,13 @@ describe("ExtendedWebSocketServer", () => {
 
     describe("sendBinary", () => {
         it("should send binary buffer to open client", () => {
-            const client = { readyState: WebSocket.OPEN, payload: { uuid: "uuid-1" }, user: { uuid: "uuid-1" }, send: vi.fn(), emit: vi.fn() };
+            const client = {
+                readyState: WebSocket.OPEN,
+                payload: { uuid: "uuid-1" },
+                user: { uuid: "uuid-1" },
+                send: vi.fn(),
+                emit: vi.fn(),
+            };
             const connectionHandler = vi.mocked(mockServerEventHandler.enableConnectionEvent).mock.calls[0][0];
             connectionHandler(client as any, {} as any);
 
@@ -208,7 +228,13 @@ describe("ExtendedWebSocketServer", () => {
 
     describe("getUser & updateUserInMap", () => {
         it("should retrieve and update user data in active connection map", () => {
-            const client = { readyState: WebSocket.OPEN, payload: { uuid: "uuid-1" }, user: { uuid: "uuid-1", name: "old" }, send: vi.fn(), emit: vi.fn() };
+            const client = {
+                readyState: WebSocket.OPEN,
+                payload: { uuid: "uuid-1" },
+                user: { uuid: "uuid-1", name: "old" },
+                send: vi.fn(),
+                emit: vi.fn(),
+            };
             const connectionHandler = vi.mocked(mockServerEventHandler.enableConnectionEvent).mock.calls[0][0];
             connectionHandler(client as any, {} as any);
 
@@ -261,7 +287,10 @@ describe("ExtendedWebSocketServer", () => {
             vi.mocked(appEventBus.emit).mockClear();
             connectionHandler(mockWsClient, {});
 
-            expect(appEventBus.emit).toHaveBeenCalledWith(COMMAND_SEND_STATE, { uuid: "user-123", state: { global: { mode: "idle" } } } as any);
+            expect(appEventBus.emit).toHaveBeenCalledWith(COMMAND_SEND_STATE, {
+                uuid: "user-123",
+                state: { global: { mode: "idle" } },
+            } as any);
             expect(appEventBus.emit).toHaveBeenCalledWith(COMMAND_SEND_SETTINGS, { uuid: "user-123" });
         });
 

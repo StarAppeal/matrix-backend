@@ -41,7 +41,7 @@ describe("OwmApiService", () => {
 
     describe("getCurrentWeather", () => {
         const lat = 52.52;
-        const lon = 13.40;
+        const lon = 13.4;
 
         it("should initialize API with injected key and set coordinates correctly", async () => {
             mockWeatherInstance.getCurrent.mockResolvedValue({ temp: 20 });
@@ -50,7 +50,7 @@ describe("OwmApiService", () => {
 
             expect(MockedOpenWeatherAPI).toHaveBeenCalledWith({
                 key: TEST_API_KEY,
-                units: "metric"
+                units: "metric",
             });
 
             expect(mockWeatherInstance.setLocationByCoordinates).toHaveBeenCalledWith(lat, lon);
@@ -80,7 +80,7 @@ describe("OwmApiService", () => {
         it("should return locations list on success", async () => {
             const mockLocations = [
                 { name: "Köln", country: "DE", lat: 50.7, lon: 7.1 },
-                { name: "Köln", country: "US", lat: 30.0, lon: -80.0 }
+                { name: "Köln", country: "US", lat: 30.0, lon: -80.0 },
             ];
 
             mockWeatherInstance.getAllLocations.mockResolvedValue(mockLocations);

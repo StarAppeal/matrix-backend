@@ -6,13 +6,14 @@ import { disconnectFromDatabase } from "../src/services/db/database.service";
 import { Router, type Request, type Response, type NextFunction } from "express";
 import type { Express } from "express";
 import { authLimiter } from "../src/rest/middleware/rateLimit";
+import { MulterError, type ErrorCode } from "multer";
 import { appEventBus, COMMAND_SEND_STATE, WEBSOCKET_SUBSCRIBE_REQUEST } from "../src/utils/eventBus";
 
 import {
-    createMockJwtAuthenticator, createMockLastFmApiService,
+    createMockJwtAuthenticator,
+    createMockLastFmApiService,
     createMockMusicPollingService,
     createMockUserService,
-    // @ts-ignore
 } from "./helpers/testSetup";
 
 const mockS3Service = {
@@ -62,7 +63,7 @@ vi.mock("../src/rest/middleware/rateLimit", async (importOriginal) => {
     const original = await importOriginal<typeof import("../src/rest/middleware/rateLimit")>();
     return {
         ...original,
-        authLimiter: vi.fn((req: Request, res: Response, next: NextFunction) => next()),
+        authLimiter: vi.fn((_req: Request, _res: Response, next: NextFunction) => next()),
     };
 });
 
@@ -80,10 +81,9 @@ vi.mock("../src/rest/auth", () => {
                     next(clientError);
                 });
                 router.get("/test-multer-error/:code", (req, _res, next) => {
-                    const { MulterError } = require("multer");
-                    next(new MulterError(req.params.code));
+                    next(new MulterError(req.params.code as ErrorCode));
                 });
-                router.post("/login", (req, res) => res.status(200).send("ok"));
+                router.post("/login", (_req, res) => res.status(200).send("ok"));
                 return router;
             },
         };

@@ -81,12 +81,12 @@ describe("MusicPollingService", () => {
         });
 
         it("should stop polling if user has no lastFmUsername", async () => {
-            const userWithoutLastFm = { ...mockUser};
+            const userWithoutLastFm = { ...mockUser };
             delete userWithoutLastFm.lastFmUsername;
             pollingService.startPollingForUser(mockUser.uuid);
 
             expect(mockedApiService.getCurrentlyPlaying).toHaveBeenCalledTimes(0);
-        })
+        });
 
         it("should not start a new polling interval if one is already running for the user", async () => {
             pollingService.startPollingForUser(mockUser.uuid);
@@ -107,7 +107,7 @@ describe("MusicPollingService", () => {
             expect(vi.getTimerCount()).toBe(1);
 
             pollingService.stopPollingForUser(mockUser.uuid);
-            // @ts-ignore - access to private property for test
+            // @ts-expect-error - access to private property for test
             expect(pollingService.activePolls.size).toBe(0);
         });
     });

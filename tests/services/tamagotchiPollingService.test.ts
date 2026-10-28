@@ -51,7 +51,7 @@ describe("TamagotchiPollingService", () => {
         expect(mockTamagotchiService.getOrEvaluatePet).toHaveBeenCalledWith("test-uuid");
         expect(appEventBus.emit).toHaveBeenCalledWith(TAMAGOTCHI_STATE_UPDATED_EVENT, {
             uuid: "test-uuid",
-            payload: expect.any(Object)
+            payload: expect.any(Object),
         });
     });
 

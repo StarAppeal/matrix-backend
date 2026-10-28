@@ -124,7 +124,12 @@ describe("loadRuntimeConfig", () => {
         expect((await load(validEnv))()).toEqual({
             secretKey: "x".repeat(32),
             db: { name: "matrix", connString: "mongodb://localhost:27017/?replicaSet=rs0" },
-            s3: { endpoint: "https://s3.example.com", accessKey: "access", secretAccessKey: "secret", bucket: "bucket" },
+            s3: {
+                endpoint: "https://s3.example.com",
+                accessKey: "access",
+                secretAccessKey: "secret",
+                bucket: "bucket",
+            },
             lastFmApiKey: "lastfm",
             owmApiKey: "owm",
         });
@@ -134,8 +139,16 @@ describe("loadRuntimeConfig", () => {
         ["SECRET_KEY", undefined, "CRITICAL ERROR: SECRET_KEY environment variable is not set or too short."],
         ["SECRET_KEY", "too-short", "CRITICAL ERROR: SECRET_KEY environment variable is not set or too short."],
         ["S3_ENDPOINT", undefined, "S3_ENDPOINT environment variable is not set."],
-        ["S3_ACCESS_KEY_ID", undefined, "S3_ACCESS_KEY_ID and/or S3_SECRET_ACCESS_KEY environment variable is not set."],
-        ["S3_SECRET_ACCESS_KEY", undefined, "S3_ACCESS_KEY_ID and/or S3_SECRET_ACCESS_KEY environment variable is not set."],
+        [
+            "S3_ACCESS_KEY_ID",
+            undefined,
+            "S3_ACCESS_KEY_ID and/or S3_SECRET_ACCESS_KEY environment variable is not set.",
+        ],
+        [
+            "S3_SECRET_ACCESS_KEY",
+            undefined,
+            "S3_ACCESS_KEY_ID and/or S3_SECRET_ACCESS_KEY environment variable is not set.",
+        ],
         ["S3_BUCKET_NAME", undefined, "S3_BUCKET_NAME environment variable is not set."],
         ["DB_NAME", undefined, "DB_NAME and/or DB_CONN_STRING environment variable is not set."],
         ["DB_CONN_STRING", undefined, "DB_NAME and/or DB_CONN_STRING environment variable is not set."],

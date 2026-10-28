@@ -7,7 +7,7 @@ import { PasswordUtils } from "../../src/utils/passwordUtils";
 import { UsernameTakenError } from "../../src/services/db/errors";
 
 vi.mock("../../src/rest/middleware/isAdmin", () => ({
-    isAdmin: vi.fn().mockReturnValue((_req: any, _res: any, next: any) => next())
+    isAdmin: vi.fn().mockReturnValue((_req: any, _res: any, next: any) => next()),
 }));
 
 describe("RestAdmin Tamagotchi Routes", () => {
@@ -26,22 +26,15 @@ describe("RestAdmin Tamagotchi Routes", () => {
         };
         mockJwtAuth = {};
         mockTamagotchiService = {
-            getAllTamagotchis: vi.fn().mockResolvedValue([
-                { uuid: "uuid-1", status: TamagotchiState.IDLE_HAPPY }
-            ]),
+            getAllTamagotchis: vi.fn().mockResolvedValue([{ uuid: "uuid-1", status: TamagotchiState.IDLE_HAPPY }]),
             revive: vi.fn().mockResolvedValue({ status: TamagotchiState.IDLE_HAPPY }),
-            updateStats: vi.fn().mockResolvedValue({ status: TamagotchiState.SLEEPING, energy: 0 })
+            updateStats: vi.fn().mockResolvedValue({ status: TamagotchiState.SLEEPING, energy: 0 }),
         };
         mockWsServer = {
-            getConnectedClients: vi.fn().mockReturnValue(new Set())
+            getConnectedClients: vi.fn().mockReturnValue(new Set()),
         };
 
-        const restAdmin = new RestAdmin(
-            mockUserService,
-            mockJwtAuth,
-            mockTamagotchiService,
-            mockWsServer
-        );
+        const restAdmin = new RestAdmin(mockUserService, mockJwtAuth, mockTamagotchiService, mockWsServer);
 
         app = express();
         app.use(express.json());
@@ -64,9 +57,7 @@ describe("RestAdmin Tamagotchi Routes", () => {
     });
 
     it("PUT /api/admin/tamagotchis/:uuid should update stats", async () => {
-        const response = await request(app)
-            .put("/api/admin/tamagotchis/uuid-1")
-            .send({ hunger: 100, energy: 0 });
+        const response = await request(app).put("/api/admin/tamagotchis/uuid-1").send({ hunger: 100, energy: 0 });
 
         expect(response.status).toBe(200);
         expect(response.body.ok).toBe(true);

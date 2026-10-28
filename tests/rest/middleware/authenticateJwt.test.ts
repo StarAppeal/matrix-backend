@@ -2,11 +2,9 @@ import { describe, it, expect, vi, beforeEach, afterEach, type Mocked } from "vi
 import { Request, Response, NextFunction } from "express";
 
 import { authenticateJwt } from "../../../src/rest/middleware/authenticateJwt";
-// @ts-ignore
 import { createMockJwtAuthenticator } from "../../helpers/testSetup";
 
 vi.mock("../../../src/utils/jwtAuthenticator");
-
 
 describe("authenticateJwt middleware", () => {
     let mockJwtInstance: ReturnType<typeof createMockJwtAuthenticator>;
@@ -20,7 +18,7 @@ describe("authenticateJwt middleware", () => {
 
         mockJwtInstance = createMockJwtAuthenticator();
 
-        // @ts-ignore
+        // @ts-expect-error -- partial mock instead of a full JwtAuthenticator
         _authenticateJwt = authenticateJwt(mockJwtInstance);
 
         req = { headers: {} } as Mocked<Request>;
@@ -44,7 +42,6 @@ describe("authenticateJwt middleware", () => {
             _authenticateJwt(req, res, next);
 
             expect(mockJwtInstance.verifyToken).toHaveBeenCalledWith("valid-jwt-token");
-            // @ts-ignore
             expect(req.payload).toEqual(mockPayload);
             expect(next).toHaveBeenCalledOnce();
             expect(res.status).not.toHaveBeenCalled();
@@ -53,26 +50,46 @@ describe("authenticateJwt middleware", () => {
 
     describe("Failure Scenarios", () => {
         it.each([
-            { description: "no authorization header", authHeader: undefined, errorMessage: "Unauthorized: No Authorization header provided" },
-            { description: "empty authorization header", authHeader: "", errorMessage: "Unauthorized: No Authorization header provided" },
-            { description: "header with only 'Bearer '", authHeader: "Bearer ", errorMessage: "Unauthorized: Token is missing" },
-            { description: "an invalid/expired token", authHeader: "Bearer invalid-token", errorMessage: "Unauthorized: Invalid token", callVerifyToken: true },
-        ])("should return 401 Unauthorized when there is $description", ({ authHeader, errorMessage, callVerifyToken }) => {
-            req.headers.authorization = authHeader;
-            mockJwtInstance.verifyToken.mockReturnValue(null);
+            {
+                description: "no authorization header",
+                authHeader: undefined,
+                errorMessage: "Unauthorized: No Authorization header provided",
+            },
+            {
+                description: "empty authorization header",
+                authHeader: "",
+                errorMessage: "Unauthorized: No Authorization header provided",
+            },
+            {
+                description: "header with only 'Bearer '",
+                authHeader: "Bearer ",
+                errorMessage: "Unauthorized: Token is missing",
+            },
+            {
+                description: "an invalid/expired token",
+                authHeader: "Bearer invalid-token",
+                errorMessage: "Unauthorized: Invalid token",
+                callVerifyToken: true,
+            },
+        ])(
+            "should return 401 Unauthorized when there is $description",
+            ({ authHeader, errorMessage, callVerifyToken }) => {
+                req.headers.authorization = authHeader;
+                mockJwtInstance.verifyToken.mockReturnValue(null);
 
-            _authenticateJwt(req, res, next);
+                _authenticateJwt(req, res, next);
 
-            const expected = { ok: false, data: {details: undefined, message: errorMessage}}
+                const expected = { ok: false, data: { details: undefined, message: errorMessage } };
 
-            if (!callVerifyToken) {
-                expect(mockJwtInstance.verifyToken).not.toHaveBeenCalled();
-            } else {
-                expect(mockJwtInstance.verifyToken).toHaveBeenCalled();
+                if (!callVerifyToken) {
+                    expect(mockJwtInstance.verifyToken).not.toHaveBeenCalled();
+                } else {
+                    expect(mockJwtInstance.verifyToken).toHaveBeenCalled();
+                }
+                expect(res.status).toHaveBeenCalledWith(401);
+                expect(res.send).toHaveBeenCalledWith(expected);
+                expect(next).not.toHaveBeenCalled();
             }
-            expect(res.status).toHaveBeenCalledWith(401);
-            expect(res.send).toHaveBeenCalledWith(expected);
-            expect(next).not.toHaveBeenCalled();
-        });
+        );
     });
 });

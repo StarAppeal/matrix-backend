@@ -26,7 +26,6 @@ vi.mock("../../../src/utils/eventBus", () => ({
 
 describe("WebsocketEventForwarder", () => {
     let mockWss: Mocked<ExtendedWebSocketServer>;
-    let forwarder: WebsocketEventForwarder;
 
     beforeEach(() => {
         vi.clearAllMocks();
@@ -38,7 +37,7 @@ describe("WebsocketEventForwarder", () => {
             sendPayload: vi.fn(),
         } as unknown as Mocked<ExtendedWebSocketServer>;
 
-        forwarder = new WebsocketEventForwarder(mockWss).register();
+        new WebsocketEventForwarder(mockWss).register();
     });
 
     it("should register all simple event listeners on init", () => {

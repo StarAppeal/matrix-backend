@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { Request, Response, NextFunction } from "express";
-import {extractTokenFromCookie} from "../../../src/rest/middleware/extractTokenFromCookie";
+import { extractTokenFromCookie } from "../../../src/rest/middleware/extractTokenFromCookie";
 
 describe("cookieJwtAuth Middleware", () => {
     it("should do nothing if Authorization header already exists", () => {
