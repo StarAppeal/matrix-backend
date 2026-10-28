@@ -15,7 +15,7 @@ describe("RestAdmin Tamagotchi Routes", () => {
     let mockUserService: any;
     let mockJwtAuth: any;
     let mockTamagotchiService: any;
-    let mockWsProvider: any;
+    let mockWsServer: any;
 
     beforeEach(() => {
         mockUserService = {
@@ -32,15 +32,15 @@ describe("RestAdmin Tamagotchi Routes", () => {
             revive: vi.fn().mockResolvedValue({ status: TamagotchiState.IDLE_HAPPY }),
             updateStats: vi.fn().mockResolvedValue({ status: TamagotchiState.SLEEPING, energy: 0 })
         };
-        mockWsProvider = vi.fn().mockReturnValue({
+        mockWsServer = {
             getConnectedClients: vi.fn().mockReturnValue(new Set())
-        });
+        };
 
         const restAdmin = new RestAdmin(
             mockUserService,
             mockJwtAuth,
             mockTamagotchiService,
-            mockWsProvider
+            mockWsServer
         );
 
         app = express();
@@ -115,18 +115,21 @@ describe("RestAdmin User Routes", () => {
         mockPasswordUtils.validatePassword.mockReturnValue({ valid: true });
         mockPasswordUtils.hashPassword.mockResolvedValue("hashed");
 
-        const restAdmin = new RestAdmin(mockUserService, mockJwtAuth, {} as any, () => null);
+        const connectedClients = new Set([{ payload: { uuid: "uuid-a" } }, { payload: { uuid: "uuid-b" } }]);
+        const mockWsServer = { getConnectedClients: vi.fn().mockReturnValue(connectedClients) };
+
+        const restAdmin = new RestAdmin(mockUserService, mockJwtAuth, {} as any, mockWsServer as any);
         app = express();
         app.use(express.json());
         app.use("/api/admin", restAdmin.createRouter());
     });
 
     describe("GET /stats", () => {
-        it("reports 0 active connections without a websocket server", async () => {
+        it("reports user counts and active websocket connections", async () => {
             const response = await request(app).get("/api/admin/stats").expect(200);
             expect(response.body).toEqual({
                 ok: true,
-                data: { totalUsers: 10, deletedUsers: 1, admins: 2, activeConnections: 0 },
+                data: { totalUsers: 10, deletedUsers: 1, admins: 2, activeConnections: 2 },
             });
         });
     });
@@ -163,11 +166,10 @@ describe("RestAdmin User Routes", () => {
             });
         });
 
-        // Unlike /api/auth/register (409), the admin route answers USERNAME_TAKEN with 400.
-        it("returns 400 USERNAME_TAKEN when the name exists", async () => {
+        it("returns 409 USERNAME_TAKEN when the name exists", async () => {
             mockUserService.existsUserByName.mockResolvedValue(true);
 
-            const response = await request(app).post("/api/admin/users").send(validCreateBody).expect(400);
+            const response = await request(app).post("/api/admin/users").send(validCreateBody).expect(409);
 
             expect(response.body).toEqual({
                 ok: false,
@@ -179,10 +181,10 @@ describe("RestAdmin User Routes", () => {
             expect(mockUserService.createUser).not.toHaveBeenCalled();
         });
 
-        it("returns 400 USERNAME_TAKEN when the unique index race is lost", async () => {
+        it("returns 409 USERNAME_TAKEN when the unique index race is lost", async () => {
             mockUserService.createUser.mockRejectedValue(new UsernameTakenError());
 
-            const response = await request(app).post("/api/admin/users").send(validCreateBody).expect(400);
+            const response = await request(app).post("/api/admin/users").send(validCreateBody).expect(409);
 
             expect(response.body.data.details.code).toBe("USERNAME_TAKEN");
         });
@@ -206,9 +208,12 @@ describe("RestAdmin User Routes", () => {
             expect(response.body.data.message).toBe("User not found");
         });
 
-        it("rejects an invalid ObjectId with the params validation shape", async () => {
+        it("rejects an invalid ObjectId with the shared error shape", async () => {
             const response = await request(app).get("/api/admin/users/not-an-id").expect(400);
-            expect(response.body).toEqual({ error: "Validation failed", details: ["id must be a valid ObjectId"] });
+            expect(response.body).toEqual({
+                ok: false,
+                data: { message: "Validation failed", details: ["id must be a valid ObjectId"] },
+            });
         });
     });
 
@@ -298,9 +303,9 @@ describe("RestAdmin User Routes", () => {
     });
 
     describe("GET /websocket/clients", () => {
-        it("returns an empty list without a websocket server", async () => {
+        it("lists the token payloads of connected clients", async () => {
             const response = await request(app).get("/api/admin/websocket/clients").expect(200);
-            expect(response.body.data).toEqual({ clients: [] });
+            expect(response.body.data).toEqual({ clients: [{ uuid: "uuid-a" }, { uuid: "uuid-b" }] });
         });
     });
 });

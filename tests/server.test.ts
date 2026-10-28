@@ -79,6 +79,10 @@ vi.mock("../src/rest/auth", () => {
                     clientError.status = 400;
                     next(clientError);
                 });
+                router.get("/test-multer-error/:code", (req, _res, next) => {
+                    const { MulterError } = require("multer");
+                    next(new MulterError(req.params.code));
+                });
                 router.post("/login", (req, res) => res.status(200).send("ok"));
                 return router;
             },
@@ -171,6 +175,17 @@ describe("Server Class Integration Tests", () => {
         it("should call ensureBucketExists on S3Service during startup", () => {
             expect(mockS3Service.ensureBucketExists).toHaveBeenCalledOnce();
         });
+
+        it("attaches the websocket server to the returned http server", async () => {
+            await server.stop();
+            vi.mocked(ExtendedWebSocketServer).mockClear();
+
+            const httpServer = await server.start();
+
+            expect(ExtendedWebSocketServer).toHaveBeenCalledOnce();
+            expect(ExtendedWebSocketServer).toHaveBeenCalledWith(httpServer, mockUserService, mockJwtAuthenticator);
+            expect(httpServer.listening).toBe(true);
+        });
     });
 
     describe("Server Setup and Middleware", () => {
@@ -217,7 +232,8 @@ describe("Server Class Integration Tests", () => {
         });
 
         it("should return a 404 for an unknown route", async () => {
-            await request(app).get("/api/this-route-does-not-exist").expect(404);
+            const response = await request(app).get("/api/this-route-does-not-exist").expect(404);
+            expect(response.body).toEqual({ ok: false, data: { message: "Not Found" } });
         });
     });
 
@@ -226,7 +242,7 @@ describe("Server Class Integration Tests", () => {
             const response = await request(app).get("/api/auth/test-500-error").expect(500);
 
             expect(response.body.ok).toBe(false);
-            expect(response.body.data.error).toBe("An unexpected error occurred on the server.");
+            expect(response.body.data.message).toBe("An unexpected error occurred on the server.");
             expect(response.body.data.errorId).toBeDefined();
             expect(typeof response.body.data.errorId).toBe("string");
         });
@@ -235,7 +251,28 @@ describe("Server Class Integration Tests", () => {
             const response = await request(app).get("/api/auth/test-400-error").expect(400);
 
             expect(response.body.ok).toBe(false);
-            expect(response.body.data.error).toBe("Simulated client error.");
+            expect(response.body.data.message).toBe("Simulated client error.");
+            expect(response.body.data.errorId).toBeUndefined();
+        });
+
+        it("answers an oversized upload with 413 instead of 500", async () => {
+            const response = await request(app).get("/api/auth/test-multer-error/LIMIT_FILE_SIZE").expect(413);
+            expect(response.body).toEqual({ ok: false, data: { message: "File too large" } });
+        });
+
+        it("answers other upload errors with 400", async () => {
+            const response = await request(app).get("/api/auth/test-multer-error/LIMIT_UNEXPECTED_FILE").expect(400);
+            expect(response.body).toEqual({ ok: false, data: { message: "Unexpected field" } });
+        });
+
+        it("answers malformed JSON with 400 in the shared error shape", async () => {
+            const response = await request(app)
+                .post("/api/auth/login")
+                .set("Content-Type", "application/json")
+                .send("{not json")
+                .expect(400);
+            expect(response.body.ok).toBe(false);
+            expect(typeof response.body.data.message).toBe("string");
             expect(response.body.data.errorId).toBeUndefined();
         });
     });

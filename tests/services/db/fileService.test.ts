@@ -21,17 +21,7 @@ describe("FileService", () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
-        (FileService as any).instance = undefined;
-        fileService = FileService.getInstance();
-    });
-
-    describe("getInstance (singleton)", () => {
-        it("should create a singleton instance", () => {
-            const instance1 = fileService;
-            const instance2 = FileService.getInstance();
-
-            expect(instance1).toBe(instance2);
-        });
+        fileService = new FileService();
     });
 
     describe("createFileRecord", () => {

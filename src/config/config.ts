@@ -54,3 +54,66 @@ export const config: BaseConfig = {
         credentials: true,
     },
 };
+
+export interface RuntimeConfig {
+    secretKey: string;
+    db: { name: string; connString: string };
+    s3: { endpoint: string; accessKey: string; secretAccessKey: string; bucket: string };
+    lastFmApiKey: string;
+    owmApiKey: string;
+}
+
+export function loadRuntimeConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig {
+    const {
+        SECRET_KEY,
+        DB_NAME,
+        DB_CONN_STRING,
+        LAST_FM_API_KEY,
+        OWM_API_KEY,
+        S3_ENDPOINT,
+        S3_ACCESS_KEY_ID,
+        S3_SECRET_ACCESS_KEY,
+        S3_BUCKET_NAME,
+    } = env;
+
+    if (!SECRET_KEY || SECRET_KEY.length < 32) {
+        throw new Error("CRITICAL ERROR: SECRET_KEY environment variable is not set or too short.");
+    }
+
+    if (!S3_ENDPOINT) {
+        throw new Error("S3_ENDPOINT environment variable is not set.");
+    }
+
+    if (!S3_ACCESS_KEY_ID || !S3_SECRET_ACCESS_KEY) {
+        throw new Error("S3_ACCESS_KEY_ID and/or S3_SECRET_ACCESS_KEY environment variable is not set.");
+    }
+
+    if (!S3_BUCKET_NAME) {
+        throw new Error("S3_BUCKET_NAME environment variable is not set.");
+    }
+
+    if (!DB_NAME || !DB_CONN_STRING) {
+        throw new Error("DB_NAME and/or DB_CONN_STRING environment variable is not set.");
+    }
+
+    if (!LAST_FM_API_KEY) {
+        throw new Error("CRITICAL ERROR: LAST_FM_API_KEY environment variable is not set.");
+    }
+
+    if (!OWM_API_KEY) {
+        throw new Error("CRITICAL ERROR: OWM_API_KEY environment variable is not set.");
+    }
+
+    return {
+        secretKey: SECRET_KEY,
+        db: { name: DB_NAME, connString: DB_CONN_STRING },
+        s3: {
+            endpoint: S3_ENDPOINT,
+            accessKey: S3_ACCESS_KEY_ID,
+            secretAccessKey: S3_SECRET_ACCESS_KEY,
+            bucket: S3_BUCKET_NAME,
+        },
+        lastFmApiKey: LAST_FM_API_KEY,
+        owmApiKey: OWM_API_KEY,
+    };
+}

@@ -2,7 +2,7 @@ import express from "express";
 import crypto from "crypto";
 import { asyncHandler } from "./middleware/asyncHandler";
 import { v, validateBody, validateParams } from "./middleware/validate";
-import { badRequest, created, notFound, ok } from "./utils/responses";
+import { badRequest, conflict, created, notFound, ok } from "./utils/responses";
 import { isAdmin } from "./middleware/isAdmin";
 import { UserService } from "../services/db/UserService";
 import { ExtendedWebSocketServer } from "../websocket/server";
@@ -25,7 +25,7 @@ export class RestAdmin {
         private readonly userService: UserService,
         private readonly jwtAuthenticator: JwtAuthenticator,
         private readonly tamagotchiService: TamagotchiService,
-        private readonly webSocketServerProvider?: () => ExtendedWebSocketServer | null
+        private readonly webSocketServer: ExtendedWebSocketServer
     ) {}
 
     public createRouter() {
@@ -43,8 +43,7 @@ export class RestAdmin {
                     this.userService.countAdmins(),
                 ]);
 
-                const wsServer = this.webSocketServerProvider?.();
-                const activeConnections = wsServer ? wsServer.getConnectedClients().size : 0;
+                const activeConnections = this.webSocketServer.getConnectedClients().size;
 
                 return ok(res, {
                     totalUsers,
@@ -108,9 +107,10 @@ export class RestAdmin {
                 if (result.ok) {
                     return created(res, { user: result.user });
                 }
-                // Unlike /api/auth/register, a taken name is answered with 400 here.
-                const field = result.error === "USERNAME_TAKEN" ? "username" : "password";
-                return badRequest(res, result.message, { field, code: result.error });
+                if (result.error === "USERNAME_TAKEN") {
+                    return conflict(res, result.message, { field: "username", code: result.error });
+                }
+                return badRequest(res, result.message, { field: "password", code: result.error });
             })
         );
 
@@ -240,10 +240,7 @@ export class RestAdmin {
         router.get(
             "/websocket/clients",
             asyncHandler(async (_req, res) => {
-                const wsServer = this.webSocketServerProvider?.();
-                if (!wsServer) return ok(res, { clients: [] });
-
-                const clients = Array.from(wsServer.getConnectedClients()).map((c) => c.payload);
+                const clients = Array.from(this.webSocketServer.getConnectedClients()).map((c) => c.payload);
                 return ok(res, { clients });
             })
         );

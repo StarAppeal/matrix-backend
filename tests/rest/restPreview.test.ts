@@ -105,8 +105,8 @@ describe("RestPreview", () => {
         it("should return 400 if required query params are missing", async () => {
             const response = await request(app).get("/preview/s3").expect(400);
 
-            expect(response.body.details).toContain("mode is required");
-            expect(response.body.details).toContain("s3_key is required");
+            expect(response.body.data.details).toContain("mode is required");
+            expect(response.body.data.details).toContain("s3_key is required");
         });
     });
 
@@ -133,8 +133,8 @@ describe("RestPreview", () => {
         it("should return 400 if required query params are missing", async () => {
             const response = await request(app).get("/preview/url").expect(400);
 
-            expect(response.body.details).toContain("mode is required");
-            expect(response.body.details).toContain("url is required");
+            expect(response.body.data.details).toContain("mode is required");
+            expect(response.body.data.details).toContain("url is required");
         });
 
         it("should reject localhost and private IP URLs", async () => {

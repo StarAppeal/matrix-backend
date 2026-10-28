@@ -1,8 +1,9 @@
 import express, { Express, Request, Response, NextFunction } from "express";
-import { Server as HttpServer } from "http";
+import { createServer, Server as HttpServer } from "http";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import { randomUUID } from "crypto";
+import { MulterError } from "multer";
 
 import { ExtendedWebSocketServer } from "./websocket/server";
 import { PollingCoordinator } from "./websocket/coordinators/pollingCoordinator";
@@ -36,6 +37,7 @@ import { RestAdmin } from "./rest/restAdmin";
 import { ImageServiceFactory } from "./services/imageService";
 import { RestPreview } from "./rest/restPreview";
 import { Disposable } from "./websocket/listeners/eventSubscriptions";
+import { notFound } from "./rest/utils/responses";
 
 interface ServerDependencies {
     userService: UserService;
@@ -60,6 +62,8 @@ interface ServerConfig {
 }
 
 const HTTP_CLOSE_TIMEOUT_MS = 5000;
+
+const multerStatus = (err: MulterError) => (err.code === "LIMIT_FILE_SIZE" ? 413 : 400);
 const SHUTDOWN_TIMEOUT_MS = 15000;
 
 export class Server {
@@ -83,11 +87,8 @@ export class Server {
             s3Service,
             musicPollingService,
             weatherPollingService,
-            tamagotchiService,
             tamagotchiPollingService,
             jwtAuthenticator,
-            lastFmApiService,
-            owmApiService,
             imageServiceFactory,
         } = this.dependencies;
 
@@ -95,26 +96,31 @@ export class Server {
 
         this.userWatch = watchUserChanges();
 
+        const httpServer = createServer(this.app);
+        const webSocketServer = new ExtendedWebSocketServer(httpServer, userService, jwtAuthenticator);
+        this.httpServer = httpServer;
+        this.webSocketServer = webSocketServer;
+
         this._setupMiddleware();
-        this._setupRoutes(userService, jwtAuthenticator, s3Service, lastFmApiService, owmApiService, tamagotchiService);
+        this._setupRoutes(webSocketServer);
         this._setupErrorHandling();
-
-        this.httpServer = this.app.listen(this.config.port, () => {
-            logger.info(`Server started and listening on port ${this.config.port}`);
-        });
-
-        this.webSocketServer = new ExtendedWebSocketServer(this.httpServer, userService, jwtAuthenticator);
 
         this.eventListeners = [
             new PollingCoordinator(musicPollingService, weatherPollingService, tamagotchiPollingService).register(),
-            new WebsocketEventForwarder(this.webSocketServer).register(),
-            new MusicEventListener(this.webSocketServer, imageServiceFactory).register(),
-            new MatrixStateEventListener(this.webSocketServer, s3Service, imageServiceFactory).register(),
+            new WebsocketEventForwarder(webSocketServer).register(),
+            new MusicEventListener(webSocketServer, imageServiceFactory).register(),
+            new MatrixStateEventListener(webSocketServer, s3Service, imageServiceFactory).register(),
         ];
+
+        // Like express' app.listen(): a listen error is logged instead of crashing the process.
+        httpServer.once("error", (error) => logger.error("HTTP server failed to listen:", error));
+        httpServer.listen(this.config.port, () => {
+            logger.info(`Server started and listening on port ${this.config.port}`);
+        });
 
         this._setupGracefulShutdown();
 
-        return this.httpServer;
+        return httpServer;
     }
 
     public async stop(): Promise<void> {
@@ -184,14 +190,16 @@ export class Server {
         this.app.use(express.json({ limit: "2mb" }));
     }
 
-    private _setupRoutes(
-        userService: UserService,
-        jwtAuthenticator: JwtAuthenticator,
-        s3Service: S3Service,
-        lastFmApiService: LastFmApiService,
-        owmApiService: OwmApiService,
-        tamagotchiService: TamagotchiService
-    ): void {
+    private _setupRoutes(webSocketServer: ExtendedWebSocketServer): void {
+        const {
+            userService,
+            jwtAuthenticator,
+            s3Service,
+            lastFmApiService,
+            owmApiService,
+            tamagotchiService,
+            imageServiceFactory,
+        } = this.dependencies;
         const _authenticateJwt = authenticateJwt(jwtAuthenticator);
 
         const restAuth = new RestAuth(userService, jwtAuthenticator);
@@ -200,8 +208,9 @@ export class Server {
         const storage = new RestStorage(s3Service);
         const restLocation = new RestLocation(owmApiService);
         const restTamagotchi = new RestTamagotchi(tamagotchiService);
-        const restAdmin = new RestAdmin(userService, jwtAuthenticator, tamagotchiService, () => this.webSocketServer);
-        const restPreview = new RestPreview(s3Service, this.dependencies.imageServiceFactory);
+        const restAdmin = new RestAdmin(userService, jwtAuthenticator, tamagotchiService, webSocketServer);
+        const restPreview = new RestPreview(s3Service, imageServiceFactory);
+        const restWebSocket = new RestWebSocket(webSocketServer);
 
         this.app.get("/api/healthz", (_req, res) => res.status(200).send({ status: "ok" }));
 
@@ -216,14 +225,9 @@ export class Server {
         this.app.use("/api/admin", _authenticateJwt, restAdmin.createRouter());
         this.app.use("/api/preview", _authenticateJwt, previewLimiter, restPreview.createRouter());
 
-        this.app.use("/api/websocket", _authenticateJwt, isAdmin(userService), (req, res, next) => {
-            if (this.webSocketServer) {
-                const restWebSocket = new RestWebSocket(this.webSocketServer);
-                restWebSocket.createRouter()(req, res, next);
-            } else {
-                next(new Error("WebSocket server not initialized."));
-            }
-        });
+        this.app.use("/api/websocket", _authenticateJwt, isAdmin(userService), restWebSocket.createRouter());
+
+        this.app.use("/api", (_req, res) => notFound(res));
     }
 
     private _securityHeaders(_req: Request, res: Response, next: NextFunction): void {
@@ -240,7 +244,7 @@ export class Server {
     private _setupErrorHandling(): void {
         this.app.use((err: Error & { status?: number }, _req: Request, res: Response, _next: NextFunction) => {
             const errorId = randomUUID();
-            const statusCode = err?.status || 500;
+            const statusCode = err instanceof MulterError ? multerStatus(err) : err?.status || 500;
 
             logger.error(`Error ID: ${errorId} | Status: ${statusCode} | Message: ${err?.message}`);
             if (err.stack) {
@@ -255,7 +259,7 @@ export class Server {
             res.status(statusCode).send({
                 ok: false,
                 data: {
-                    error: errorMessage,
+                    message: errorMessage,
                     ...(statusCode >= 500 && { errorId: errorId }),
                 },
             });

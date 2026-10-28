@@ -5,12 +5,6 @@ import { TamagotchiService } from "../../src/services/db/tamagotchiService";
 import { setupTestEnvironment, type TestEnvironment } from "../helpers/testSetup";
 import { TamagotchiState } from "../../src/db/models/tamagotchi";
 
-vi.mock("../../src/services/db/UserService", () => ({
-    UserService: {
-        getUserByUUID: vi.fn()
-    }
-}));
-
 vi.mock("../../src/utils/passwordUtils", () => ({
     PasswordUtils: {
         validatePassword: vi.fn(),

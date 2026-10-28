@@ -18,12 +18,6 @@ vi.mock("@aws-sdk/client-s3", async (importOriginal) => {
     };
 });
 
-vi.mock("../../src/services/db/fileService", () => ({
-    FileService: {
-        getInstance: vi.fn(),
-    },
-}));
-
 import { S3Service, S3ClientConfig } from "../../src/services/s3Service";
 import {
     S3Client,
@@ -32,7 +26,6 @@ import {
     HeadBucketCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { FileService } from "../../src/services/db/fileService";
 import { File } from "../../src/db/models/file";
 
 const testConfig: S3ClientConfig = {
@@ -72,20 +65,18 @@ describe("S3Service", () => {
                 }) as never
         );
 
-        vi.mocked(FileService.getInstance).mockReturnValue(mockFileService as any);
-
-        // @ts-ignore
-        S3Service.instance = undefined;
-
-        s3Service = S3Service.getInstance(testConfig, mockFileService as any);
+        s3Service = new S3Service(testConfig, mockFileService as any);
     });
 
     describe("Initialization and Bucket Creation", () => {
-        it("should create a singleton instance correctly", () => {
-            const instance1 = S3Service.getInstance(testConfig);
-            const instance2 = S3Service.getInstance();
-            expect(instance1).toBe(instance2);
+        it("should create its S3 client from the config", () => {
             expect(MockS3Client).toHaveBeenCalledOnce();
+            expect(MockS3Client).toHaveBeenCalledWith({
+                endpoint: "http://test-minio",
+                forcePathStyle: false,
+                region: "auto",
+                credentials: { accessKeyId: "test-key", secretAccessKey: "test-secret" },
+            });
         });
 
         it("should call ensureBucketExists and handle existing buckets gracefully", async () => {

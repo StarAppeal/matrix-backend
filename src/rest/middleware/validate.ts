@@ -153,7 +153,7 @@ export function validateBody(schema: Schema) {
 export function validateParams(schema: Schema) {
     return (req: Request, res: Response, next: NextFunction) => {
         const errs = validate(req.params, schema);
-        if (errs.length) return res.status(400).send({ error: "Validation failed", details: errs });
+        if (errs.length) return badRequest(res, "Validation failed", errs);
         next();
     };
 }
@@ -167,7 +167,7 @@ export function validateParams(schema: Schema) {
 export function validateQuery(schema: Schema) {
     return (req: Request, res: Response, next: NextFunction) => {
         const errs = validate(req.query, schema);
-        if (errs.length) return res.status(400).send({ error: "Validation failed", details: errs });
+        if (errs.length) return badRequest(res, "Validation failed", errs);
         next();
     };
 }

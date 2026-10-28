@@ -25,6 +25,25 @@ export interface TamagotchiPayload {
     visuals?: TamagotchiVisuals;
 }
 
+const STATS = ["hunger", "happiness", "hygiene", "energy"] as const;
+type Stat = (typeof STATS)[number];
+type StatValues = Partial<Record<Stat, number>>;
+
+const ANIMATION_DURATION_MS = 4000;
+
+const clampStat = (value: number) => Math.min(100, Math.max(0, value));
+
+export function computeStatus(pet: Pick<ITamagotchi, Stat | "status">): TamagotchiState {
+    if (pet.hunger === 0 && pet.happiness === 0) return TamagotchiState.DEAD;
+    if (pet.status === TamagotchiState.SLEEPING) {
+        return pet.energy >= 100 ? TamagotchiState.AWAKING : TamagotchiState.SLEEPING;
+    }
+    if (pet.energy <= 0) return TamagotchiState.SLEEPING;
+    if (pet.hunger < STAT_THRESHOLDS.SAD || pet.hygiene < STAT_THRESHOLDS.SAD) return TamagotchiState.IDLE_SAD;
+    if (pet.energy < STAT_THRESHOLDS.TIRED) return TamagotchiState.IDLE_TIRED;
+    return TamagotchiState.IDLE_HAPPY;
+}
+
 export class TamagotchiService {
     private readonly _activeAnimationTimers = new Map<string, NodeJS.Timeout>();
 
@@ -70,41 +89,26 @@ export class TamagotchiService {
     public async revive(uuid: string): Promise<TamagotchiPayload> {
         this._clearAnimationTimer(uuid);
         const pet = await this.getOrEvaluatePet(uuid);
-        pet.hunger = 100;
-        pet.happiness = 100;
-        pet.hygiene = 100;
-        pet.energy = 100;
+        for (const stat of STATS) pet[stat] = 100;
         pet.status = TamagotchiState.IDLE_HAPPY;
         pet.lastCalculatedAt = new Date();
         await pet.save();
 
-        appEventBus.emit(TAMAGOTCHI_STATE_UPDATED_EVENT, {
-            uuid,
-            payload: TamagotchiService.toPayload(pet),
-        });
-
-        return TamagotchiService.toPayload(pet);
+        return this._publish(uuid, pet);
     }
 
-    public async updateStats(uuid: string, stats: Partial<TamagotchiPayload>): Promise<TamagotchiPayload> {
+    public async updateStats(uuid: string, stats: StatValues): Promise<TamagotchiPayload> {
         this._clearAnimationTimer(uuid);
         const pet = await this.getOrEvaluatePet(uuid);
 
-        if (stats.hunger !== undefined) pet.hunger = Math.min(100, Math.max(0, stats.hunger));
-        if (stats.happiness !== undefined) pet.happiness = Math.min(100, Math.max(0, stats.happiness));
-        if (stats.hygiene !== undefined) pet.hygiene = Math.min(100, Math.max(0, stats.hygiene));
-        if (stats.energy !== undefined) pet.energy = Math.min(100, Math.max(0, stats.energy));
-
-        // Let evaluateStatus compute the correct status based on the new stats
+        for (const stat of STATS) {
+            const value = stats[stat];
+            if (value !== undefined) pet[stat] = clampStat(value);
+        }
         this.evaluateStatus(pet);
         await pet.save();
 
-        appEventBus.emit(TAMAGOTCHI_STATE_UPDATED_EVENT, {
-            uuid,
-            payload: TamagotchiService.toPayload(pet),
-        });
-
-        return TamagotchiService.toPayload(pet);
+        return this._publish(uuid, pet);
     }
 
     public async getOrEvaluatePet(uuid: string): Promise<ITamagotchi> {
@@ -113,22 +117,14 @@ export class TamagotchiService {
             return await TamagotchiModel.create({ uuid });
         }
 
-        const now = new Date();
-        const diffMs = now.getTime() - pet.lastCalculatedAt.getTime();
+        const diffMs = Date.now() - pet.lastCalculatedAt.getTime();
         const missedTicks = Math.floor(diffMs / TICK_INTERVAL_MS);
 
         if (missedTicks > 0) {
-            const decayRates = this._getDecayRates(pet);
             logger.info(`Evaluating pet ${uuid} for ${missedTicks} missed ticks (${diffMs} ms)`);
-            this._applyStatChanges(pet, {
-                hunger: -(missedTicks * decayRates.hunger),
-                happiness: -(missedTicks * decayRates.happiness),
-                hygiene: -(missedTicks * decayRates.hygiene),
-                energy: -(missedTicks * decayRates.energy),
-            });
+            this._applyStatChanges(pet, this._decay(pet, missedTicks));
 
-            const addedTime = missedTicks * TICK_INTERVAL_MS;
-            pet.lastCalculatedAt = new Date(pet.lastCalculatedAt.getTime() + addedTime);
+            pet.lastCalculatedAt = new Date(pet.lastCalculatedAt.getTime() + missedTicks * TICK_INTERVAL_MS);
             await pet.save();
         }
         return pet;
@@ -138,14 +134,7 @@ export class TamagotchiService {
         const pet = await TamagotchiModel.findOne({ uuid });
         if (!pet || pet.status === TamagotchiState.DEAD) return pet;
 
-        const decayRates = this._getDecayRates(pet);
-
-        this._applyStatChanges(pet, {
-            hunger: -decayRates.hunger,
-            happiness: -decayRates.happiness,
-            hygiene: -decayRates.hygiene,
-            energy: -decayRates.energy,
-        });
+        this._applyStatChanges(pet, this._decay(pet, 1));
 
         pet.lastCalculatedAt = new Date();
         await pet.save();
@@ -169,31 +158,22 @@ export class TamagotchiService {
         const pet = await this.getOrEvaluatePet(uuid);
         if (pet.status === TamagotchiState.DEAD) return TamagotchiService.toPayload(pet);
 
-        // go to sleep permanently
         pet.status = TamagotchiState.SLEEPING;
         await pet.save();
 
-        appEventBus.emit(TAMAGOTCHI_STATE_UPDATED_EVENT, {
-            uuid,
-            payload: TamagotchiService.toPayload(pet),
-        });
-        return TamagotchiService.toPayload(pet);
+        return this._publish(uuid, pet);
     }
 
     public async awake(uuid: string): Promise<TamagotchiPayload> {
         const pet = await this.getOrEvaluatePet(uuid);
 
-        if (pet.status === TamagotchiState.DEAD || pet.status !== TamagotchiState.SLEEPING) {
+        if (pet.status !== TamagotchiState.SLEEPING) {
             return TamagotchiService.toPayload(pet);
         }
 
-        // kind of a small hack though, we have to temporary change the pet status
-        // so the evaluation is correct:
+        // Leave SLEEPING first, otherwise the evaluation keeps the pet asleep below 100 energy.
         pet.status = TamagotchiState.AWAKING;
-
-        // and NOW we have to evaluate it again for the correct idiomatic status
         this.evaluateStatus(pet);
-
         await pet.save();
 
         this._emitTransientAction(uuid, pet, TamagotchiState.AWAKING);
@@ -202,23 +182,18 @@ export class TamagotchiService {
     }
 
     public evaluateStatus(pet: ITamagotchi) {
-        if (pet.hunger === 0 && pet.happiness === 0) {
-            pet.status = TamagotchiState.DEAD;
-        } else if (pet.status === TamagotchiState.SLEEPING) {
-            // automatically awake when energy reaches 100
-            if (pet.energy >= 100) {
-                pet.status = TamagotchiState.AWAKING;
-                this._emitTransientAction(pet.uuid, pet, TamagotchiState.AWAKING);
-            }
-        } else if (pet.energy <= 0) {
-            pet.status = TamagotchiState.SLEEPING;
-        } else if (pet.hunger < STAT_THRESHOLDS.SAD || pet.hygiene < STAT_THRESHOLDS.SAD) {
-            pet.status = TamagotchiState.IDLE_SAD;
-        } else if (pet.energy < STAT_THRESHOLDS.TIRED) {
-            pet.status = TamagotchiState.IDLE_TIRED;
-        } else {
-            pet.status = TamagotchiState.IDLE_HAPPY;
+        const wasSleeping = pet.status === TamagotchiState.SLEEPING;
+        pet.status = computeStatus(pet);
+
+        if (wasSleeping && pet.status === TamagotchiState.AWAKING) {
+            this._emitTransientAction(pet.uuid, pet, TamagotchiState.AWAKING);
         }
+    }
+
+    private _publish(uuid: string, pet: ITamagotchi): TamagotchiPayload {
+        const payload = TamagotchiService.toPayload(pet);
+        appEventBus.emit(TAMAGOTCHI_STATE_UPDATED_EVENT, { uuid, payload });
+        return payload;
     }
 
     private _clearAnimationTimer(uuid: string) {
@@ -243,15 +218,12 @@ export class TamagotchiService {
                 const freshPet = await TamagotchiModel.findOne({ uuid });
                 if (freshPet && freshPet.status !== TamagotchiState.DEAD) {
                     this.evaluateStatus(freshPet);
-                    appEventBus.emit(TAMAGOTCHI_STATE_UPDATED_EVENT, {
-                        uuid,
-                        payload: TamagotchiService.toPayload(freshPet),
-                    });
+                    this._publish(uuid, freshPet);
                 }
             } catch (err) {
                 logger.error("Error while resetting tamagotchi state:", err);
             }
-        }, 4000);
+        }, ANIMATION_DURATION_MS);
 
         this._activeAnimationTimers.set(uuid, timer);
     }
@@ -259,7 +231,7 @@ export class TamagotchiService {
     private async _executeAction(
         uuid: string,
         transientState: TamagotchiState,
-        statChanges: Partial<TamagotchiPayload>
+        statChanges: StatValues
     ): Promise<TamagotchiPayload> {
         const pet = await this.getOrEvaluatePet(uuid);
 
@@ -275,22 +247,16 @@ export class TamagotchiService {
         return { ...TamagotchiService.toPayload(pet), status: transientState };
     }
 
-    private _applyStatChanges(pet: ITamagotchi, changes: Partial<TamagotchiPayload>) {
-        if (changes.hunger !== undefined) pet.hunger = Math.min(100, Math.max(0, pet.hunger + changes.hunger));
-        if (changes.happiness !== undefined)
-            pet.happiness = Math.min(100, Math.max(0, pet.happiness + changes.happiness));
-        if (changes.hygiene !== undefined) pet.hygiene = Math.min(100, Math.max(0, pet.hygiene + changes.hygiene));
-        if (changes.energy !== undefined) pet.energy = Math.min(100, Math.max(0, pet.energy + changes.energy));
-
+    private _applyStatChanges(pet: ITamagotchi, changes: StatValues) {
+        for (const stat of STATS) {
+            const delta = changes[stat];
+            if (delta !== undefined) pet[stat] = clampStat(pet[stat] + delta);
+        }
         this.evaluateStatus(pet);
     }
 
-    private _getDecayRates(pet: ITamagotchi): {
-        hunger: number;
-        energy: number;
-        happiness: number;
-        hygiene: number;
-    } {
-        return pet.status === TamagotchiState.SLEEPING ? SLEEPING_DECAY_RATES : AWAKE_DECAY_RATES;
+    private _decay(pet: ITamagotchi, ticks: number): StatValues {
+        const rates = pet.status === TamagotchiState.SLEEPING ? SLEEPING_DECAY_RATES : AWAKE_DECAY_RATES;
+        return Object.fromEntries(STATS.map((stat) => [stat, -(ticks * rates[stat])]));
     }
 }

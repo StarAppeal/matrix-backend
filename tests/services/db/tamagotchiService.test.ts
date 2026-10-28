@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { TamagotchiService } from "../../../src/services/db/tamagotchiService";
+import { computeStatus, TamagotchiService } from "../../../src/services/db/tamagotchiService";
 import {
     AWAKE_DECAY_RATES,
     SLEEPING_DECAY_RATES,
@@ -7,7 +7,7 @@ import {
     TamagotchiState,
     TICK_INTERVAL_MS,
 } from "../../../src/db/models/tamagotchi";
-import { appEventBus } from "../../../src/utils/eventBus";
+import { appEventBus, TAMAGOTCHI_STATE_UPDATED_EVENT } from "../../../src/utils/eventBus";
 
 vi.mock("../../../src/db/models/tamagotchi", async () => {
     const actual = await vi.importActual<any>("../../../src/db/models/tamagotchi");
@@ -197,7 +197,7 @@ describe("TamagotchiService", () => {
             await vi.advanceTimersByTimeAsync(4000);
 
             const lastEmitCall = emitSpy.mock.calls[emitSpy.mock.calls.length - 1];
-            const emittedData = lastEmitCall[1];
+            const emittedData = lastEmitCall[1] as { payload: { status: TamagotchiState } };
 
             expect(emittedData.payload.status).toBe(TamagotchiState.IDLE_HAPPY);
         });
@@ -294,5 +294,148 @@ describe("TamagotchiService", () => {
             expect(emitSpy).toHaveBeenCalled();
             expect(result.energy).toBe(0);
         });
+    });
+
+    describe("transient actions", () => {
+        const tamagotchiEmits = (spy: { mock: { calls: unknown[][] } }) =>
+            spy.mock.calls.filter((call) => call[0] === TAMAGOTCHI_STATE_UPDATED_EVENT).map((call) => call[1] as any);
+
+        it("play changes happiness and energy, then settles back after 4 seconds", async () => {
+            const mockPet = createMockPet({ happiness: 50, energy: 50 });
+            vi.mocked(TamagotchiModel.findOne).mockResolvedValue(mockPet as any);
+            const emitSpy = vi.spyOn(appEventBus, "emit");
+
+            const result = await tamagotchiService.play("test-uuid");
+
+            expect(result).toMatchObject({ happiness: 85, energy: 35, status: TamagotchiState.PLAYING });
+            expect(mockPet.status).toBe(TamagotchiState.IDLE_HAPPY);
+            expect(tamagotchiEmits(emitSpy)).toEqual([
+                { uuid: "test-uuid", payload: expect.objectContaining({ status: TamagotchiState.PLAYING }) },
+            ]);
+            expect(tamagotchiService.isBusy("test-uuid")).toBe(true);
+
+            await vi.advanceTimersByTimeAsync(4000);
+
+            expect(tamagotchiService.isBusy("test-uuid")).toBe(false);
+            expect(tamagotchiEmits(emitSpy).at(-1).payload.status).toBe(TamagotchiState.IDLE_HAPPY);
+        });
+
+        it("a second action restarts the 4 second animation timer", async () => {
+            vi.mocked(TamagotchiModel.findOne).mockResolvedValue(createMockPet({ hunger: 10 }) as any);
+            const emitSpy = vi.spyOn(appEventBus, "emit");
+
+            await tamagotchiService.feed("test-uuid");
+            await vi.advanceTimersByTimeAsync(2000);
+            await tamagotchiService.feed("test-uuid");
+            await vi.advanceTimersByTimeAsync(2500);
+
+            const settled = () => tamagotchiEmits(emitSpy).filter((e) => e.payload.status !== TamagotchiState.EATING);
+            expect(settled()).toHaveLength(0);
+
+            await vi.advanceTimersByTimeAsync(1500);
+            expect(settled()).toHaveLength(1);
+        });
+
+        it.each(["feed", "play", "clean"] as const)("%s does nothing for a dead pet", async (action) => {
+            const mockPet = createMockPet({ status: TamagotchiState.DEAD, hunger: 0, happiness: 0 });
+            vi.mocked(TamagotchiModel.findOne).mockResolvedValue(mockPet as any);
+            const emitSpy = vi.spyOn(appEventBus, "emit");
+
+            const result = await tamagotchiService[action]("test-uuid");
+
+            expect(result.status).toBe(TamagotchiState.DEAD);
+            expect(mockPet.save).not.toHaveBeenCalled();
+            expect(tamagotchiEmits(emitSpy)).toHaveLength(0);
+            expect(tamagotchiService.isBusy("test-uuid")).toBe(false);
+        });
+
+        it("sleep does nothing for a dead pet", async () => {
+            const mockPet = createMockPet({ status: TamagotchiState.DEAD, hunger: 0, happiness: 0 });
+            vi.mocked(TamagotchiModel.findOne).mockResolvedValue(mockPet as any);
+
+            const result = await tamagotchiService.sleep("test-uuid");
+
+            expect(result.status).toBe(TamagotchiState.DEAD);
+            expect(mockPet.save).not.toHaveBeenCalled();
+        });
+
+        it("sleep cancels a running animation and emits the sleeping payload", async () => {
+            vi.mocked(TamagotchiModel.findOne).mockResolvedValue(createMockPet() as any);
+            await tamagotchiService.feed("test-uuid");
+            const emitSpy = vi.spyOn(appEventBus, "emit");
+
+            const result = await tamagotchiService.sleep("test-uuid");
+
+            expect(tamagotchiService.isBusy("test-uuid")).toBe(false);
+            expect(tamagotchiEmits(emitSpy)).toEqual([{ uuid: "test-uuid", payload: result }]);
+        });
+
+        it.each([TamagotchiState.IDLE_HAPPY, TamagotchiState.DEAD])(
+            "awake leaves a %s pet untouched",
+            async (status) => {
+                const mockPet = createMockPet({ status });
+                vi.mocked(TamagotchiModel.findOne).mockResolvedValue(mockPet as any);
+
+                const result = await tamagotchiService.awake("test-uuid");
+
+                expect(result.status).toBe(status);
+                expect(mockPet.save).not.toHaveBeenCalled();
+            }
+        );
+
+        it("waking up automatically emits a transient AWAKING update", () => {
+            const pet = createMockPet({ status: TamagotchiState.SLEEPING, energy: 100 });
+            const emitSpy = vi.spyOn(appEventBus, "emit");
+
+            tamagotchiService.evaluateStatus(pet as any);
+
+            expect(tamagotchiEmits(emitSpy)).toEqual([
+                { uuid: "test-uuid", payload: expect.objectContaining({ status: TamagotchiState.AWAKING }) },
+            ]);
+            expect(tamagotchiService.isBusy("test-uuid")).toBe(true);
+        });
+
+        it("a sleeping pet with energy below 100 keeps sleeping without emitting", () => {
+            const pet = createMockPet({ status: TamagotchiState.SLEEPING, energy: 99 });
+            const emitSpy = vi.spyOn(appEventBus, "emit");
+
+            tamagotchiService.evaluateStatus(pet as any);
+
+            expect(pet.status).toBe(TamagotchiState.SLEEPING);
+            expect(tamagotchiEmits(emitSpy)).toHaveLength(0);
+        });
+
+        it.each([
+            ["revive", (service: TamagotchiService) => service.revive("test-uuid")],
+            ["updateStats", (service: TamagotchiService) => service.updateStats("test-uuid", { hunger: 10 })],
+        ])("%s emits the same payload it returns", async (_name, run) => {
+            vi.mocked(TamagotchiModel.findOne).mockResolvedValue(createMockPet() as any);
+            const emitSpy = vi.spyOn(appEventBus, "emit");
+
+            const result = await run(tamagotchiService);
+
+            expect(tamagotchiEmits(emitSpy)).toEqual([{ uuid: "test-uuid", payload: result }]);
+        });
+    });
+});
+
+describe("computeStatus", () => {
+    const S = TamagotchiState;
+    const pet = (overrides: Partial<Record<string, unknown>>) =>
+        ({ hunger: 80, happiness: 80, hygiene: 100, energy: 80, status: S.IDLE_HAPPY, ...overrides }) as any;
+
+    it.each([
+        ["dead when hunger and happiness are 0", pet({ hunger: 0, happiness: 0, status: S.SLEEPING }), S.DEAD],
+        ["wakes a sleeping pet at full energy", pet({ status: S.SLEEPING, energy: 100 }), S.AWAKING],
+        ["keeps a sleeping pet asleep below full energy", pet({ status: S.SLEEPING, energy: 99, hunger: 5 }), S.SLEEPING],
+        ["falls asleep without energy", pet({ energy: 0, hunger: 5 }), S.SLEEPING],
+        ["sad when hungry", pet({ hunger: 29 }), S.IDLE_SAD],
+        ["sad when dirty", pet({ hygiene: 29 }), S.IDLE_SAD],
+        ["sad wins over tired", pet({ hunger: 10, energy: 10 }), S.IDLE_SAD],
+        ["tired with low energy", pet({ energy: 29 }), S.IDLE_TIRED],
+        ["happy at the thresholds", pet({ hunger: 30, hygiene: 30, energy: 30 }), S.IDLE_HAPPY],
+        ["leaves a transient state", pet({ status: S.EATING }), S.IDLE_HAPPY],
+    ])("%s", (_name, input, expected) => {
+        expect(computeStatus(input)).toBe(expected);
     });
 });

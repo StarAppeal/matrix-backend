@@ -2,17 +2,6 @@ import { FileModel, File } from "../../db/models/file";
 import logger from "../../utils/logger";
 
 export class FileService {
-    private static instance: FileService;
-
-    private constructor() {}
-
-    public static getInstance(): FileService {
-        if (!this.instance) {
-            this.instance = new FileService();
-        }
-        return this.instance;
-    }
-
     async createFileRecord(
         userId: string,
         objectKey: string,

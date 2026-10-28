@@ -5,12 +5,6 @@ import { isAdmin } from "../../../src/rest/middleware/isAdmin";
 import { createMockUserService } from "../../helpers/testSetup";
 import { notFound } from "../../../src/rest/utils/responses";
 
-vi.mock("../../../src/db/services/db/UserService", () => ({
-    UserService: {
-        create: vi.fn(),
-    },
-}));
-
 vi.mock("../../../src/rest/utils/responses", () => ({
     notFound: vi.fn(),
 }));

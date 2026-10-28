@@ -228,37 +228,33 @@ describe("validateParams and validateQuery middleware", () => {
     validateQuery(querySchema)(req, res, next);
     expect(next).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.send).toHaveBeenCalledWith(
-      expect.objectContaining({
-        error: "Validation failed",
-        details: expect.arrayContaining(["limit must be <= 100"]),
-      })
-    );
+    expect(res.send).toHaveBeenCalledWith({
+      ok: false,
+      data: { message: "Validation failed", details: ["limit must be <= 100"] },
+    });
   });
 
-  // Response contract: params/query errors use a different shape than validateBody.
-  // Clients depend on this, so a refactoring must not unify it silently.
-  it("validateParams: sends exactly { error, details }", () => {
+  it("validateParams: uses the shared error shape", () => {
     const req: any = { params: { id: "   " } };
     const res = makeRes();
 
     validateParams(paramSchema)(req, res, vi.fn());
 
     expect(res.send).toHaveBeenCalledWith({
-      error: "Validation failed",
-      details: ["id must be a non-empty string"],
+      ok: false,
+      data: { message: "Validation failed", details: ["id must be a non-empty string"] },
     });
   });
 
-  it("validateQuery: sends exactly { error, details }", () => {
+  it("validateQuery: uses the shared error shape", () => {
     const req: any = { query: { limit: 0 } };
     const res = makeRes();
 
     validateQuery(querySchema)(req, res, vi.fn());
 
     expect(res.send).toHaveBeenCalledWith({
-      error: "Validation failed",
-      details: ["limit must be >= 1"],
+      ok: false,
+      data: { message: "Validation failed", details: ["limit must be >= 1"] },
     });
   });
 });

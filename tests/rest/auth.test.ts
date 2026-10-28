@@ -9,12 +9,6 @@ import { createMockJwtAuthenticator, createMockUserService, createPublicTestApp 
 import { UsernameTakenError } from "../../src/services/db/errors";
 import crypto from "crypto";
 
-vi.mock("../../src/db/services/db/UserService", () => ({
-    UserService: {
-        create: vi.fn(),
-    },
-}));
-
 vi.mock("../../src/utils/passwordUtils", () => ({
     PasswordUtils: {
         validatePassword: vi.fn(),

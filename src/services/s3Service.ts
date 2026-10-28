@@ -18,13 +18,11 @@ export interface S3ClientConfig {
 }
 
 export class S3Service {
-    private static instance: S3Service;
-
     private readonly client: S3Client;
     private readonly bucketName: string;
     private readonly fileService: FileService;
 
-    private constructor(clientConfig: S3ClientConfig, fileService: FileService) {
+    constructor(clientConfig: S3ClientConfig, fileService: FileService) {
         this.client = new S3Client({
             endpoint: clientConfig.endpoint,
             forcePathStyle: false,
@@ -37,16 +35,6 @@ export class S3Service {
 
         this.bucketName = clientConfig.bucket;
         this.fileService = fileService;
-    }
-
-    public static getInstance(config?: S3ClientConfig, fileService?: FileService): S3Service {
-        if (!this.instance) {
-            if (!config || !fileService) {
-                throw new Error("S3Service must be initialized with a config and fileService on first use.");
-            }
-            this.instance = new S3Service(config, fileService);
-        }
-        return this.instance;
     }
 
     async ensureBucketExists(): Promise<void> {

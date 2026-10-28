@@ -4,12 +4,6 @@ import { RestLocation } from "../../src/rest/restLocation";
 import { OwmApiService } from "../../src/services/owmApiService";
 import { setupTestEnvironment, type TestEnvironment } from "../helpers/testSetup";
 
-vi.mock("../../src/services/db/UserService", () => ({
-    UserService: {
-        getUserByUUID: vi.fn()
-    }
-}));
-
 vi.mock("../../src/utils/passwordUtils", () => ({
     PasswordUtils: {
         validatePassword: vi.fn(),
@@ -62,7 +56,7 @@ describe("RestLocation", () => {
                 .get(endpoint)
                 .expect(400);
 
-            expect(response.body.details).toContain("q is required");
+            expect(response.body.data.details).toContain("q is required");
         });
 
         it("should return 400 if query 'q' is empty", async () => {
@@ -71,7 +65,7 @@ describe("RestLocation", () => {
                 .query({ q: "" })
                 .expect(400);
 
-            expect(response.body.details).toContain("q must be a non-empty string");
+            expect(response.body.data.details).toContain("q must be a non-empty string");
         });
 
         it("should return empty list if service returns empty list (e.g. nothing found)", async () => {
