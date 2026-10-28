@@ -1,13 +1,12 @@
 import express from "express";
-import { CreateUserPayload } from "../db/models/user";
 import { JwtAuthenticator } from "../utils/jwtAuthenticator";
-import crypto from "crypto";
 import { PasswordUtils } from "../utils/passwordUtils";
 import { asyncHandler } from "./middleware/asyncHandler";
 import { validateBody, v } from "./middleware/validate";
 import { ok, badRequest, unauthorized, created, conflict } from "./utils/responses";
 import { UserService } from "../services/db/UserService";
-import { UsernameTakenError } from "../services/db/errors";
+import { createAccount } from "../services/accountService";
+import { toTokenPayload } from "../utils/tokenPayload";
 import { authenticateJwt } from "./middleware/authenticateJwt";
 import { extractTokenFromCookie } from "./middleware/extractTokenFromCookie";
 import { AUTH_COOKIE_NAME, DAY_IN_MS, MONTH_IN_MS, SHORT_LIVED_TOKEN_TTL_MS } from "../config/constants";
@@ -44,41 +43,21 @@ export class RestAuth {
                     };
                 };
 
-                if (await this.userService.existsUserByName(username)) {
-                    return conflict(res, "Username already exists", { field: "username", code: "USERNAME_TAKEN" });
-                }
-
-                const passwordValidation = PasswordUtils.validatePassword(password);
-                if (!passwordValidation.valid) {
-                    return badRequest(res, passwordValidation.message ?? "Invalid password", {
-                        field: "password",
-                        code: "INVALID_PASSWORD_FORMAT",
-                    });
-                }
-
-                const hashedPassword = await PasswordUtils.hashPassword(password);
-                const newUser: CreateUserPayload = {
-                    name: username,
-                    password: hashedPassword,
-                    uuid: crypto.randomUUID(),
-                    config: {
-                        isVisible: false,
-                        isAdmin: false,
-                        canBeModified: false,
-                    },
+                const result = await createAccount(this.userService, {
+                    username,
+                    password,
                     timezone,
                     location,
-                };
+                    config: { isVisible: false, isAdmin: false, canBeModified: false },
+                });
 
-                try {
-                    const result = await this.userService.createUser(newUser);
-                    return created(res, { user: result });
-                } catch (error: unknown) {
-                    if (error instanceof UsernameTakenError) {
-                        return conflict(res, "Username already exists", { field: "username", code: "USERNAME_TAKEN" });
-                    }
-                    throw error;
+                if (result.ok) {
+                    return created(res, { user: result.user });
                 }
+                if (result.error === "USERNAME_TAKEN") {
+                    return conflict(res, result.message, { field: "username", code: result.error });
+                }
+                return badRequest(res, result.message, { field: "password", code: result.error });
             })
         );
 
@@ -108,14 +87,7 @@ export class RestAuth {
 
                 const tokenAgeMs = stayLoggedIn ? MONTH_IN_MS : DAY_IN_MS;
 
-                const jwtToken = this.jwtAuthenticator.generateToken(
-                    {
-                        username: user.name,
-                        id: user.id,
-                        uuid: user.uuid,
-                    },
-                    tokenAgeMs
-                );
+                const jwtToken = this.jwtAuthenticator.generateToken(toTokenPayload(user), tokenAgeMs);
 
                 res.cookie(AUTH_COOKIE_NAME, jwtToken, {
                     httpOnly: true,

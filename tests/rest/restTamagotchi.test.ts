@@ -27,6 +27,8 @@ describe("RestTamagotchi", () => {
         play: ReturnType<typeof vi.fn>;
         clean: ReturnType<typeof vi.fn>;
         sleep: ReturnType<typeof vi.fn>;
+        awake: ReturnType<typeof vi.fn>;
+        revive: ReturnType<typeof vi.fn>;
         isBusy: ReturnType<typeof vi.fn>;
     };
 
@@ -39,6 +41,8 @@ describe("RestTamagotchi", () => {
             play: vi.fn(),
             clean: vi.fn(),
             sleep: vi.fn(),
+            awake: vi.fn(),
+            revive: vi.fn(),
             isBusy: vi.fn(),
         };
 
@@ -146,6 +150,52 @@ describe("RestTamagotchi", () => {
                 .expect(200);
 
             expect(mockTamagotchiService.sleep).toHaveBeenCalledWith("test-user-uuid");
+            expect(response.body.data).toEqual(mockPayload);
+        });
+    });
+
+    describe("POST /awake", () => {
+        it("should awake pet if not busy", async () => {
+            mockTamagotchiService.isBusy.mockReturnValue(false);
+            mockTamagotchiService.awake.mockResolvedValue(mockPayload);
+
+            const response = await request(testEnv.app).post("/tamagotchi/awake").expect(200);
+
+            expect(mockTamagotchiService.awake).toHaveBeenCalledWith("test-user-uuid");
+            expect(response.body.data).toEqual(mockPayload);
+        });
+    });
+
+    describe.each(["feed", "play", "clean", "awake", "sleep"] as const)("POST /%s while busy", (action) => {
+        it("returns 400 and does not run the action", async () => {
+            mockTamagotchiService.isBusy.mockReturnValue(true);
+
+            const response = await request(testEnv.app).post(`/tamagotchi/${action}`).expect(400);
+
+            expect(response.body).toEqual({ ok: false, data: { message: "Pet is currently busy" } });
+            expect(mockTamagotchiService.isBusy).toHaveBeenCalledWith("test-user-uuid");
+            expect(mockTamagotchiService[action]).not.toHaveBeenCalled();
+        });
+    });
+
+    describe("POST /revive", () => {
+        it("returns 400 if the pet is not dead", async () => {
+            mockTamagotchiService.getOrEvaluatePet.mockResolvedValue({ status: TamagotchiState.IDLE_HAPPY });
+
+            const response = await request(testEnv.app).post("/tamagotchi/revive").expect(400);
+
+            expect(response.body.data.message).toBe("Pet is not dead!");
+            expect(mockTamagotchiService.revive).not.toHaveBeenCalled();
+        });
+
+        it("revives a dead pet even while busy", async () => {
+            mockTamagotchiService.isBusy.mockReturnValue(true);
+            mockTamagotchiService.getOrEvaluatePet.mockResolvedValue({ status: TamagotchiState.DEAD });
+            mockTamagotchiService.revive.mockResolvedValue(mockPayload);
+
+            const response = await request(testEnv.app).post("/tamagotchi/revive").expect(200);
+
+            expect(mockTamagotchiService.revive).toHaveBeenCalledWith("test-user-uuid");
             expect(response.body.data).toEqual(mockPayload);
         });
     });

@@ -5,11 +5,11 @@ import { v, validateBody, validateParams } from "./middleware/validate";
 import { badRequest, created, notFound, ok } from "./utils/responses";
 import { isAdmin } from "./middleware/isAdmin";
 import { UserService } from "../services/db/UserService";
-import { UsernameTakenError } from "../services/db/errors";
 import { ExtendedWebSocketServer } from "../websocket";
 import { JwtAuthenticator } from "../utils/jwtAuthenticator";
 import { PasswordUtils } from "../utils/passwordUtils";
-import { CreateUserPayload } from "../db/models/user";
+import { createAccount } from "../services/accountService";
+import { toTokenPayload } from "../utils/tokenPayload";
 import { TamagotchiService } from "../services/db/tamagotchiService";
 import { MONTH_IN_MS } from "../config/constants";
 
@@ -93,44 +93,24 @@ export class RestAdmin {
                     canBeModified?: boolean;
                 };
 
-                if (await this.userService.existsUserByName(username)) {
-                    return badRequest(res, "Username already exists", { field: "username", code: "USERNAME_TAKEN" });
-                }
-
-                const passwordValidation = PasswordUtils.validatePassword(password);
-                if (!passwordValidation.valid) {
-                    return badRequest(res, passwordValidation.message ?? "Invalid password", {
-                        field: "password",
-                        code: "INVALID_PASSWORD_FORMAT",
-                    });
-                }
-
-                const hashedPassword = await PasswordUtils.hashPassword(password);
-                const newUser: CreateUserPayload = {
-                    name: username,
-                    password: hashedPassword,
-                    uuid: crypto.randomUUID(),
+                const result = await createAccount(this.userService, {
+                    username,
+                    password,
+                    timezone,
+                    location,
                     config: {
                         isAdmin: admin ?? false,
                         isVisible: isVisible ?? false,
                         canBeModified: canBeModified ?? false,
                     },
-                    timezone,
-                    location,
-                };
+                });
 
-                try {
-                    const result = await this.userService.createUser(newUser);
-                    return created(res, { user: result });
-                } catch (error: unknown) {
-                    if (error instanceof UsernameTakenError) {
-                        return badRequest(res, "Username already exists", {
-                            field: "username",
-                            code: "USERNAME_TAKEN",
-                        });
-                    }
-                    throw error;
+                if (result.ok) {
+                    return created(res, { user: result.user });
                 }
+                // Unlike /api/auth/register, a taken name is answered with 400 here.
+                const field = result.error === "USERNAME_TAKEN" ? "username" : "password";
+                return badRequest(res, result.message, { field, code: result.error });
             })
         );
 
@@ -229,14 +209,7 @@ export class RestAdmin {
                 const user = await this.userService.getUserById(req.params.id);
                 if (!user) return notFound(res, "User not found");
 
-                const token = this.jwtAuthenticator.generateToken(
-                    {
-                        username: user.name,
-                        id: (user._id as { toHexString: () => string }).toHexString(),
-                        uuid: user.uuid,
-                    },
-                    MONTH_IN_MS
-                );
+                const token = this.jwtAuthenticator.generateToken(toTokenPayload(user), MONTH_IN_MS);
 
                 return ok(res, { token });
             })

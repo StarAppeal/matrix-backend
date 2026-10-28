@@ -1,14 +1,23 @@
-import express from "express";
+import express, { NextFunction, Request, Response } from "express";
 import { asyncHandler } from "./middleware/asyncHandler";
 import { badRequest, ok } from "./utils/responses";
 import { TamagotchiService } from "../services/db/tamagotchiService";
 import { TamagotchiState } from "../db/models/tamagotchi";
+
+const PET_ACTIONS = ["feed", "play", "clean", "awake", "sleep"] as const;
 
 export class RestTamagotchi {
     constructor(private readonly tamagotchiService: TamagotchiService) {}
 
     public createRouter() {
         const router = express.Router();
+
+        const rejectIfBusy = (req: Request, res: Response, next: NextFunction) => {
+            if (this.tamagotchiService.isBusy(req.payload.uuid)) {
+                return badRequest(res, "Pet is currently busy");
+            }
+            next();
+        };
 
         router.get(
             "/",
@@ -18,65 +27,16 @@ export class RestTamagotchi {
             })
         );
 
-        router.post(
-            "/feed",
-            asyncHandler(async (req, res) => {
-                if (this.tamagotchiService.isBusy(req.payload.uuid)) {
-                    return badRequest(res, "Pet is currently busy");
-                }
-                const payload = await this.tamagotchiService.feed(req.payload.uuid);
-                return ok(res, payload);
-            })
-        );
-
-        router.post(
-            "/play",
-            asyncHandler(async (req, res) => {
-                if (this.tamagotchiService.isBusy(req.payload.uuid)) {
-                    return badRequest(res, "Pet is currently busy");
-                }
-                const payload = await this.tamagotchiService.play(req.payload.uuid);
-                return ok(res, payload);
-            })
-        );
-
-        router.post(
-            "/clean",
-            asyncHandler(async (req, res) => {
-                if (this.tamagotchiService.isBusy(req.payload.uuid)) {
-                    return badRequest(res, "Pet is currently busy");
-                }
-                const payload = await this.tamagotchiService.clean(req.payload.uuid);
-                return ok(res, payload);
-            })
-        );
-
-        router.post(
-            "/awake",
-            asyncHandler(async (req, res) => {
-                const uuid = req.payload.uuid;
-                if (this.tamagotchiService.isBusy(uuid)) {
-                    return badRequest(res, "Pet is currently busy");
-                }
-
-                const payload = await this.tamagotchiService.awake(uuid);
-
-                return ok(res, payload);
-            })
-        );
-
-        router.post(
-            "/sleep",
-            asyncHandler(async (req, res) => {
-                const uuid = req.payload.uuid;
-                if (this.tamagotchiService.isBusy(uuid)) {
-                    return badRequest(res, "Pet is currently busy");
-                }
-
-                const payload = await this.tamagotchiService.sleep(uuid);
-                return ok(res, payload);
-            })
-        );
+        for (const action of PET_ACTIONS) {
+            router.post(
+                `/${action}`,
+                rejectIfBusy,
+                asyncHandler(async (req, res) => {
+                    const payload = await this.tamagotchiService[action](req.payload.uuid);
+                    return ok(res, payload);
+                })
+            );
+        }
 
         router.post(
             "/revive",

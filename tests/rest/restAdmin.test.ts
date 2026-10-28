@@ -262,11 +262,8 @@ describe("RestAdmin User Routes", () => {
 
     describe("POST /users/:id/token", () => {
         it("issues a 30 day token with the hex id", async () => {
-            mockUserService.getUserById.mockResolvedValue({
-                name: "u",
-                uuid: "uuid-1",
-                _id: { toHexString: () => validId },
-            });
+            // Real documents expose the hex id via the `id` virtual (see db/models/user.ts).
+            mockUserService.getUserById.mockResolvedValue({ name: "u", uuid: "uuid-1", id: validId });
 
             const response = await request(app).post(`/api/admin/users/${validId}/token`).expect(200);
 
