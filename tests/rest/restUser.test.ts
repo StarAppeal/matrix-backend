@@ -303,11 +303,12 @@ describe("RestUser", () => {
                     text: "Hello",
                     align: "center",
                     speed: 3,
-                    size: 12,
+                    size: 3,
                     color: [255, 255, 255],
                 },
                 image: {
-                    image: "",
+                    s3_key: "",
+                    fit: "contain",
                 },
                 clock: {
                     color: [255, 255, 255],
@@ -335,6 +336,17 @@ describe("RestUser", () => {
             expect(mockedUserService.updateUserByUUID).toHaveBeenCalledWith("test-user-uuid", {
                 lastState: validStateData.lastState,
             });
+        });
+
+        it("should reject an invalid state without touching the DB", async () => {
+            const invalid = {
+                lastState: { ...validStateData.lastState, text: { ...validStateData.lastState.text, size: 99 } },
+            };
+
+            const response = await request(testEnv.app).put("/user/me/state").send(invalid).expect(400);
+
+            expect(response.body.data.message).toContain("Invalid state");
+            expect(mockedUserService.updateUserByUUID).not.toHaveBeenCalled();
         });
 
         it("should return bad request for missing lastState", async () => {

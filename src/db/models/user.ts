@@ -67,6 +67,9 @@ export interface MatrixState {
     };
 }
 
+const MAX_TEXT_LENGTH = 1000;
+const MAX_S3_KEY_LENGTH = 512;
+
 const matrixStateSchema = new Schema(
     {
         global: {
@@ -74,10 +77,10 @@ const matrixStateSchema = new Schema(
             brightness: { type: Number, min: 0, max: 100, default: 50 },
         },
         text: {
-            text: { type: String, default: "" },
+            text: { type: String, maxlength: MAX_TEXT_LENGTH, default: "" },
             align: { type: String, enum: ["left", "center", "right"], default: "center" },
             speed: { type: Number, min: 0, max: 10, default: 3 },
-            size: { type: Number, min: 1, max: 6, default: 3 },
+            size: { type: Number, min: 1, max: 5, default: 3 },
             color: {
                 type: [Number],
                 validate: {
@@ -89,7 +92,7 @@ const matrixStateSchema = new Schema(
             },
         },
         image: {
-            s3_key: { type: String, default: "" },
+            s3_key: { type: String, maxlength: MAX_S3_KEY_LENGTH, default: "" },
             fit: { type: String, enum: ["contain", "cover", "fill"], default: "contain" },
         },
         clock: {
@@ -211,3 +214,17 @@ userSchema.pre("findOneAndUpdate", async function (next) {
 });
 
 export const UserModel = mongoose.model<IUser>("User", userSchema);
+
+/**
+ * Validates a client-supplied state against the schema without touching the DB.
+ * `findOneAndUpdate` does not run validators by default, so values like
+ * `text.size: 99` would otherwise be persisted and forwarded to the controller.
+ * Returns an error message, or null if the state is valid.
+ */
+export function validateMatrixState(lastState: unknown): string | null {
+    const error = new UserModel({ lastState }).validateSync(["lastState"]);
+    if (!error) return null;
+    return Object.values(error.errors)
+        .map((e) => e.message)
+        .join("; ");
+}

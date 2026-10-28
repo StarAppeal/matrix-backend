@@ -5,7 +5,7 @@ import { v, validateBody, validateParams } from "./middleware/validate";
 import { badRequest, notFound, ok } from "./utils/responses";
 import { isAdmin } from "./middleware/isAdmin";
 import { UserService } from "../services/db/UserService";
-import { MatrixState } from "../db/models/user";
+import { MatrixState, validateMatrixState } from "../db/models/user";
 import logger from "../utils/logger";
 import { LastFmApiService } from "../services/lastFmApiService";
 import { OwmApiService } from "../services/owmApiService";
@@ -107,6 +107,12 @@ export class RestUser {
             }),
             asyncHandler(async (req, res) => {
                 const { lastState } = req.body as { lastState: MatrixState };
+
+                const stateError = validateMatrixState(lastState);
+                if (stateError) {
+                    return badRequest(res, `Invalid state: ${stateError}`, { field: "lastState", code: "INVALID_STATE" });
+                }
+
                 const user = await this.userService.getUserByUUID(req.payload.uuid);
                 if (!user) {
                     return notFound(res, "User not found");
