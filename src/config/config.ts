@@ -25,10 +25,6 @@ function optionalNumber(name: string, value: string | undefined, fallback: numbe
     return n;
 }
 
-function optionalString(name: string, value: string | undefined, fallback: string): string {
-    return value ?? fallback;
-}
-
 function isValidUrl(u: string): boolean {
     try {
         new URL(u);
@@ -38,7 +34,7 @@ function isValidUrl(u: string): boolean {
     }
 }
 
-const NODE_ENV = optionalString("NODE_ENV", process.env.NODE_ENV, "development") as NodeEnv;
+const NODE_ENV = (process.env.NODE_ENV ?? "development") as NodeEnv;
 const PORT = optionalNumber("PORT", process.env.PORT, 3000);
 
 const FRONTEND_URL = required("FRONTEND_URL", process.env.FRONTEND_URL);

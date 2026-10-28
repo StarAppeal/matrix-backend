@@ -102,7 +102,7 @@ export class RestAuth {
 
         router.post(
             "/logout",
-            asyncHandler(async (req, res) => {
+            asyncHandler(async (_req, res) => {
                 res.clearCookie(AUTH_COOKIE_NAME);
                 return ok(res, { message: "Successfully logged out" });
             })
