@@ -25,6 +25,15 @@ export class WeatherPollingService {
         });
     }
 
+    public stopAll(): void {
+        for (const intervalId of this.activeLocationPolls.values()) {
+            clearInterval(intervalId);
+        }
+        this.activeLocationPolls.clear();
+        this.locationSubscriptions.clear();
+        this.userLocationKeyCache.clear();
+    }
+
     private _generateKey(lat: number, lon: number): string {
         return `${lat},${lon}`;
     }

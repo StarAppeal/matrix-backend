@@ -83,6 +83,7 @@ export const createMockOwmApiService = () => ({
 export const createMockMusicPollingService = () => ({
     startPollingForUser: vi.fn(),
     stopPollingForUser: vi.fn(),
+    stopAll: vi.fn(),
 });
 
 export const createMockS3Service = () => ({

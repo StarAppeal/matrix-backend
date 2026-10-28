@@ -58,9 +58,13 @@ interface ServerConfig {
     };
 }
 
+const HTTP_CLOSE_TIMEOUT_MS = 5000;
+const SHUTDOWN_TIMEOUT_MS = 15000;
+
 export class Server {
     public readonly app: Express;
     private httpServer: HttpServer | null = null;
+    private signalHandlers: [NodeJS.Signals, () => void][] = [];
     private userWatch: { close: () => Promise<void> } | null = null;
     private webSocketServer: ExtendedWebSocketServer | null = null;
 
@@ -115,11 +119,51 @@ export class Server {
 
     public async stop(): Promise<void> {
         logger.info("Shutting down server gracefully...");
-        await this.userWatch?.close();
-        await disconnectFromDatabase();
-        await new Promise<void>((resolve) => this.httpServer!.close(() => resolve()));
-        this.webSocketServer?.closeServer();
+        this._removeSignalHandlers();
+
+        const { musicPollingService, weatherPollingService, tamagotchiPollingService } = this.dependencies;
+        const errors: unknown[] = [];
+        const step = async (name: string, action: () => void | Promise<void>) => {
+            try {
+                await action();
+            } catch (error) {
+                logger.error(`Shutdown step "${name}" failed:`, error);
+                errors.push(error);
+            }
+        };
+
+        // Order matters: stop accepting/serving clients first, then background work, DB last.
+        await step("websocket", () => this.webSocketServer?.closeServer());
+        await step("http", () => this._closeHttpServer());
+        await step("music polling", () => musicPollingService.stopAll());
+        await step("weather polling", () => weatherPollingService.stopAll());
+        await step("tamagotchi polling", () => tamagotchiPollingService.stopAll());
+        await step("change stream", () => this.userWatch?.close());
+        await step("database", () => disconnectFromDatabase());
+
+        if (errors.length > 0) {
+            throw errors[0];
+        }
         logger.info("Server shutdown complete.");
+    }
+
+    private _closeHttpServer(): Promise<void> {
+        const server = this.httpServer;
+        if (!server) return Promise.resolve();
+
+        return new Promise<void>((resolve) => {
+            const forceTimer = setTimeout(() => {
+                logger.warn("HTTP server did not close in time, closing remaining connections.");
+                server.closeAllConnections?.();
+                resolve();
+            }, HTTP_CLOSE_TIMEOUT_MS);
+
+            server.close(() => {
+                clearTimeout(forceTimer);
+                resolve();
+            });
+            server.closeIdleConnections?.();
+        });
     }
 
     private _setupMiddleware(): void {
@@ -214,10 +258,39 @@ export class Server {
     }
 
     private _setupGracefulShutdown(): void {
-        process.on("SIGTERM", async () => {
-            logger.info("SIGTERM signal received. Closing server gracefully.");
-            await this.stop();
-            process.exit(0);
-        });
+        let shuttingDown = false;
+
+        const shutdown = async (signal: NodeJS.Signals) => {
+            if (shuttingDown) return;
+            shuttingDown = true;
+            logger.info(`${signal} signal received. Closing server gracefully.`);
+
+            setTimeout(() => {
+                logger.error("Graceful shutdown timed out, forcing exit.");
+                process.exit(1);
+            }, SHUTDOWN_TIMEOUT_MS).unref();
+
+            let exitCode = 0;
+            try {
+                await this.stop();
+            } catch (error) {
+                logger.error("Error during shutdown:", error);
+                exitCode = 1;
+            }
+            process.exit(exitCode);
+        };
+
+        for (const signal of ["SIGTERM", "SIGINT"] as const) {
+            const handler = () => void shutdown(signal);
+            this.signalHandlers.push([signal, handler]);
+            process.on(signal, handler);
+        }
+    }
+
+    private _removeSignalHandlers(): void {
+        for (const [signal, handler] of this.signalHandlers) {
+            process.off(signal, handler);
+        }
+        this.signalHandlers = [];
     }
 }

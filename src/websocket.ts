@@ -17,6 +17,7 @@ import { JwtAuthenticator } from "./utils/jwtAuthenticator";
 import logger from "./utils/logger";
 
 const MAX_PAYLOAD_BYTES = 64 * 1024;
+const SHUTDOWN_CLIENT_GRACE_MS = 2000;
 
 export class ExtendedWebSocketServer {
     private readonly uuidClientMap = new Map<string, ExtendedWebSocket>();
@@ -94,6 +95,12 @@ export class ExtendedWebSocketServer {
     }
 
     public closeServer() {
+        // ws does not close existing connections on wss.close(), and open sockets would keep
+        // httpServer.close() waiting, so close them explicitly and terminate stragglers.
+        const clients = [...this.getConnectedClients()];
+        clients.forEach((client) => client.close(1001, "Server shutting down"));
+        setTimeout(() => clients.forEach((client) => client.terminate()), SHUTDOWN_CLIENT_GRACE_MS).unref();
+
         this._wss.close();
     }
 
@@ -117,6 +124,13 @@ export class ExtendedWebSocketServer {
             const existingClient = this.uuidClientMap.get(uuid);
 
             if (existingClient && existingClient.readyState === WebSocket.OPEN) {
+                // Setup finishes asynchronously, so an older connection can complete after a newer one.
+                if ((existingClient.connectionSeq ?? 0) > (ws.connectionSeq ?? 0)) {
+                    logger.warn(`Connection of user ${uuid} was superseded by a newer one while connecting. Closing it.`);
+                    ws.close(1000, "Superseded by newer connection");
+                    return;
+                }
+
                 logger.warn(`User ${uuid} connected again. Closing old zombie connection.`);
                 existingClient.close(1000, "New connection established");
             }

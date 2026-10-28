@@ -54,6 +54,12 @@ export class MusicPollingService implements IUserPollingService {
         }
     }
 
+    public stopAll(): void {
+        for (const uuid of [...this.activePolls.keys()]) {
+            this.stopPollingForUser(uuid);
+        }
+    }
+
     private async _pollUser(uuid: string): Promise<void> {
         const user = await this.userService.getUserByUUID(uuid);
 

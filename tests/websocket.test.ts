@@ -117,6 +117,57 @@ describe("ExtendedWebSocketServer", () => {
         });
     });
 
+    describe("racing connections", () => {
+        const makeClient = (connectionSeq: number) => ({
+            readyState: WebSocket.OPEN,
+            connectionSeq,
+            payload: { uuid: "uuid-1" },
+            user: { uuid: "uuid-1" },
+            send: vi.fn(),
+            emit: vi.fn(),
+            close: vi.fn(),
+        });
+
+        it("closes an older connection that finishes setup after a newer one", () => {
+            const connectionHandler = vi.mocked(mockServerEventHandler.enableConnectionEvent).mock.calls[0][0];
+            const newer = makeClient(2);
+            const older = makeClient(1);
+
+            connectionHandler(newer as any, {} as any);
+            connectionHandler(older as any, {} as any);
+
+            expect(older.close).toHaveBeenCalledWith(1000, "Superseded by newer connection");
+            expect(newer.close).not.toHaveBeenCalled();
+            extendedWss.sendMessageToUser("uuid-1", "x");
+            expect(newer.send).toHaveBeenCalledWith("x", { binary: false });
+        });
+
+        it("still replaces an older connection with a newer one", () => {
+            const connectionHandler = vi.mocked(mockServerEventHandler.enableConnectionEvent).mock.calls[0][0];
+            const older = makeClient(1);
+            const newer = makeClient(2);
+
+            connectionHandler(older as any, {} as any);
+            connectionHandler(newer as any, {} as any);
+
+            expect(older.close).toHaveBeenCalledWith(1000, "New connection established");
+            extendedWss.sendMessageToUser("uuid-1", "x");
+            expect(newer.send).toHaveBeenCalled();
+        });
+    });
+
+    describe("closeServer", () => {
+        it("closes connected clients before closing the server", () => {
+            const client = { close: vi.fn(), terminate: vi.fn() };
+            mockWssInstance.clients.add(client as any);
+
+            extendedWss.closeServer();
+
+            expect(client.close).toHaveBeenCalledWith(1001, "Server shutting down");
+            expect(mockWssInstance.close).toHaveBeenCalled();
+        });
+    });
+
     describe("sendPayload", () => {
         it("should send serialized JSON payload to open client", () => {
             const client = { readyState: WebSocket.OPEN, payload: { uuid: "uuid-1" }, user: { uuid: "uuid-1" }, send: vi.fn(), emit: vi.fn() };

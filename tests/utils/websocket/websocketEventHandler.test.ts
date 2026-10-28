@@ -17,6 +17,7 @@ describe("WebsocketEventHandler message handling", () => {
         ws = Object.assign(new EventEmitter(), {
             close: vi.fn(),
             payload: { uuid: "u1", username: "user" },
+            user: { uuid: "u1", lastState: {} },
         }) as unknown as typeof ws;
         received = vi.fn();
 

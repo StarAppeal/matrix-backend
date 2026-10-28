@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import request from "supertest";
 import { Server } from "../src/server";
+import { ExtendedWebSocketServer } from "../src/websocket";
+import { disconnectFromDatabase } from "../src/services/db/database.service";
 import { Router, type Request, type Response, type NextFunction } from "express";
 import type { Express } from "express";
 import { authLimiter } from "../src/rest/middleware/rateLimit";
@@ -23,10 +25,12 @@ const mockMusicPollingService = createMockMusicPollingService() as any;
 const mockWeatherPollingService = {
     subscribeUser: vi.fn(),
     unsubscribeUser: vi.fn(),
+    stopAll: vi.fn(),
 } as any;
 const mockTamagotchiPollingService = {
     startPollingForUser: vi.fn(),
     stopPollingForUser: vi.fn(),
+    stopAll: vi.fn(),
 } as any;
 const mockJwtAuthenticator = createMockJwtAuthenticator() as any;
 const mockLastFmApiService = createMockLastFmApiService() as any;
@@ -113,6 +117,43 @@ describe("Server Class Integration Tests", () => {
 
     afterEach(async () => {
         await server.stop();
+    });
+
+    describe("Graceful shutdown", () => {
+        const order = (fn: unknown) => (fn as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0];
+
+        it("closes websockets first and the database last, and stops all pollers", async () => {
+            const wsServer = vi.mocked(ExtendedWebSocketServer).mock.results[0].value;
+
+            await server.stop();
+
+            expect(mockMusicPollingService.stopAll).toHaveBeenCalledOnce();
+            expect(mockWeatherPollingService.stopAll).toHaveBeenCalledOnce();
+            expect(mockTamagotchiPollingService.stopAll).toHaveBeenCalledOnce();
+            expect(order(wsServer.closeServer)).toBeLessThan(order(mockMusicPollingService.stopAll));
+            expect(order(mockMusicPollingService.stopAll)).toBeLessThan(order(disconnectFromDatabase));
+        });
+
+        it("keeps running the remaining steps and rejects when a step fails", async () => {
+            mockMusicPollingService.stopAll.mockImplementationOnce(() => {
+                throw new Error("poller boom");
+            });
+
+            await expect(server.stop()).rejects.toThrow("poller boom");
+
+            expect(mockTamagotchiPollingService.stopAll).toHaveBeenCalled();
+            expect(disconnectFromDatabase).toHaveBeenCalled();
+        });
+
+        it("removes its signal handlers on stop", async () => {
+            const before = process.listenerCount("SIGTERM");
+            const beforeInt = process.listenerCount("SIGINT");
+
+            await server.stop();
+
+            expect(process.listenerCount("SIGTERM")).toBe(before - 1);
+            expect(process.listenerCount("SIGINT")).toBe(beforeInt - 1);
+        });
     });
 
     describe("Server Startup", () => {

@@ -37,6 +37,14 @@ export class TamagotchiPollingService implements IUserPollingService {
         }
     }
 
+    public stopAll(): void {
+        this.activeUsers.clear();
+        if (this.globalPollTimer) {
+            clearInterval(this.globalPollTimer);
+            this.globalPollTimer = null;
+        }
+    }
+
     private _startGlobalLoop() {
         logger.info("Starting global Tamagotchi tick loop");
         this.globalPollTimer = setInterval(async () => {
