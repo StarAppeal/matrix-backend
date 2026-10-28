@@ -1,19 +1,14 @@
 import { BaseEventListener } from "./baseEventListener";
-import { COMMAND_SEND_STATE } from "../../utils/eventBus";
+import { COMMAND_SEND_STATE, SendStateCommand } from "../../utils/eventBus";
 import { ExtendedWebSocketServer } from "../../websocket";
 import { S3Service } from "../../services/s3Service";
 import { ImageServiceFactory, TargetMode } from "../../services/imageService";
-import { MatrixState } from "../../db/models/user";
 import { WebsocketOutboundType } from "../../utils/websocket/websocketCustomEvents/websocketOutboundType";
 import logger from "../../utils/logger";
 import { isKeyOwnedByUser } from "../../utils/s3Keys";
 import { MATRIX_HEIGHT, MATRIX_WIDTH } from "../../config/constants";
 
-export class MatrixStateEventListener extends BaseEventListener<{
-    uuid: string;
-    state: MatrixState;
-    oldState?: MatrixState;
-}> {
+export class MatrixStateEventListener extends BaseEventListener<typeof COMMAND_SEND_STATE> {
     constructor(
         wss: ExtendedWebSocketServer,
         private readonly s3Service: S3Service,
@@ -22,15 +17,7 @@ export class MatrixStateEventListener extends BaseEventListener<{
         super(wss, COMMAND_SEND_STATE);
     }
 
-    protected async handleEvent({
-        uuid,
-        state,
-        oldState,
-    }: {
-        uuid: string;
-        state: MatrixState;
-        oldState?: MatrixState;
-    }): Promise<void> {
+    protected async handleEvent({ uuid, state, oldState }: SendStateCommand): Promise<void> {
         logger.debug(`Received state update for user ${uuid}`);
 
         const sent = this.wss.sendPayload(uuid, WebsocketOutboundType.STATE, state);

@@ -1,13 +1,12 @@
 import { BaseEventListener } from "./baseEventListener";
-import { MUSIC_STATE_UPDATED_EVENT } from "../../utils/eventBus";
+import { AppEventPayload, MUSIC_STATE_UPDATED_EVENT } from "../../utils/eventBus";
 import { ExtendedWebSocketServer } from "../../websocket";
 import { ImageServiceFactory, TargetMode } from "../../services/imageService";
-import { MusicState } from "../../interfaces/MusicState";
 import { WebsocketOutboundType } from "../../utils/websocket/websocketCustomEvents/websocketOutboundType";
 import logger from "../../utils/logger";
 import { MATRIX_HEIGHT, MATRIX_WIDTH } from "../../config/constants";
 
-export class MusicEventListener extends BaseEventListener<{ uuid: string; state: MusicState }> {
+export class MusicEventListener extends BaseEventListener<typeof MUSIC_STATE_UPDATED_EVENT> {
     constructor(
         wss: ExtendedWebSocketServer,
         private readonly imageServiceFactory: ImageServiceFactory
@@ -15,7 +14,7 @@ export class MusicEventListener extends BaseEventListener<{ uuid: string; state:
         super(wss, MUSIC_STATE_UPDATED_EVENT);
     }
 
-    protected async handleEvent({ uuid, state }: { uuid: string; state: MusicState }): Promise<void> {
+    protected async handleEvent({ uuid, state }: AppEventPayload<typeof MUSIC_STATE_UPDATED_EVENT>): Promise<void> {
         logger.debug(`Received music update for user ${uuid}`);
 
         const sent = this.wss.sendPayload(uuid, WebsocketOutboundType.MUSIC_UPDATE, state);

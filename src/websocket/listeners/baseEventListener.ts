@@ -1,24 +1,25 @@
-import { appEventBus } from "../../utils/eventBus";
+import { appEventBus, AppEventName, AppEventPayload } from "../../utils/eventBus";
 import { ExtendedWebSocketServer } from "../../websocket";
 import logger from "../../utils/logger";
 
-export abstract class BaseEventListener<T> {
+export abstract class BaseEventListener<K extends AppEventName> {
     protected constructor(
         protected readonly wss: ExtendedWebSocketServer,
-        private readonly eventName: string
+        private readonly eventName: K
     ) {
         this.setupListener();
     }
 
     private setupListener(): void {
-        appEventBus.on(this.eventName, async (payload: T) => {
+        const listener = async (payload: AppEventPayload<K>) => {
             try {
                 await this.handleEvent(payload);
             } catch (err) {
                 logger.error(`Error in event listener for "${this.eventName}":`, err);
             }
-        });
+        };
+        appEventBus.on(this.eventName, listener as never);
     }
 
-    protected abstract handleEvent(payload: T): void | Promise<void>;
+    protected abstract handleEvent(payload: AppEventPayload<K>): void | Promise<void>;
 }

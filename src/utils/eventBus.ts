@@ -1,5 +1,8 @@
 import { EventEmitter } from "events";
-export const appEventBus = new EventEmitter();
+import type { CurrentWeather } from "openweather-api-node";
+import type { IUser, MatrixState } from "../db/models/user";
+import type { MusicState } from "../interfaces/MusicState";
+import type { TamagotchiPayload } from "../services/db/tamagotchiService";
 
 export const USER_UPDATED_EVENT = "user:updated";
 export const MUSIC_STATE_UPDATED_EVENT = "music:updated";
@@ -11,3 +14,32 @@ export const COMMAND_SEND_SETTINGS = "command:send_settings";
 export const WEBSOCKET_CLIENT_DISCONNECTED = "websocket:client_disconnected";
 export const WEBSOCKET_SUBSCRIBE_REQUEST = "websocket:subscribe_request";
 export const WEBSOCKET_UNSUBSCRIBE_REQUEST = "websocket:unsubscribe_request";
+
+export interface SubscriptionRequest {
+    uuid: string;
+    topic: string;
+    user: IUser;
+}
+
+export interface SendStateCommand {
+    uuid: string;
+    state: MatrixState | undefined;
+    oldState?: MatrixState;
+}
+
+export type AppEvents = {
+    [USER_UPDATED_EVENT]: [user: IUser];
+    [MUSIC_STATE_UPDATED_EVENT]: [event: { uuid: string; state: MusicState }];
+    [WEATHER_STATE_UPDATED_EVENT]: [event: { weatherData: CurrentWeather; subscribers: string[] }];
+    [TAMAGOTCHI_STATE_UPDATED_EVENT]: [event: { uuid: string; payload: TamagotchiPayload }];
+    [COMMAND_SEND_STATE]: [command: SendStateCommand];
+    [COMMAND_SEND_SETTINGS]: [command: { uuid: string }];
+    [WEBSOCKET_CLIENT_DISCONNECTED]: [event: { uuid: string; user: IUser }];
+    [WEBSOCKET_SUBSCRIBE_REQUEST]: [request: SubscriptionRequest];
+    [WEBSOCKET_UNSUBSCRIBE_REQUEST]: [request: SubscriptionRequest];
+};
+
+export type AppEventName = keyof AppEvents;
+export type AppEventPayload<K extends AppEventName> = AppEvents[K][0];
+
+export const appEventBus = new EventEmitter<AppEvents>();

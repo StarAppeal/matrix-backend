@@ -16,7 +16,7 @@ export class WeatherPollingService {
         this.weatherCache = new Map();
         this.userLocationKeyCache = new Map();
 
-        appEventBus.on(USER_UPDATED_EVENT, (user: IUser) => {
+        appEventBus.on(USER_UPDATED_EVENT, (user) => {
             if (this.userLocationKeyCache.has(user.uuid)) {
                 this._handleUserUpdate(user);
             }
