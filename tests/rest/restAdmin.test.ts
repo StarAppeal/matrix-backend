@@ -3,6 +3,8 @@ import request from "supertest";
 import express from "express";
 import { RestAdmin } from "../../src/rest/restAdmin";
 import { TamagotchiState } from "../../src/db/models/tamagotchi";
+import { PasswordUtils } from "../../src/utils/passwordUtils";
+import { UsernameTakenError } from "../../src/services/db/errors";
 
 vi.mock("../../src/rest/middleware/isAdmin", () => ({
     isAdmin: vi.fn().mockReturnValue((_req: any, _res: any, next: any) => next())
@@ -69,5 +71,239 @@ describe("RestAdmin Tamagotchi Routes", () => {
         expect(response.status).toBe(200);
         expect(response.body.ok).toBe(true);
         expect(mockTamagotchiService.updateStats).toHaveBeenCalledWith("uuid-1", { hunger: 100, energy: 0 });
+    });
+});
+
+vi.mock("../../src/utils/passwordUtils", () => ({
+    PasswordUtils: {
+        validatePassword: vi.fn(),
+        hashPassword: vi.fn(),
+        comparePassword: vi.fn(),
+    },
+}));
+
+describe("RestAdmin User Routes", () => {
+    const validId = "507f1f77bcf86cd799439011";
+    const validCreateBody = {
+        username: "newuser",
+        password: "Password123!",
+        timezone: "Europe/Berlin",
+        location: { name: "Berlin", lat: 52.5, lon: 13.4 },
+    };
+
+    let app: express.Express;
+    let mockUserService: any;
+    let mockJwtAuth: any;
+    let mockPasswordUtils: any;
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        mockUserService = {
+            countUsers: vi.fn().mockResolvedValue(10),
+            countDeletedUsers: vi.fn().mockResolvedValue(1),
+            countAdmins: vi.fn().mockResolvedValue(2),
+            getAllUsersIncludingDeleted: vi.fn().mockResolvedValue([]),
+            existsUserByName: vi.fn().mockResolvedValue(false),
+            createUser: vi.fn(),
+            getUserById: vi.fn(),
+            updateUserById: vi.fn(),
+            softDeleteUser: vi.fn(),
+            restoreUser: vi.fn(),
+        };
+        mockJwtAuth = { generateToken: vi.fn().mockReturnValue("admin-issued-token") };
+        mockPasswordUtils = vi.mocked(PasswordUtils);
+        mockPasswordUtils.validatePassword.mockReturnValue({ valid: true });
+        mockPasswordUtils.hashPassword.mockResolvedValue("hashed");
+
+        const restAdmin = new RestAdmin(mockUserService, mockJwtAuth, {} as any, () => null);
+        app = express();
+        app.use(express.json());
+        app.use("/api/admin", restAdmin.createRouter());
+    });
+
+    describe("GET /stats", () => {
+        it("reports 0 active connections without a websocket server", async () => {
+            const response = await request(app).get("/api/admin/stats").expect(200);
+            expect(response.body).toEqual({
+                ok: true,
+                data: { totalUsers: 10, deletedUsers: 1, admins: 2, activeConnections: 0 },
+            });
+        });
+    });
+
+    describe("POST /users", () => {
+        it("creates a user with config defaults and returns 201", async () => {
+            mockUserService.createUser.mockResolvedValue({ name: "newuser" });
+
+            const response = await request(app).post("/api/admin/users").send(validCreateBody).expect(201);
+
+            expect(response.body).toEqual({ ok: true, data: { user: { name: "newuser" } } });
+            expect(mockUserService.createUser).toHaveBeenCalledWith({
+                name: "newuser",
+                password: "hashed",
+                uuid: expect.any(String),
+                config: { isAdmin: false, isVisible: false, canBeModified: false },
+                timezone: "Europe/Berlin",
+                location: { name: "Berlin", lat: 52.5, lon: 13.4 },
+            });
+        });
+
+        it("passes explicit config flags through", async () => {
+            mockUserService.createUser.mockResolvedValue({});
+
+            await request(app)
+                .post("/api/admin/users")
+                .send({ ...validCreateBody, isAdmin: true, isVisible: true, canBeModified: true })
+                .expect(201);
+
+            expect(mockUserService.createUser.mock.calls[0][0].config).toEqual({
+                isAdmin: true,
+                isVisible: true,
+                canBeModified: true,
+            });
+        });
+
+        // Unlike /api/auth/register (409), the admin route answers USERNAME_TAKEN with 400.
+        it("returns 400 USERNAME_TAKEN when the name exists", async () => {
+            mockUserService.existsUserByName.mockResolvedValue(true);
+
+            const response = await request(app).post("/api/admin/users").send(validCreateBody).expect(400);
+
+            expect(response.body).toEqual({
+                ok: false,
+                data: {
+                    message: "Username already exists",
+                    details: { field: "username", code: "USERNAME_TAKEN" },
+                },
+            });
+            expect(mockUserService.createUser).not.toHaveBeenCalled();
+        });
+
+        it("returns 400 USERNAME_TAKEN when the unique index race is lost", async () => {
+            mockUserService.createUser.mockRejectedValue(new UsernameTakenError());
+
+            const response = await request(app).post("/api/admin/users").send(validCreateBody).expect(400);
+
+            expect(response.body.data.details.code).toBe("USERNAME_TAKEN");
+        });
+
+        it("returns 400 INVALID_PASSWORD_FORMAT for a weak password", async () => {
+            mockPasswordUtils.validatePassword.mockReturnValue({ valid: false, message: "too weak" });
+
+            const response = await request(app).post("/api/admin/users").send(validCreateBody).expect(400);
+
+            expect(response.body.data).toEqual({
+                message: "too weak",
+                details: { field: "password", code: "INVALID_PASSWORD_FORMAT" },
+            });
+        });
+    });
+
+    describe("GET /users/:id", () => {
+        it("returns 404 when the user does not exist", async () => {
+            mockUserService.getUserById.mockResolvedValue(null);
+            const response = await request(app).get(`/api/admin/users/${validId}`).expect(404);
+            expect(response.body.data.message).toBe("User not found");
+        });
+
+        it("rejects an invalid ObjectId with the params validation shape", async () => {
+            const response = await request(app).get("/api/admin/users/not-an-id").expect(400);
+            expect(response.body).toEqual({ error: "Validation failed", details: ["id must be a valid ObjectId"] });
+        });
+    });
+
+    describe("PUT /users/:id", () => {
+        it("only forwards provided fields", async () => {
+            mockUserService.updateUserById.mockResolvedValue({ name: "renamed" });
+
+            await request(app).put(`/api/admin/users/${validId}`).send({ name: "renamed" }).expect(200);
+
+            expect(mockUserService.updateUserById).toHaveBeenCalledWith(validId, { name: "renamed" });
+        });
+
+        it("returns 404 when the user does not exist", async () => {
+            mockUserService.updateUserById.mockResolvedValue(null);
+            await request(app).put(`/api/admin/users/${validId}`).send({ name: "renamed" }).expect(404);
+        });
+    });
+
+    describe("PUT /users/:id/config", () => {
+        it("merges the provided flags with the existing config", async () => {
+            mockUserService.getUserById.mockResolvedValue({
+                config: { isAdmin: false, isVisible: true, canBeModified: false },
+            });
+            mockUserService.updateUserById.mockResolvedValue({ name: "u" });
+
+            await request(app).put(`/api/admin/users/${validId}/config`).send({ isAdmin: true }).expect(200);
+
+            expect(mockUserService.updateUserById).toHaveBeenCalledWith(validId, {
+                config: { isAdmin: true, isVisible: true, canBeModified: false },
+            });
+        });
+
+        it("returns 404 when the user does not exist", async () => {
+            mockUserService.getUserById.mockResolvedValue(null);
+            await request(app).put(`/api/admin/users/${validId}/config`).send({ isAdmin: true }).expect(404);
+            expect(mockUserService.updateUserById).not.toHaveBeenCalled();
+        });
+    });
+
+    describe("POST /users/:id/reset-password", () => {
+        it("stores the hashed temp password and returns the plain one", async () => {
+            mockUserService.getUserById.mockResolvedValue({ name: "u" });
+
+            const response = await request(app).post(`/api/admin/users/${validId}/reset-password`).expect(200);
+
+            expect(response.body.data.tempPassword).toHaveLength(12);
+            expect(mockPasswordUtils.hashPassword).toHaveBeenCalledWith(response.body.data.tempPassword);
+            expect(mockUserService.updateUserById).toHaveBeenCalledWith(validId, { password: "hashed" });
+        });
+    });
+
+    describe("POST /users/:id/token", () => {
+        it("issues a 30 day token with the hex id", async () => {
+            mockUserService.getUserById.mockResolvedValue({
+                name: "u",
+                uuid: "uuid-1",
+                _id: { toHexString: () => validId },
+            });
+
+            const response = await request(app).post(`/api/admin/users/${validId}/token`).expect(200);
+
+            expect(response.body).toEqual({ ok: true, data: { token: "admin-issued-token" } });
+            expect(mockJwtAuth.generateToken).toHaveBeenCalledWith(
+                { username: "u", id: validId, uuid: "uuid-1" },
+                30 * 24 * 60 * 60 * 1000
+            );
+        });
+    });
+
+    describe("DELETE /users/:id and POST /users/:id/restore", () => {
+        it("soft deletes an existing user", async () => {
+            mockUserService.getUserById.mockResolvedValue({ name: "u" });
+            mockUserService.softDeleteUser.mockResolvedValue({ name: "u", isDeleted: true });
+
+            const response = await request(app).delete(`/api/admin/users/${validId}`).expect(200);
+
+            expect(response.body.data.user.isDeleted).toBe(true);
+        });
+
+        it("returns 404 when deleting a missing user", async () => {
+            mockUserService.getUserById.mockResolvedValue(null);
+            await request(app).delete(`/api/admin/users/${validId}`).expect(404);
+            expect(mockUserService.softDeleteUser).not.toHaveBeenCalled();
+        });
+
+        it("returns 404 when restoring a missing user", async () => {
+            mockUserService.restoreUser.mockResolvedValue(null);
+            await request(app).post(`/api/admin/users/${validId}/restore`).expect(404);
+        });
+    });
+
+    describe("GET /websocket/clients", () => {
+        it("returns an empty list without a websocket server", async () => {
+            const response = await request(app).get("/api/admin/websocket/clients").expect(200);
+            expect(response.body.data).toEqual({ clients: [] });
+        });
     });
 });

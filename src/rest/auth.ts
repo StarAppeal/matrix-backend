@@ -5,14 +5,12 @@ import crypto from "crypto";
 import { PasswordUtils } from "../utils/passwordUtils";
 import { asyncHandler } from "./middleware/asyncHandler";
 import { validateBody, v } from "./middleware/validate";
-import { ok, badRequest, unauthorized, created, conflict, notFound } from "./utils/responses";
+import { ok, badRequest, unauthorized, created, conflict } from "./utils/responses";
 import { UserService } from "../services/db/UserService";
 import { UsernameTakenError } from "../services/db/errors";
 import { authenticateJwt } from "./middleware/authenticateJwt";
 import { extractTokenFromCookie } from "./middleware/extractTokenFromCookie";
-
-const DAY_IN_MS = 24 * 60 * 60 * 1000;
-const MONTH_IN_MS = 30 * 24 * 60 * 60 * 1000;
+import { AUTH_COOKIE_NAME, DAY_IN_MS, MONTH_IN_MS, SHORT_LIVED_TOKEN_TTL_MS } from "../config/constants";
 
 export class RestAuth {
     private readonly userService: UserService;
@@ -119,7 +117,7 @@ export class RestAuth {
                     tokenAgeMs
                 );
 
-                res.cookie("auth-token", jwtToken, {
+                res.cookie(AUTH_COOKIE_NAME, jwtToken, {
                     httpOnly: true,
                     secure: process.env.NODE_ENV === "production",
                     sameSite: "lax",
@@ -133,7 +131,7 @@ export class RestAuth {
         router.post(
             "/logout",
             asyncHandler(async (req, res) => {
-                res.clearCookie("auth-token");
+                res.clearCookie(AUTH_COOKIE_NAME);
                 return ok(res, { message: "Successfully logged out" });
             })
         );
@@ -151,7 +149,7 @@ export class RestAuth {
                         username: payload.username,
                         id: payload.id,
                     },
-                    10 * 1000
+                    SHORT_LIVED_TOKEN_TTL_MS
                 );
 
                 return ok(res, { token: jwtToken });

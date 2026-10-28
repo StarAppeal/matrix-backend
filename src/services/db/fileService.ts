@@ -36,10 +36,6 @@ export class FileService {
         return FileModel.find({ userId }).sort({ uploadedAt: -1 }).exec();
     }
 
-    async getFileByObjectKey(objectKey: string): Promise<File | null> {
-        return FileModel.findOne({ objectKey }).exec();
-    }
-
     async deleteFileRecord(objectKey: string): Promise<boolean> {
         const result = await FileModel.deleteOne({ objectKey });
         return result.deletedCount > 0;
@@ -57,13 +53,5 @@ export class FileService {
             logger.error(`Error checking file duplicate: ${error}`);
             return false;
         }
-    }
-
-    async updateObjectKey(fileId: string, objectKey: string): Promise<File | null> {
-        return FileModel.findByIdAndUpdate(fileId, { objectKey }, { new: true }).exec();
-    }
-
-    async getAllFiles(): Promise<File[]> {
-        return FileModel.find({}).exec();
     }
 }

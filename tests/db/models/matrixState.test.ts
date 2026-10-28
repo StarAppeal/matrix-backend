@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { validateMatrixState } from "../../../src/db/models/user";
+import { UserModel, validateMatrixState } from "../../../src/db/models/user";
 
 const validState = () => ({
     global: { mode: "text", brightness: 50 },
@@ -31,9 +31,32 @@ describe("validateMatrixState", () => {
         ["overlong text", (s: any) => (s.text.text = "x".repeat(1001))],
         ["overlong s3_key", (s: any) => (s.image.s3_key = "k".repeat(513))],
         ["gol cell_size out of range", (s: any) => (s.game_of_life.cell_size = 10)],
+        ["invalid gol color channel", (s: any) => (s.game_of_life.color = [0, 0, -1])],
+        ["non-integer clock color", (s: any) => (s.clock.color = [1.5, 0, 0])],
+        ["unknown text align", (s: any) => (s.text.align = "justify")],
     ])("rejects %s", (_name, mutate) => {
         const state = validState();
         mutate(state);
         expect(validateMatrixState(state)).toEqual(expect.any(String));
+    });
+});
+
+describe("matrixState schema defaults", () => {
+    it("fills every sub-state with its defaults", () => {
+        const user = new UserModel({ lastState: {} });
+        expect(user.toObject().lastState).toEqual({
+            global: { mode: "idle", brightness: 50 },
+            text: { text: "", align: "center", speed: 3, size: 3, color: [255, 255, 255] },
+            image: { s3_key: "", fit: "contain" },
+            clock: { color: [255, 255, 255] },
+            music: { fullscreen: false },
+            game_of_life: { color: [255, 255, 255], speed: 20, cell_size: 2 },
+        });
+    });
+
+    it("reports the color validation message", () => {
+        expect(validateMatrixState({ text: { color: [999, 0, 0] } })).toContain(
+            "color must be an array of three integers between 0 and 255"
+        );
     });
 });

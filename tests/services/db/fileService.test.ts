@@ -109,29 +109,6 @@ describe("FileService", () => {
         });
     });
 
-    describe("getFileByObjectKey", () => {
-        it("should return a file for a given objectKey", async () => {
-            const mockFile = { objectKey: "object-key-123", originalName: "file1.txt" };
-
-            const mockExec = vi.fn().mockResolvedValue(mockFile);
-            mockedFileModel.findOne.mockReturnValue({ exec: mockExec } as any);
-
-            const result = await fileService.getFileByObjectKey("object-key-123");
-
-            expect(mockedFileModel.findOne).toHaveBeenCalledWith({ objectKey: "object-key-123" });
-            expect(result).toEqual(mockFile);
-        });
-
-        it("should return null if file not found", async () => {
-            const mockExec = vi.fn().mockResolvedValue(null);
-            mockedFileModel.findOne.mockReturnValue({ exec: mockExec } as any);
-
-            const result = await fileService.getFileByObjectKey("non-existent-key");
-
-            expect(result).toBeNull();
-        });
-    });
-
     describe("deleteFileRecord", () => {
         it("should delete a file record and return true on success", async () => {
             mockedFileModel.deleteOne.mockResolvedValue({ deletedCount: 1 } as any);
@@ -182,34 +159,4 @@ describe("FileService", () => {
         });
     });
 
-    describe("updateObjectKey", () => {
-        it("should update object key and return the updated file", async () => {
-            const mockFile = {
-                _id: "file123",
-                objectKey: "new-object-key",
-                originalName: "test.txt",
-            };
-
-            const mockExec = vi.fn().mockResolvedValue(mockFile);
-            mockedFileModel.findByIdAndUpdate.mockReturnValue({ exec: mockExec } as any);
-
-            const result = await fileService.updateObjectKey("file123", "new-object-key");
-
-            expect(mockedFileModel.findByIdAndUpdate).toHaveBeenCalledWith(
-                "file123",
-                { objectKey: "new-object-key" },
-                { new: true }
-            );
-            expect(result).toEqual(mockFile);
-        });
-
-        it("should return null if file not found", async () => {
-            const mockExec = vi.fn().mockResolvedValue(null);
-            mockedFileModel.findByIdAndUpdate.mockReturnValue({ exec: mockExec } as any);
-
-            const result = await fileService.updateObjectKey("non-existent-id", "new-object-key");
-
-            expect(result).toBeNull();
-        });
-    });
 });

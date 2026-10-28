@@ -175,5 +175,16 @@ describe("RestStorage", () => {
 
             expect(mockS3Service.deleteFile).not.toHaveBeenCalled();
         });
+
+        it("should return 403 Forbidden on path-prefix collision without trailing slash", async () => {
+            const objectKey = `user-${requestingUserUUID}-evil/data.csv`;
+
+            const response = await request(app)
+                .delete(`/storage/files/${encodeURIComponent(objectKey)}`)
+                .expect(403);
+
+            expect(response.body).toEqual({ ok: false, data: { message: "Forbidden" } });
+            expect(mockS3Service.deleteFile).not.toHaveBeenCalled();
+        });
     });
 });

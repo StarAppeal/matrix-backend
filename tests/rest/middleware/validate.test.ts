@@ -235,4 +235,46 @@ describe("validateParams and validateQuery middleware", () => {
       })
     );
   });
+
+  // Response contract: params/query errors use a different shape than validateBody.
+  // Clients depend on this, so a refactoring must not unify it silently.
+  it("validateParams: sends exactly { error, details }", () => {
+    const req: any = { params: { id: "   " } };
+    const res = makeRes();
+
+    validateParams(paramSchema)(req, res, vi.fn());
+
+    expect(res.send).toHaveBeenCalledWith({
+      error: "Validation failed",
+      details: ["id must be a non-empty string"],
+    });
+  });
+
+  it("validateQuery: sends exactly { error, details }", () => {
+    const req: any = { query: { limit: 0 } };
+    const res = makeRes();
+
+    validateQuery(querySchema)(req, res, vi.fn());
+
+    expect(res.send).toHaveBeenCalledWith({
+      error: "Validation failed",
+      details: ["limit must be >= 1"],
+    });
+  });
+});
+
+describe("validateBody response contract", () => {
+  it("sends exactly { ok: false, data: { message, details } }", () => {
+    const res: any = {};
+    res.status = vi.fn().mockReturnValue(res);
+    res.send = vi.fn().mockReturnValue(res);
+
+    validateBody({ name: { required: true, validator: v.isString() } })({ body: {} } as any, res, vi.fn());
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.send).toHaveBeenCalledWith({
+      ok: false,
+      data: { message: "Validation failed", details: ["name is required"] },
+    });
+  });
 });

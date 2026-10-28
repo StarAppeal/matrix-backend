@@ -2,13 +2,15 @@ import express from "express";
 import { asyncHandler } from "./middleware/asyncHandler";
 import { forbidden, notFound } from "./utils/responses";
 import { isKeyOwnedByUser } from "../utils/s3Keys";
+import { isS3NotFoundError } from "../utils/s3Errors";
 import { validateQuery, v } from "./middleware/validate";
 import { blockUnsafeUrlQuery } from "./middleware/blockUnsafeUrlQuery";
 import { ImageFitMode, ImageServiceFactory, TargetMode } from "../services/imageService";
 import { S3Service } from "../services/s3Service";
+import { MATRIX_HEIGHT, MATRIX_WIDTH } from "../config/constants";
+import { IMAGE_FIT_MODES } from "../db/models/user";
 
 const allowedPreviewModes = ["image", "music"] as const;
-const allowedFitModes = ["contain", "cover", "fill"] as const;
 
 export class RestPreview {
     constructor(
@@ -24,9 +26,9 @@ export class RestPreview {
         const targetMode = mode === "music" ? TargetMode.MusicMode : TargetMode.ImageMode;
         const fitMode = mode === "image" ? fit : undefined;
         if (fitMode === undefined) {
-            return imageService.toMatrixBinaryFrame(targetMode, 64, 64);
+            return imageService.toMatrixBinaryFrame(targetMode, MATRIX_WIDTH, MATRIX_HEIGHT);
         }
-        return imageService.toMatrixBinaryFrame(targetMode, 64, 64, fitMode);
+        return imageService.toMatrixBinaryFrame(targetMode, MATRIX_WIDTH, MATRIX_HEIGHT, fitMode);
     }
 
     public createRouter() {
@@ -37,7 +39,7 @@ export class RestPreview {
             validateQuery({
                 mode: { required: true, validator: v.isEnum(allowedPreviewModes) },
                 s3_key: { required: true, validator: v.isString({ nonEmpty: true }) },
-                fit: { required: false, validator: v.isEnum(allowedFitModes) },
+                fit: { required: false, validator: v.isEnum(IMAGE_FIT_MODES) },
             }),
             asyncHandler(async (req, res) => {
                 const { mode, s3_key, fit } = req.query as { mode: string; s3_key: string; fit?: string };
@@ -50,7 +52,7 @@ export class RestPreview {
                 try {
                     buffer = await this.s3Service.downloadToBuffer(s3_key);
                 } catch (error: unknown) {
-                    if (error && typeof error === "object" && "name" in error && error.name === "NoSuchKey") {
+                    if (isS3NotFoundError(error)) {
                         return notFound(res, "S3 File not found");
                     }
                     throw error;
@@ -69,7 +71,7 @@ export class RestPreview {
             validateQuery({
                 mode: { required: true, validator: v.isEnum(allowedPreviewModes) },
                 url: { required: true, validator: v.isUrl() },
-                fit: { required: false, validator: v.isEnum(allowedFitModes) },
+                fit: { required: false, validator: v.isEnum(IMAGE_FIT_MODES) },
             }),
             blockUnsafeUrlQuery("url"),
             asyncHandler(async (req, res) => {

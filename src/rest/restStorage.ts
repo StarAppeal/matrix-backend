@@ -3,6 +3,8 @@ import multer from "multer";
 import express from "express";
 import { asyncHandler } from "./middleware/asyncHandler";
 import { badRequest, created, forbidden, notFound, ok } from "./utils/responses";
+import { isKeyOwnedByUser } from "../utils/s3Keys";
+import { isS3NotFoundError } from "../utils/s3Errors";
 
 export class RestStorage {
     constructor(private readonly s3Service: S3Service) {}
@@ -52,7 +54,7 @@ export class RestStorage {
                 const userId = req.payload.uuid;
                 const objectKey = req.params[0];
 
-                if (!objectKey || !objectKey.startsWith(`user-${userId}/`)) {
+                if (!isKeyOwnedByUser(objectKey, userId)) {
                     return forbidden(res);
                 }
 
@@ -63,11 +65,10 @@ export class RestStorage {
 
                     return ok(res, { url: downloadUrl });
                 } catch (error: unknown) {
-                    if (error && typeof error === "object" && "name" in error && error.name === "NoSuchKey") {
+                    if (isS3NotFoundError(error)) {
                         return notFound(res, "File not found.");
-                    } else {
-                        throw error;
                     }
+                    throw error;
                 }
             })
         );
@@ -78,7 +79,7 @@ export class RestStorage {
                 const userId = req.payload.uuid;
                 const objectKey = req.params[0];
 
-                if (!objectKey.startsWith(`user-${userId}/`)) {
+                if (!isKeyOwnedByUser(objectKey, userId)) {
                     return forbidden(res);
                 }
 

@@ -23,26 +23,6 @@ export class HttpClient {
         return response.data;
     }
 
-    public async post<T, D = never>(url: string, data?: D, config?: AxiosRequestConfig<D>): Promise<T> {
-        const response: AxiosResponse<T> = await this.axiosClient.post(url, data, config);
-        return response.data;
-    }
-
-    public async put<T, D = never>(url: string, data?: D, config?: AxiosRequestConfig<D>): Promise<T> {
-        const response: AxiosResponse<T> = await this.axiosClient.put(url, data, config);
-        return response.data;
-    }
-
-    public async patch<T, D = never>(url: string, data?: D, config?: AxiosRequestConfig<D>): Promise<T> {
-        const response: AxiosResponse<T> = await this.axiosClient.patch(url, data, config);
-        return response.data;
-    }
-
-    public async delete<T, D = never>(url: string, config?: AxiosRequestConfig<D>): Promise<T> {
-        const response: AxiosResponse<T> = await this.axiosClient.delete(url, config);
-        return response.data;
-    }
-
     private setupInterceptors() {
         this.axiosClient.interceptors.response.use(
             (response: AxiosResponse) => {

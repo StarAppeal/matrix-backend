@@ -24,6 +24,12 @@ async function translateDuplicateName<T>(operation: () => Promise<T>): Promise<T
     }
 }
 
+// Soft-deleted users are invisible to everything except the admin listing/counts.
+// A fresh object per query, since Mongoose may mutate filters while casting them.
+const active = () => ({ isDeleted: { $ne: true } });
+// Same collation as the unique name index, so lookups are case-insensitive.
+const NAME_COLLATION = { locale: "en", strength: 2 };
+
 export class UserService {
     public async updateUserById(id: string, user: Partial<IUser>): Promise<IUser | null> {
         return await translateDuplicateName(() =>
@@ -38,7 +44,7 @@ export class UserService {
     }
 
     public async getAllUsers(): Promise<IUser[]> {
-        return await UserModel.find({ isDeleted: { $ne: true } }).exec();
+        return await UserModel.find(active()).exec();
     }
 
     public async getAllUsersIncludingDeleted(): Promise<IUser[]> {
@@ -50,19 +56,15 @@ export class UserService {
     }
 
     public async getUserByUUID(uuid: string): Promise<IUser | null> {
-        return await UserModel.findOne({ uuid, isDeleted: { $ne: true } }).exec();
-    }
-
-    public async getUserByName(name: string): Promise<IUser | null> {
-        return await UserModel.findOne({ name, isDeleted: { $ne: true } }).collation({ locale: "en", strength: 2 }).exec();
+        return await UserModel.findOne({ uuid, ...active() }).exec();
     }
 
     public async getUserAuthByUUID(uuid: string): Promise<IUser | null> {
-        return await UserModel.findOne({ uuid, isDeleted: { $ne: true } }).select("+password").exec();
+        return await UserModel.findOne({ uuid, ...active() }).select("+password").exec();
     }
 
     public async getUserAuthByName(name: string): Promise<IUser | null> {
-        return await UserModel.findOne({ name, isDeleted: { $ne: true } }).collation({ locale: "en", strength: 2 }).select("+password").exec();
+        return await UserModel.findOne({ name, ...active() }).collation(NAME_COLLATION).select("+password").exec();
     }
 
     public async createUser(userData: CreateUserPayload): Promise<IUser> {
@@ -94,12 +96,7 @@ export class UserService {
     }
 
     public async existsUserByName(name: string): Promise<boolean> {
-        return (
-            (await UserModel.countDocuments({ name, isDeleted: { $ne: true } }).collation({
-                locale: "en",
-                strength: 2,
-            })) > 0
-        );
+        return (await UserModel.countDocuments({ name, ...active() }).collation(NAME_COLLATION)) > 0;
     }
 
     public async clearLastFmUsernameByUUID(uuid: string): Promise<IUser | null> {
@@ -125,7 +122,7 @@ export class UserService {
     }
 
     public async countUsers(): Promise<number> {
-        return await UserModel.countDocuments({ isDeleted: { $ne: true } }).exec();
+        return await UserModel.countDocuments(active()).exec();
     }
 
     public async countDeletedUsers(): Promise<number> {
@@ -133,6 +130,6 @@ export class UserService {
     }
 
     public async countAdmins(): Promise<number> {
-        return await UserModel.countDocuments({ "config.isAdmin": true, isDeleted: { $ne: true } }).exec();
+        return await UserModel.countDocuments({ "config.isAdmin": true, ...active() }).exec();
     }
 }

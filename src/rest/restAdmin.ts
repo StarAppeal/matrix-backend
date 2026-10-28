@@ -11,8 +11,7 @@ import { JwtAuthenticator } from "../utils/jwtAuthenticator";
 import { PasswordUtils } from "../utils/passwordUtils";
 import { CreateUserPayload } from "../db/models/user";
 import { TamagotchiService } from "../services/db/tamagotchiService";
-
-const MONTH_IN_MS = 30 * 24 * 60 * 60 * 1000;
+import { MONTH_IN_MS } from "../config/constants";
 
 function generateRandomPassword(length = 12): string {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$%&";

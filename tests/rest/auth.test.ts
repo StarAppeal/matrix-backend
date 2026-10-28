@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import request from "supertest";
 import express from "express";
+import cookieParser from "cookie-parser";
 import { RestAuth } from "../../src/rest/auth";
 import { JwtAuthenticator } from "../../src/utils/jwtAuthenticator";
 import { PasswordUtils } from "../../src/utils/passwordUtils";
@@ -292,6 +293,48 @@ describe("RestAuth", () => {
                 expect(response.body.ok).toBe(false);
                 expect(response.body.data.details[0]).toContain(field);
             });
+        });
+    });
+
+    describe("GET /token", () => {
+        it("issues a 10 second token from the verified payload", async () => {
+            mockJwtAuthenticator.verifyToken.mockReturnValue({ uuid: "uuid-123", username: "testuser", id: "id-1" });
+            mockJwtAuthenticator.generateToken.mockReturnValue("short-lived-token");
+
+            const response = await request(app)
+                .get("/auth/token")
+                .set("Authorization", "Bearer valid-token")
+                .expect(200);
+
+            expect(response.body).toEqual({ ok: true, data: { token: "short-lived-token" } });
+            expect(mockJwtAuthenticator.verifyToken).toHaveBeenCalledWith("valid-token");
+            expect(mockJwtAuthenticator.generateToken).toHaveBeenCalledWith(
+                { uuid: "uuid-123", username: "testuser", id: "id-1" },
+                10 * 1000
+            );
+        });
+
+        // server.ts mounts cookie-parser globally; extractTokenFromCookie relies on it.
+        const appWithCookies = () => {
+            const cookieApp = express();
+            cookieApp.use(cookieParser());
+            cookieApp.use("/auth", new RestAuth(mockUserService, mockJwtAuthenticator).createRouter());
+            return cookieApp;
+        };
+
+        it("reads the token from the auth-token cookie", async () => {
+            mockJwtAuthenticator.verifyToken.mockReturnValue({ uuid: "uuid-123", username: "testuser", id: "id-1" });
+            mockJwtAuthenticator.generateToken.mockReturnValue("short-lived-token");
+
+            await request(appWithCookies()).get("/auth/token").set("Cookie", "auth-token=cookie-token").expect(200);
+
+            expect(mockJwtAuthenticator.verifyToken).toHaveBeenCalledWith("cookie-token");
+        });
+
+        it("returns 401 without a token", async () => {
+            const response = await request(appWithCookies()).get("/auth/token").expect(401);
+            expect(response.body.ok).toBe(false);
+            expect(mockJwtAuthenticator.generateToken).not.toHaveBeenCalled();
         });
     });
 });

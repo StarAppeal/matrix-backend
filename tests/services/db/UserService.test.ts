@@ -97,20 +97,6 @@ describe("UserService", () => {
         });
     });
 
-    describe("getUserByName", () => {
-        it("should return user by name with case-insensitive search", async () => {
-            const user = { name: "TestUser" };
-            const mockQuery = createMockMongooseQuery(user);
-            mockedUserModel.findOne.mockReturnValue(mockQuery as any);
-
-            const result = await userService.getUserByName("TestUser");
-
-            expect(mockedUserModel.findOne).toHaveBeenCalledWith({ isDeleted: { $ne: true }, name: "TestUser" });
-            expect(mockQuery.collation).toHaveBeenCalledWith({ locale: "en", strength: 2 });
-            expect(result).toEqual(user);
-        });
-    });
-
     describe("getUserAuthByName", () => {
         it("should return user with password for authentication", async () => {
             const user = { name: "TestUser", password: "hashedPassword" };

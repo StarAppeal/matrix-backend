@@ -50,7 +50,6 @@ const mockFileService = {
     getFilesByUserId: vi.fn(),
     isFileDuplicate: vi.fn(),
     deleteFileRecord: vi.fn(),
-    updateObjectKey: vi.fn(),
 };
 
 describe("S3Service", () => {

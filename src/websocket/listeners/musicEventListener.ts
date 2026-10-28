@@ -5,6 +5,7 @@ import { ImageServiceFactory, TargetMode } from "../../services/imageService";
 import { MusicState } from "../../interfaces/MusicState";
 import { WebsocketOutboundType } from "../../utils/websocket/websocketCustomEvents/websocketOutboundType";
 import logger from "../../utils/logger";
+import { MATRIX_HEIGHT, MATRIX_WIDTH } from "../../config/constants";
 
 export class MusicEventListener extends BaseEventListener<{ uuid: string; state: MusicState }> {
     constructor(
@@ -24,7 +25,11 @@ export class MusicEventListener extends BaseEventListener<{ uuid: string; state:
             try {
                 logger.info(`Fetching cover art from URL for user ${uuid}: ${state.imageUrl}`);
                 const imageService = await this.imageServiceFactory.fromUrl(state.imageUrl);
-                const binaryFrame = await imageService.toMatrixBinaryFrame(TargetMode.MusicMode, 64, 64);
+                const binaryFrame = await imageService.toMatrixBinaryFrame(
+                    TargetMode.MusicMode,
+                    MATRIX_WIDTH,
+                    MATRIX_HEIGHT
+                );
                 this.wss.sendBinary(uuid, binaryFrame);
             } catch (error) {
                 logger.error(`Failed to process and send music cover for user ${uuid}:`, error);

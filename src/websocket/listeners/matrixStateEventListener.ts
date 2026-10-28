@@ -7,6 +7,7 @@ import { MatrixState } from "../../db/models/user";
 import { WebsocketOutboundType } from "../../utils/websocket/websocketCustomEvents/websocketOutboundType";
 import logger from "../../utils/logger";
 import { isKeyOwnedByUser } from "../../utils/s3Keys";
+import { MATRIX_HEIGHT, MATRIX_WIDTH } from "../../config/constants";
 
 export class MatrixStateEventListener extends BaseEventListener<{ uuid: string; state: MatrixState; oldState?: MatrixState }> {
     constructor(
@@ -45,7 +46,12 @@ export class MatrixStateEventListener extends BaseEventListener<{ uuid: string; 
                 const imageBuffer = await this.s3Service.downloadToBuffer(state.image.s3_key);
                 const imageService = this.imageServiceFactory.fromBuffer(imageBuffer, state.image.s3_key);
                 const fitMode = state.image.fit ?? "contain";
-                const binaryFrame = await imageService.toMatrixBinaryFrame(TargetMode.ImageMode, 64, 64, fitMode);
+                const binaryFrame = await imageService.toMatrixBinaryFrame(
+                    TargetMode.ImageMode,
+                    MATRIX_WIDTH,
+                    MATRIX_HEIGHT,
+                    fitMode
+                );
 
                 this.wss.sendBinary(uuid, binaryFrame);
             } catch (error) {

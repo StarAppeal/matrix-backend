@@ -39,21 +39,29 @@ export interface UserConfig {
     isAdmin: boolean;
 }
 
+export const MATRIX_MODES = ["image", "text", "idle", "music", "clock", "game_of_life", "tamagotchi"] as const;
+export const TEXT_ALIGNS = ["left", "center", "right"] as const;
+export const IMAGE_FIT_MODES = ["contain", "cover", "fill"] as const;
+
+export type MatrixMode = (typeof MATRIX_MODES)[number];
+export type TextAlign = (typeof TEXT_ALIGNS)[number];
+export type ImageFit = (typeof IMAGE_FIT_MODES)[number];
+
 export interface MatrixState {
     global: {
-        mode: "image" | "text" | "idle" | "music" | "clock" | "game_of_life" | "tamagotchi";
+        mode: MatrixMode;
         brightness: number;
     };
     text: {
         text: string;
-        align: "left" | "center" | "right";
+        align: TextAlign;
         speed: number;
         size: number;
         color: [number, number, number];
     };
     image: {
         s3_key: string;
-        fit: "contain" | "cover" | "fill";
+        fit: ImageFit;
     };
     clock: {
         color: [number, number, number];
@@ -71,55 +79,41 @@ export interface MatrixState {
 const MAX_TEXT_LENGTH = 1000;
 const MAX_S3_KEY_LENGTH = 512;
 
+const colorField = () => ({
+    type: [Number],
+    validate: {
+        validator: (v: number[]) =>
+            Array.isArray(v) && v.length === 3 && v.every((n) => Number.isInteger(n) && n >= 0 && n <= 255),
+        message: "color must be an array of three integers between 0 and 255",
+    },
+    default: [255, 255, 255],
+});
+
 const matrixStateSchema = new Schema(
     {
         global: {
-            mode: { type: String, enum: ["image", "text", "idle", "music", "clock", "game_of_life", "tamagotchi"], default: "idle" },
+            mode: { type: String, enum: MATRIX_MODES, default: "idle" },
             brightness: { type: Number, min: 0, max: 100, default: 50 },
         },
         text: {
             text: { type: String, maxlength: MAX_TEXT_LENGTH, default: "" },
-            align: { type: String, enum: ["left", "center", "right"], default: "center" },
+            align: { type: String, enum: TEXT_ALIGNS, default: "center" },
             speed: { type: Number, min: 0, max: 10, default: 3 },
             size: { type: Number, min: 1, max: 5, default: 3 },
-            color: {
-                type: [Number],
-                validate: {
-                    validator: (v: number[]) =>
-                        Array.isArray(v) && v.length === 3 && v.every((n) => Number.isInteger(n) && n >= 0 && n <= 255),
-                    message: "color must be an array of three integers between 0 and 255",
-                },
-                default: [255, 255, 255],
-            },
+            color: colorField(),
         },
         image: {
             s3_key: { type: String, maxlength: MAX_S3_KEY_LENGTH, default: "" },
-            fit: { type: String, enum: ["contain", "cover", "fill"], default: "contain" },
+            fit: { type: String, enum: IMAGE_FIT_MODES, default: "contain" },
         },
         clock: {
-            color: {
-                type: [Number],
-                validate: {
-                    validator: (v: number[]) =>
-                        Array.isArray(v) && v.length === 3 && v.every((n) => Number.isInteger(n) && n >= 0 && n <= 255),
-                    message: "color must be an array of three integers between 0 and 255",
-                },
-                default: [255, 255, 255],
-            },
+            color: colorField(),
         },
         music: {
             fullscreen: { type: Boolean, default: false },
         },
         game_of_life: {
-            color: {
-                type: [Number],
-                validate: {
-                    validator: (v: number[]) =>
-                        Array.isArray(v) && v.length === 3 && v.every((n) => Number.isInteger(n) && n >= 0 && n <= 255),
-                    message: "color must be an array of three integers between 0 and 255",
-                },
-                default: [255, 255, 255],
-            },
+            color: colorField(),
             speed: { type: Number, min: 0, max: 30, default: 20 },
             cell_size: { type: Number, min: 1, max: 4, default: 2 },
         },
