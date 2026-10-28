@@ -9,7 +9,11 @@ import logger from "../../utils/logger";
 import { isKeyOwnedByUser } from "../../utils/s3Keys";
 import { MATRIX_HEIGHT, MATRIX_WIDTH } from "../../config/constants";
 
-export class MatrixStateEventListener extends BaseEventListener<{ uuid: string; state: MatrixState; oldState?: MatrixState }> {
+export class MatrixStateEventListener extends BaseEventListener<{
+    uuid: string;
+    state: MatrixState;
+    oldState?: MatrixState;
+}> {
     constructor(
         wss: ExtendedWebSocketServer,
         private readonly s3Service: S3Service,
@@ -18,7 +22,15 @@ export class MatrixStateEventListener extends BaseEventListener<{ uuid: string; 
         super(wss, COMMAND_SEND_STATE);
     }
 
-    protected async handleEvent({ uuid, state, oldState }: { uuid: string; state: MatrixState; oldState?: MatrixState }): Promise<void> {
+    protected async handleEvent({
+        uuid,
+        state,
+        oldState,
+    }: {
+        uuid: string;
+        state: MatrixState;
+        oldState?: MatrixState;
+    }): Promise<void> {
         logger.debug(`Received state update for user ${uuid}`);
 
         const sent = this.wss.sendPayload(uuid, WebsocketOutboundType.STATE, state);

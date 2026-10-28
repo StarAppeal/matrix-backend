@@ -111,7 +111,10 @@ export class RestUser {
 
                 const stateError = validateMatrixState(lastState);
                 if (stateError) {
-                    return badRequest(res, `Invalid state: ${stateError}`, { field: "lastState", code: "INVALID_STATE" });
+                    return badRequest(res, `Invalid state: ${stateError}`, {
+                        field: "lastState",
+                        code: "INVALID_STATE",
+                    });
                 }
 
                 const user = await this.userService.getUserByUUID(req.payload.uuid);
@@ -122,10 +125,10 @@ export class RestUser {
                 const oldState = user.lastState;
                 const updated = await this.userService.updateUserByUUID(req.payload.uuid, { lastState });
 
-                appEventBus.emit(COMMAND_SEND_STATE, { 
-                    uuid: req.payload.uuid, 
+                appEventBus.emit(COMMAND_SEND_STATE, {
+                    uuid: req.payload.uuid,
                     state: updated?.lastState,
-                    oldState 
+                    oldState,
                 });
 
                 return ok(res, { message: "State updated successfully." });

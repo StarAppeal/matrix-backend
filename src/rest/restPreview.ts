@@ -21,7 +21,9 @@ export class RestPreview {
     private async buildPreviewFrame(
         mode: string,
         fit: ImageFitMode | undefined,
-        imageService: ReturnType<ImageServiceFactory["fromBuffer"]> | Awaited<ReturnType<ImageServiceFactory["fromUrl"]>>
+        imageService:
+            | ReturnType<ImageServiceFactory["fromBuffer"]>
+            | Awaited<ReturnType<ImageServiceFactory["fromUrl"]>>
     ) {
         const targetMode = mode === "music" ? TargetMode.MusicMode : TargetMode.ImageMode;
         const fitMode = mode === "image" ? fit : undefined;

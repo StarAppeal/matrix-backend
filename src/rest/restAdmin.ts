@@ -75,7 +75,15 @@ export class RestAdmin {
                 canBeModified: { required: false, validator: v.isBoolean() },
             }),
             asyncHandler(async (req, res) => {
-                const { username, password, timezone, location, isAdmin: admin, isVisible, canBeModified } = req.body as {
+                const {
+                    username,
+                    password,
+                    timezone,
+                    location,
+                    isAdmin: admin,
+                    isVisible,
+                    canBeModified,
+                } = req.body as {
                     username: string;
                     password: string;
                     timezone: string;
@@ -116,7 +124,10 @@ export class RestAdmin {
                     return created(res, { user: result });
                 } catch (error: unknown) {
                     if (error instanceof UsernameTakenError) {
-                        return badRequest(res, "Username already exists", { field: "username", code: "USERNAME_TAKEN" });
+                        return badRequest(res, "Username already exists", {
+                            field: "username",
+                            code: "USERNAME_TAKEN",
+                        });
                     }
                     throw error;
                 }
@@ -174,7 +185,11 @@ export class RestAdmin {
                 const existing = await this.userService.getUserById(req.params.id);
                 if (!existing) return notFound(res, "User not found");
 
-                const { isAdmin: admin, isVisible, canBeModified } = req.body as {
+                const {
+                    isAdmin: admin,
+                    isVisible,
+                    canBeModified,
+                } = req.body as {
                     isAdmin?: boolean;
                     isVisible?: boolean;
                     canBeModified?: boolean;

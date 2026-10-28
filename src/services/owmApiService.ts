@@ -3,7 +3,7 @@ import { find } from "geo-tz";
 import logger from "../utils/logger";
 
 export class OwmApiService {
-    constructor(private readonly apiKey: string) { }
+    constructor(private readonly apiKey: string) {}
 
     public async getCurrentWeather(lat: number, lon: number) {
         const api = new OpenWeatherAPI({ key: this.apiKey, units: "metric" });

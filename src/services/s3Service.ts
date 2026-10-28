@@ -58,8 +58,7 @@ export class S3Service {
                 if (err.name === "NotFound" || err.name === "404") {
                     logger.error(`Bucket "${this.bucketName}" does not exist! Please create it in the Cloudflare UI.`);
                     throw new Error(`Bucket "${this.bucketName}" not found.`);
-                }
-                else if (err.name === "AccessDenied" || err.name === "Forbidden") {
+                } else if (err.name === "AccessDenied" || err.name === "Forbidden") {
                     logger.warn(
                         `Access Denied while verifying bucket "${this.bucketName}". Assuming it exists and continuing...`
                     );

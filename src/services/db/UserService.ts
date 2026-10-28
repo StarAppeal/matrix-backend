@@ -60,11 +60,16 @@ export class UserService {
     }
 
     public async getUserAuthByUUID(uuid: string): Promise<IUser | null> {
-        return await UserModel.findOne({ uuid, ...active() }).select("+password").exec();
+        return await UserModel.findOne({ uuid, ...active() })
+            .select("+password")
+            .exec();
     }
 
     public async getUserAuthByName(name: string): Promise<IUser | null> {
-        return await UserModel.findOne({ name, ...active() }).collation(NAME_COLLATION).select("+password").exec();
+        return await UserModel.findOne({ name, ...active() })
+            .collation(NAME_COLLATION)
+            .select("+password")
+            .exec();
     }
 
     public async createUser(userData: CreateUserPayload): Promise<IUser> {

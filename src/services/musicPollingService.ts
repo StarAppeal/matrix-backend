@@ -13,7 +13,7 @@ export class MusicPollingService implements IUserPollingService {
     constructor(
         private readonly userService: UserService,
         private readonly musicApiService: LastFmApiService
-    ) { }
+    ) {}
 
     public startPollingForUser(uuid: string): void {
         if (this.activePolls.has(uuid)) return;

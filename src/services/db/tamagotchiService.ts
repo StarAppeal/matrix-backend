@@ -77,7 +77,7 @@ export class TamagotchiService {
         pet.status = TamagotchiState.IDLE_HAPPY;
         pet.lastCalculatedAt = new Date();
         await pet.save();
-        
+
         appEventBus.emit(TAMAGOTCHI_STATE_UPDATED_EVENT, {
             uuid,
             payload: TamagotchiService.toPayload(pet),
@@ -89,12 +89,12 @@ export class TamagotchiService {
     public async updateStats(uuid: string, stats: Partial<TamagotchiPayload>): Promise<TamagotchiPayload> {
         this._clearAnimationTimer(uuid);
         const pet = await this.getOrEvaluatePet(uuid);
-        
+
         if (stats.hunger !== undefined) pet.hunger = Math.min(100, Math.max(0, stats.hunger));
         if (stats.happiness !== undefined) pet.happiness = Math.min(100, Math.max(0, stats.happiness));
         if (stats.hygiene !== undefined) pet.hygiene = Math.min(100, Math.max(0, stats.hygiene));
         if (stats.energy !== undefined) pet.energy = Math.min(100, Math.max(0, stats.energy));
-        
+
         // Let evaluateStatus compute the correct status based on the new stats
         this.evaluateStatus(pet);
         await pet.save();

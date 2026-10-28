@@ -7,9 +7,7 @@ const RATE_WINDOW_MS = 10_000;
 const POLICY_VIOLATION_CLOSE_CODE = 1008;
 
 export class WebsocketEventHandler {
-    constructor(
-        private readonly webSocket: ExtendedWebSocket
-    ) { }
+    constructor(private readonly webSocket: ExtendedWebSocket) {}
 
     public enableErrorEvent() {
         this.webSocket.on("error", (error) => {

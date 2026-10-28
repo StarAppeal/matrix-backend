@@ -25,11 +25,7 @@ export class ExtendedWebSocketServer {
     private readonly _wss: WebSocketServer;
     private readonly userService: UserService;
 
-    constructor(
-        server: Server,
-        userService: UserService,
-        jwtAuthenticator: JwtAuthenticator
-    ) {
+    constructor(server: Server, userService: UserService, jwtAuthenticator: JwtAuthenticator) {
         this.userService = userService;
 
         this._wss = new WebSocketServer({
@@ -126,7 +122,9 @@ export class ExtendedWebSocketServer {
             if (existingClient && existingClient.readyState === WebSocket.OPEN) {
                 // Setup finishes asynchronously, so an older connection can complete after a newer one.
                 if ((existingClient.connectionSeq ?? 0) > (ws.connectionSeq ?? 0)) {
-                    logger.warn(`Connection of user ${uuid} was superseded by a newer one while connecting. Closing it.`);
+                    logger.warn(
+                        `Connection of user ${uuid} was superseded by a newer one while connecting. Closing it.`
+                    );
                     ws.close(1000, "Superseded by newer connection");
                     return;
                 }

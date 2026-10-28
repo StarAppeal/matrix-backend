@@ -13,8 +13,7 @@ export function verifyClient(
     const authHeader = request.headers["authorization"];
     if (authHeader && authHeader.startsWith("Bearer ")) {
         tokenStr = authHeader.slice("Bearer ".length);
-    }
-    else if (request.url) {
+    } else if (request.url) {
         try {
             const url = new URL(request.url, "http://localhost");
             tokenStr = url.searchParams.get("token") || undefined;

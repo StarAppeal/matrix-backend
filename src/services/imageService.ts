@@ -79,7 +79,7 @@ export class ImageServiceFactory {
     constructor(
         private readonly httpClient: HttpClient,
         private readonly cacheService: CacheService
-    ) { }
+    ) {}
 
     fromBuffer(buffer: Buffer, cacheKey?: string): ImageService {
         return new ImageService(buffer, cacheKey, this.cacheService, this.ttl);

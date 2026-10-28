@@ -11,4 +11,3 @@ export const COMMAND_SEND_SETTINGS = "command:send_settings";
 export const WEBSOCKET_CLIENT_DISCONNECTED = "websocket:client_disconnected";
 export const WEBSOCKET_SUBSCRIBE_REQUEST = "websocket:subscribe_request";
 export const WEBSOCKET_UNSUBSCRIBE_REQUEST = "websocket:unsubscribe_request";
-

@@ -38,7 +38,9 @@ export class WebsocketServerEventHandler {
                 ws.off("message", bufferMessage);
 
                 if (!user) {
-                    logger.warn(`Rejected WebSocket connection: User with UUID ${request.payload.uuid} not found in database.`);
+                    logger.warn(
+                        `Rejected WebSocket connection: User with UUID ${request.payload.uuid} not found in database.`
+                    );
                     ws.terminate();
                     return;
                 }

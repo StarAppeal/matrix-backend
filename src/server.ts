@@ -86,7 +86,7 @@ export class Server {
             jwtAuthenticator,
             lastFmApiService,
             owmApiService,
-            imageServiceFactory
+            imageServiceFactory,
         } = this.dependencies;
 
         await s3Service.ensureBucketExists();
@@ -101,11 +101,7 @@ export class Server {
             logger.info(`Server started and listening on port ${this.config.port}`);
         });
 
-        this.webSocketServer = new ExtendedWebSocketServer(
-            this.httpServer,
-            userService,
-            jwtAuthenticator
-        );
+        this.webSocketServer = new ExtendedWebSocketServer(this.httpServer, userService, jwtAuthenticator);
 
         new PollingCoordinator(musicPollingService, weatherPollingService, tamagotchiPollingService);
         new WebsocketEventForwarder(this.webSocketServer);

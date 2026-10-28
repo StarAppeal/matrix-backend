@@ -4,8 +4,10 @@ import { HttpClient } from "../utils/httpClient";
 import { LastFmRecentTracksResponse } from "../interfaces/lastFmRecentTracksResponse";
 
 export class LastFmApiService {
-
-    constructor(private readonly apiKey: string, private readonly httpClient: HttpClient) {
+    constructor(
+        private readonly apiKey: string,
+        private readonly httpClient: HttpClient
+    ) {
         if (!this.apiKey) {
             logger.error("CRITICAL: LAST_FM_API_KEY is missing!");
         }

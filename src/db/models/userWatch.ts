@@ -15,8 +15,8 @@ export function watchUserChanges(): { close: () => Promise<void> } {
 
     const handleChange = (change: ChangeStreamDocument<IUser>) => {
         switch (change.operationType) {
-            case "update":
-                { const updatedFields = change.updateDescription?.updatedFields || {};
+            case "update": {
+                const updatedFields = change.updateDescription?.updatedFields || {};
 
                 const updatedKeys = Object.keys(updatedFields);
                 const onlyStateChanged =
@@ -29,7 +29,8 @@ export function watchUserChanges(): { close: () => Promise<void> } {
                 if (change.fullDocument) {
                     appEventBus.emit(USER_UPDATED_EVENT, change.fullDocument);
                 }
-                break; }
+                break;
+            }
             case "replace":
                 if (change.fullDocument) {
                     appEventBus.emit(USER_UPDATED_EVENT, change.fullDocument);

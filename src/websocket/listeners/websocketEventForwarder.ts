@@ -31,12 +31,15 @@ export class WebsocketEventForwarder {
             }
         });
 
-        appEventBus.on(WEATHER_STATE_UPDATED_EVENT, ({ weatherData, subscribers }: { weatherData: unknown; subscribers: string[] }) => {
-            for (const uuid of subscribers) {
-                logger.debug(`Received weather update for user ${uuid}`);
-                this.wss.sendPayload(uuid, WebsocketOutboundType.WEATHER_UPDATE, weatherData);
+        appEventBus.on(
+            WEATHER_STATE_UPDATED_EVENT,
+            ({ weatherData, subscribers }: { weatherData: unknown; subscribers: string[] }) => {
+                for (const uuid of subscribers) {
+                    logger.debug(`Received weather update for user ${uuid}`);
+                    this.wss.sendPayload(uuid, WebsocketOutboundType.WEATHER_UPDATE, weatherData);
+                }
             }
-        });
+        );
 
         appEventBus.on(TAMAGOTCHI_STATE_UPDATED_EVENT, ({ uuid, payload }: { uuid: string; payload: unknown }) => {
             logger.debug(`Received tamagotchi update for user ${uuid}`);
