@@ -49,7 +49,7 @@ describe("PollingCoordinator", () => {
             stopPollingForUser: vi.fn(),
         } as unknown as Mocked<TamagotchiPollingService>;
 
-        coordinator = new PollingCoordinator(mockMusicService, mockWeatherService, mockTamagotchiService);
+        coordinator = new PollingCoordinator(mockMusicService, mockWeatherService, mockTamagotchiService).register();
     });
 
     it("should register event bus listeners on init", () => {

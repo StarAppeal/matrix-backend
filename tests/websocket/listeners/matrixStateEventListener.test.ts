@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, type Mocked } from "vitest";
 import { appEventBus, COMMAND_SEND_STATE } from "../../../src/utils/eventBus";
 import { MatrixStateEventListener } from "../../../src/websocket/listeners/matrixStateEventListener";
-import { ExtendedWebSocketServer } from "../../../src/websocket";
+import { ExtendedWebSocketServer } from "../../../src/websocket/server";
 import { S3Service } from "../../../src/services/s3Service";
 import { ImageServiceFactory, TargetMode } from "../../../src/services/imageService";
 
@@ -45,7 +45,7 @@ describe("MatrixStateEventListener", () => {
             fromBuffer: vi.fn().mockReturnValue(mockImageService),
         } as unknown as Mocked<ImageServiceFactory>;
 
-        listener = new MatrixStateEventListener(mockWss, mockS3Service, mockImageServiceFactory);
+        listener = new MatrixStateEventListener(mockWss, mockS3Service, mockImageServiceFactory).register();
     });
 
     it("should register COMMAND_SEND_STATE listener on init", () => {

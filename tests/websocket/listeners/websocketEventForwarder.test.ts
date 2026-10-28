@@ -7,7 +7,7 @@ import {
     TAMAGOTCHI_STATE_UPDATED_EVENT,
 } from "../../../src/utils/eventBus";
 import { WebsocketEventForwarder } from "../../../src/websocket/listeners/websocketEventForwarder";
-import { ExtendedWebSocketServer } from "../../../src/websocket";
+import { ExtendedWebSocketServer } from "../../../src/websocket/server";
 
 const eventBusListeners = new Map<string, (...args: any[]) => void>();
 
@@ -38,7 +38,7 @@ describe("WebsocketEventForwarder", () => {
             sendPayload: vi.fn(),
         } as unknown as Mocked<ExtendedWebSocketServer>;
 
-        forwarder = new WebsocketEventForwarder(mockWss);
+        forwarder = new WebsocketEventForwarder(mockWss).register();
     });
 
     it("should register all simple event listeners on init", () => {

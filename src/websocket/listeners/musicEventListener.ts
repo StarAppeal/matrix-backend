@@ -1,8 +1,8 @@
 import { BaseEventListener } from "./baseEventListener";
 import { AppEventPayload, MUSIC_STATE_UPDATED_EVENT } from "../../utils/eventBus";
-import { ExtendedWebSocketServer } from "../../websocket";
+import { ExtendedWebSocketServer } from "../server";
 import { ImageServiceFactory, TargetMode } from "../../services/imageService";
-import { WebsocketOutboundType } from "../../utils/websocket/websocketCustomEvents/websocketOutboundType";
+import { WebsocketOutboundType } from "../events/websocketOutboundType";
 import logger from "../../utils/logger";
 import { MATRIX_HEIGHT, MATRIX_WIDTH } from "../../config/constants";
 

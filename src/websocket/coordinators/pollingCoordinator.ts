@@ -1,26 +1,30 @@
 import {
-    appEventBus,
     WEBSOCKET_CLIENT_DISCONNECTED,
     WEBSOCKET_SUBSCRIBE_REQUEST,
     WEBSOCKET_UNSUBSCRIBE_REQUEST,
 } from "../../utils/eventBus";
 import { MusicPollingService } from "../../services/musicPollingService";
 import { WeatherPollingService } from "../../services/weatherPollingService";
-import { SubscriptionTopic } from "../../utils/websocket/websocketCustomEvents/subscriptionTopic";
+import { SubscriptionTopic } from "../events/subscriptionTopic";
 import { TamagotchiPollingService } from "../../services/tamagotchiPollingService";
 import logger from "../../utils/logger";
+import { Disposable, EventSubscriptions } from "../listeners/eventSubscriptions";
 
-export class PollingCoordinator {
+export class PollingCoordinator implements Disposable {
+    private readonly subscriptions = new EventSubscriptions();
+
     constructor(
         private readonly musicPollingService: MusicPollingService,
         private readonly weatherPollingService: WeatherPollingService,
         private readonly tamagotchiPollingService: TamagotchiPollingService
-    ) {
-        this.setupListeners();
+    ) {}
+
+    public dispose(): void {
+        this.subscriptions.dispose();
     }
 
-    private setupListeners(): void {
-        appEventBus.on(WEBSOCKET_CLIENT_DISCONNECTED, ({ uuid, user }) => {
+    public register(): this {
+        this.subscriptions.on(WEBSOCKET_CLIENT_DISCONNECTED, ({ uuid, user }) => {
             logger.info(`Cleaning up polling subscriptions for disconnected user ${uuid}`);
             if (user?.location?.lat && user?.location?.lon) {
                 this.weatherPollingService.unsubscribeUser(uuid, user.location.lat, user.location.lon);
@@ -29,7 +33,7 @@ export class PollingCoordinator {
             this.tamagotchiPollingService.stopPollingForUser(uuid);
         });
 
-        appEventBus.on(WEBSOCKET_SUBSCRIBE_REQUEST, ({ uuid, topic, user }) => {
+        this.subscriptions.on(WEBSOCKET_SUBSCRIBE_REQUEST, ({ uuid, topic, user }) => {
             logger.debug(`Processing subscription request for user ${uuid} on topic ${topic}`);
             if (topic === SubscriptionTopic.WEATHER) {
                 if (user?.location?.lat && user?.location?.lon) {
@@ -48,7 +52,7 @@ export class PollingCoordinator {
             }
         });
 
-        appEventBus.on(WEBSOCKET_UNSUBSCRIBE_REQUEST, ({ uuid, topic, user }) => {
+        this.subscriptions.on(WEBSOCKET_UNSUBSCRIBE_REQUEST, ({ uuid, topic, user }) => {
             logger.debug(`Processing unsubscription request for user ${uuid} from topic ${topic}`);
             if (topic === SubscriptionTopic.WEATHER) {
                 if (user?.location?.lat && user?.location?.lon) {
@@ -62,5 +66,7 @@ export class PollingCoordinator {
                 logger.debug(`Unknown unsubscribe topic: ${topic}`);
             }
         });
+
+        return this;
     }
 }

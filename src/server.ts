@@ -4,7 +4,7 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import { randomUUID } from "crypto";
 
-import { ExtendedWebSocketServer } from "./websocket";
+import { ExtendedWebSocketServer } from "./websocket/server";
 import { PollingCoordinator } from "./websocket/coordinators/pollingCoordinator";
 import { WebsocketEventForwarder } from "./websocket/listeners/websocketEventForwarder";
 import { MusicEventListener } from "./websocket/listeners/musicEventListener";
@@ -35,6 +35,7 @@ import { RestTamagotchi } from "./rest/restTamagotchi";
 import { RestAdmin } from "./rest/restAdmin";
 import { ImageServiceFactory } from "./services/imageService";
 import { RestPreview } from "./rest/restPreview";
+import { Disposable } from "./websocket/listeners/eventSubscriptions";
 
 interface ServerDependencies {
     userService: UserService;
@@ -67,6 +68,7 @@ export class Server {
     private signalHandlers: [NodeJS.Signals, () => void][] = [];
     private userWatch: { close: () => Promise<void> } | null = null;
     private webSocketServer: ExtendedWebSocketServer | null = null;
+    private eventListeners: Disposable[] = [];
 
     constructor(
         private readonly config: ServerConfig,
@@ -103,10 +105,12 @@ export class Server {
 
         this.webSocketServer = new ExtendedWebSocketServer(this.httpServer, userService, jwtAuthenticator);
 
-        new PollingCoordinator(musicPollingService, weatherPollingService, tamagotchiPollingService);
-        new WebsocketEventForwarder(this.webSocketServer);
-        new MusicEventListener(this.webSocketServer, imageServiceFactory);
-        new MatrixStateEventListener(this.webSocketServer, s3Service, imageServiceFactory);
+        this.eventListeners = [
+            new PollingCoordinator(musicPollingService, weatherPollingService, tamagotchiPollingService).register(),
+            new WebsocketEventForwarder(this.webSocketServer).register(),
+            new MusicEventListener(this.webSocketServer, imageServiceFactory).register(),
+            new MatrixStateEventListener(this.webSocketServer, s3Service, imageServiceFactory).register(),
+        ];
 
         this._setupGracefulShutdown();
 
@@ -131,6 +135,7 @@ export class Server {
         // Order matters: stop accepting/serving clients first, then background work, DB last.
         await step("websocket", () => this.webSocketServer?.closeServer());
         await step("http", () => this._closeHttpServer());
+        await step("event listeners", () => this._disposeEventListeners());
         await step("music polling", () => musicPollingService.stopAll());
         await step("weather polling", () => weatherPollingService.stopAll());
         await step("tamagotchi polling", () => tamagotchiPollingService.stopAll());
@@ -141,6 +146,10 @@ export class Server {
             throw errors[0];
         }
         logger.info("Server shutdown complete.");
+    }
+
+    private _disposeEventListeners(): void {
+        this.eventListeners.splice(0).forEach((listener) => listener.dispose());
     }
 
     private _closeHttpServer(): Promise<void> {

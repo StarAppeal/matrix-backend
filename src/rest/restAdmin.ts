@@ -5,7 +5,7 @@ import { v, validateBody, validateParams } from "./middleware/validate";
 import { badRequest, created, notFound, ok } from "./utils/responses";
 import { isAdmin } from "./middleware/isAdmin";
 import { UserService } from "../services/db/UserService";
-import { ExtendedWebSocketServer } from "../websocket";
+import { ExtendedWebSocketServer } from "../websocket/server";
 import { JwtAuthenticator } from "../utils/jwtAuthenticator";
 import { PasswordUtils } from "../utils/passwordUtils";
 import { createAccount } from "../services/accountService";

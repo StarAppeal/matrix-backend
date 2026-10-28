@@ -6,7 +6,7 @@ import { RestWebSocket } from "../../src/rest/restWebSocket";
 // @ts-ignore
 import { createTestApp, createMockWebSocketServer } from "../helpers/testSetup";
 
-vi.mock("../../src/websocket", () => ({
+vi.mock("../../src/websocket/server", () => ({
     ExtendedWebSocketServer: vi.fn()
 }));
 

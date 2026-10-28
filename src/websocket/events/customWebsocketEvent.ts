@@ -1,4 +1,4 @@
-import { ExtendedWebSocket } from "../../../interfaces/extendedWebsocket";
+import { ExtendedWebSocket } from "../../interfaces/extendedWebsocket";
 
 export abstract class CustomWebsocketEvent<T = object> {
     abstract event: string;

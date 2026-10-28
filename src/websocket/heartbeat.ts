@@ -1,6 +1,6 @@
 import { WebSocket, WebSocketServer } from "ws";
-import { DecodedToken } from "../../interfaces/decodedToken";
-import logger from "../../utils/logger";
+import { DecodedToken } from "../interfaces/decodedToken";
+import logger from "../utils/logger";
 
 export function heartbeat(wss: WebSocketServer) {
     return () => {

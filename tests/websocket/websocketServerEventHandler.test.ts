@@ -1,16 +1,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mocked } from "vitest";
 import { EventEmitter } from "events";
-import { WebsocketServerEventHandler } from "../../../src/utils/websocket/websocketServerEventHandler";
-import { UserService } from "../../../src/services/db/UserService";
-import logger from "../../../src/utils/logger";
+import { WebsocketServerEventHandler } from "../../src/websocket/websocketServerEventHandler";
+import { UserService } from "../../src/services/db/UserService";
+import logger from "../../src/utils/logger";
 
 const heartbeatSpy = vi.fn();
 
-vi.mock("../../../src/utils/websocket/websocketServerHeartbeatInterval", () => ({
+vi.mock("../../src/websocket/heartbeat", () => ({
     heartbeat: () => heartbeatSpy,
 }));
 
-vi.mock("../../../src/utils/logger", () => ({
+vi.mock("../../src/utils/logger", () => ({
     default: {
         warn: vi.fn(),
         info: vi.fn(),

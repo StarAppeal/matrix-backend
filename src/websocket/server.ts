@@ -1,20 +1,20 @@
 import { Server } from "http";
 import { Server as WebSocketServer, WebSocket } from "ws";
-import { verifyClient } from "./utils/verifyClient";
-import { ExtendedWebSocket } from "./interfaces/extendedWebsocket";
-import { WebsocketServerEventHandler } from "./utils/websocket/websocketServerEventHandler";
-import { WebsocketEventHandler } from "./utils/websocket/websocketEventHandler";
+import { verifyClient } from "./verifyClient";
+import { ExtendedWebSocket } from "../interfaces/extendedWebsocket";
+import { WebsocketServerEventHandler } from "./websocketServerEventHandler";
+import { WebsocketEventHandler } from "./websocketEventHandler";
 import {
     appEventBus,
     COMMAND_SEND_SETTINGS,
     COMMAND_SEND_STATE,
     WEBSOCKET_CLIENT_DISCONNECTED,
-} from "./utils/eventBus";
-import { WebsocketOutboundType } from "./utils/websocket/websocketCustomEvents/websocketOutboundType";
-import { IUser } from "./db/models/user";
-import { UserService } from "./services/db/UserService";
-import { JwtAuthenticator } from "./utils/jwtAuthenticator";
-import logger from "./utils/logger";
+} from "../utils/eventBus";
+import { WebsocketOutboundType } from "./events/websocketOutboundType";
+import { IUser } from "../db/models/user";
+import { UserService } from "../services/db/UserService";
+import { JwtAuthenticator } from "../utils/jwtAuthenticator";
+import logger from "../utils/logger";
 
 const MAX_PAYLOAD_BYTES = 64 * 1024;
 const SHUTDOWN_CLIENT_GRACE_MS = 2000;

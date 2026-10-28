@@ -1,11 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import request from "supertest";
 import { Server } from "../src/server";
-import { ExtendedWebSocketServer } from "../src/websocket";
+import { ExtendedWebSocketServer } from "../src/websocket/server";
 import { disconnectFromDatabase } from "../src/services/db/database.service";
 import { Router, type Request, type Response, type NextFunction } from "express";
 import type { Express } from "express";
 import { authLimiter } from "../src/rest/middleware/rateLimit";
+import { appEventBus, COMMAND_SEND_STATE, WEBSOCKET_SUBSCRIBE_REQUEST } from "../src/utils/eventBus";
 
 import {
     createMockJwtAuthenticator, createMockLastFmApiService,
@@ -49,7 +50,7 @@ vi.mock("../src/db/models/userWatch", () => ({
     watchUserChanges: vi.fn(() => ({ close: vi.fn().mockResolvedValue(undefined) })),
 }));
 
-vi.mock("../src/websocket", () => ({
+vi.mock("../src/websocket/server", () => ({
     ExtendedWebSocketServer: vi.fn().mockImplementation(() => {
         return {
             closeServer: vi.fn(),
@@ -153,6 +154,16 @@ describe("Server Class Integration Tests", () => {
 
             expect(process.listenerCount("SIGTERM")).toBe(before - 1);
             expect(process.listenerCount("SIGINT")).toBe(beforeInt - 1);
+        });
+
+        it("unsubscribes its event listeners from the app event bus on stop", async () => {
+            const before = appEventBus.listenerCount(COMMAND_SEND_STATE);
+            const beforeSubscribe = appEventBus.listenerCount(WEBSOCKET_SUBSCRIBE_REQUEST);
+
+            await server.stop();
+
+            expect(appEventBus.listenerCount(COMMAND_SEND_STATE)).toBe(before - 1);
+            expect(appEventBus.listenerCount(WEBSOCKET_SUBSCRIBE_REQUEST)).toBe(beforeSubscribe - 1);
         });
     });
 

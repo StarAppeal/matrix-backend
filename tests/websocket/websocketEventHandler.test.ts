@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { EventEmitter } from "events";
-import { WebsocketEventHandler } from "../../../src/utils/websocket/websocketEventHandler";
-import { ExtendedWebSocket } from "../../../src/interfaces/extendedWebsocket";
+import { WebsocketEventHandler } from "../../src/websocket/websocketEventHandler";
+import { ExtendedWebSocket } from "../../src/interfaces/extendedWebsocket";
 
-vi.mock("../../../src/utils/logger", () => ({
+vi.mock("../../src/utils/logger", () => ({
     default: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
 

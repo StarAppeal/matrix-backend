@@ -1,4 +1,4 @@
-import { ExtendedWebSocket } from "../../../interfaces/extendedWebsocket";
+import { ExtendedWebSocket } from "../../interfaces/extendedWebsocket";
 import { eventRegistry, WebsocketEvent } from "./eventRegistry";
 
 export function getEventListeners(ws: ExtendedWebSocket): WebsocketEvent[] {

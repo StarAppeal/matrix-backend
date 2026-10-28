@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, Mocked } from "vitest";
 
 import type { IncomingMessage } from "node:http";
-import { verifyClient } from "../../src/utils/verifyClient";
+import { verifyClient } from "../../src/websocket/verifyClient";
 import { JwtAuthenticator } from "../../src/utils/jwtAuthenticator";
 // @ts-ignore
 import { createMockJwtAuthenticator } from "../helpers/testSetup";

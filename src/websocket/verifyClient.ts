@@ -1,7 +1,7 @@
 import { IncomingMessage } from "node:http";
 import { ExtendedIncomingMessage } from "../interfaces/extendedIncomingMessage";
-import { JwtAuthenticator } from "./jwtAuthenticator";
-import logger from "./logger";
+import { JwtAuthenticator } from "../utils/jwtAuthenticator";
+import logger from "../utils/logger";
 
 export function verifyClient(
     request: IncomingMessage,

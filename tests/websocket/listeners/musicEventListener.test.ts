@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, type Mocked } from "vitest";
 import { appEventBus, MUSIC_STATE_UPDATED_EVENT } from "../../../src/utils/eventBus";
 import { MusicEventListener } from "../../../src/websocket/listeners/musicEventListener";
-import { ExtendedWebSocketServer } from "../../../src/websocket";
+import { ExtendedWebSocketServer } from "../../../src/websocket/server";
 import { ImageServiceFactory, TargetMode } from "../../../src/services/imageService";
 
 const eventBusListeners = new Map<string, (...args: any[]) => void>();
@@ -39,7 +39,7 @@ describe("MusicEventListener", () => {
             fromUrl: vi.fn().mockResolvedValue(mockImageService),
         } as unknown as Mocked<ImageServiceFactory>;
 
-        listener = new MusicEventListener(mockWss, mockImageServiceFactory);
+        listener = new MusicEventListener(mockWss, mockImageServiceFactory).register();
     });
 
     it("should register MUSIC_STATE_UPDATED_EVENT listener on init", () => {

@@ -1,9 +1,9 @@
 import { BaseEventListener } from "./baseEventListener";
 import { COMMAND_SEND_STATE, SendStateCommand } from "../../utils/eventBus";
-import { ExtendedWebSocketServer } from "../../websocket";
+import { ExtendedWebSocketServer } from "../server";
 import { S3Service } from "../../services/s3Service";
 import { ImageServiceFactory, TargetMode } from "../../services/imageService";
-import { WebsocketOutboundType } from "../../utils/websocket/websocketCustomEvents/websocketOutboundType";
+import { WebsocketOutboundType } from "../events/websocketOutboundType";
 import logger from "../../utils/logger";
 import { isKeyOwnedByUser } from "../../utils/s3Keys";
 import { MATRIX_HEIGHT, MATRIX_WIDTH } from "../../config/constants";

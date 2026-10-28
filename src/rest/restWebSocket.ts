@@ -1,5 +1,5 @@
 import express, { Router, Request, Response } from "express";
-import { ExtendedWebSocketServer } from "../websocket";
+import { ExtendedWebSocketServer } from "../websocket/server";
 import { asyncHandler } from "./middleware/asyncHandler";
 import { v, validateBody } from "./middleware/validate";
 import { ok } from "./utils/responses";

@@ -1,6 +1,6 @@
-import { ExtendedWebSocket } from "../../interfaces/extendedWebsocket";
-import { getEventListeners, WebsocketEvent } from "./websocketCustomEvents/websocketEventUtils";
-import logger from "../../utils/logger";
+import { ExtendedWebSocket } from "../interfaces/extendedWebsocket";
+import { getEventListeners, WebsocketEvent } from "./events/websocketEventUtils";
+import logger from "../utils/logger";
 
 const MAX_MESSAGES_PER_WINDOW = 100;
 const RATE_WINDOW_MS = 10_000;

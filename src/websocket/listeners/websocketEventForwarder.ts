@@ -1,26 +1,30 @@
 import {
-    appEventBus,
     USER_UPDATED_EVENT,
     COMMAND_SEND_SETTINGS,
     WEATHER_STATE_UPDATED_EVENT,
     TAMAGOTCHI_STATE_UPDATED_EVENT,
 } from "../../utils/eventBus";
-import { ExtendedWebSocketServer } from "../../websocket";
-import { WebsocketOutboundType } from "../../utils/websocket/websocketCustomEvents/websocketOutboundType";
+import { ExtendedWebSocketServer } from "../server";
+import { WebsocketOutboundType } from "../events/websocketOutboundType";
 import logger from "../../utils/logger";
+import { Disposable, EventSubscriptions } from "./eventSubscriptions";
 
-export class WebsocketEventForwarder {
-    constructor(private readonly wss: ExtendedWebSocketServer) {
-        this.setupListeners();
+export class WebsocketEventForwarder implements Disposable {
+    private readonly subscriptions = new EventSubscriptions();
+
+    constructor(private readonly wss: ExtendedWebSocketServer) {}
+
+    public dispose(): void {
+        this.subscriptions.dispose();
     }
 
-    private setupListeners(): void {
-        appEventBus.on(USER_UPDATED_EVENT, (user) => {
+    public register(): this {
+        this.subscriptions.on(USER_UPDATED_EVENT, (user) => {
             logger.debug(`Received user update for user ${user.uuid} - updating websocket client cache`);
             this.wss.updateUserInMap(user);
         });
 
-        appEventBus.on(COMMAND_SEND_SETTINGS, ({ uuid }) => {
+        this.subscriptions.on(COMMAND_SEND_SETTINGS, ({ uuid }) => {
             logger.debug(`Received settings request for user ${uuid}`);
             const user = this.wss.getUser(uuid);
             if (user) {
@@ -30,16 +34,18 @@ export class WebsocketEventForwarder {
             }
         });
 
-        appEventBus.on(WEATHER_STATE_UPDATED_EVENT, ({ weatherData, subscribers }) => {
+        this.subscriptions.on(WEATHER_STATE_UPDATED_EVENT, ({ weatherData, subscribers }) => {
             for (const uuid of subscribers) {
                 logger.debug(`Received weather update for user ${uuid}`);
                 this.wss.sendPayload(uuid, WebsocketOutboundType.WEATHER_UPDATE, weatherData);
             }
         });
 
-        appEventBus.on(TAMAGOTCHI_STATE_UPDATED_EVENT, ({ uuid, payload }) => {
+        this.subscriptions.on(TAMAGOTCHI_STATE_UPDATED_EVENT, ({ uuid, payload }) => {
             logger.debug(`Received tamagotchi update for user ${uuid}`);
             this.wss.sendPayload(uuid, WebsocketOutboundType.TAMAGOTCHI_UPDATE, payload);
         });
+
+        return this;
     }
 }

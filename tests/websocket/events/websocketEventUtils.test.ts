@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { ExtendedWebSocket } from "../../../../src/interfaces/extendedWebsocket";
-import { GetStateEvent } from "../../../../src/utils/websocket/websocketCustomEvents/getStateEvent";
-import { GetSettingsEvent } from "../../../../src/utils/websocket/websocketCustomEvents/getSettingsEvent";
-import { SubscribeEvent } from "../../../../src/utils/websocket/websocketCustomEvents/subscribeEvent";
-import { UnsubscribeEvent } from "../../../../src/utils/websocket/websocketCustomEvents/unsubscribeEvent";
-import { appEventBus, COMMAND_SEND_STATE, COMMAND_SEND_SETTINGS, WEBSOCKET_SUBSCRIBE_REQUEST, WEBSOCKET_UNSUBSCRIBE_REQUEST } from "../../../../src/utils/eventBus";
-import { ErrorEvent } from "../../../../src/utils/websocket/websocketCustomEvents/errorEvent";
-import logger from "../../../../src/utils/logger";
+import { ExtendedWebSocket } from "../../../src/interfaces/extendedWebsocket";
+import { GetStateEvent } from "../../../src/websocket/events/getStateEvent";
+import { GetSettingsEvent } from "../../../src/websocket/events/getSettingsEvent";
+import { SubscribeEvent } from "../../../src/websocket/events/subscribeEvent";
+import { UnsubscribeEvent } from "../../../src/websocket/events/unsubscribeEvent";
+import { appEventBus, COMMAND_SEND_STATE, COMMAND_SEND_SETTINGS, WEBSOCKET_SUBSCRIBE_REQUEST, WEBSOCKET_UNSUBSCRIBE_REQUEST } from "../../../src/utils/eventBus";
+import { ErrorEvent } from "../../../src/websocket/events/errorEvent";
+import logger from "../../../src/utils/logger";
 
 const createMockWebSocket = (userPayload: any = {}): ExtendedWebSocket => {
     return {
@@ -23,7 +23,7 @@ const createMockWebSocket = (userPayload: any = {}): ExtendedWebSocket => {
     } as unknown as ExtendedWebSocket;
 };
 
-vi.mock("../../../../src/utils/logger", () => ({
+vi.mock("../../../src/utils/logger", () => ({
     default: {
         warn: vi.fn(),
         info: vi.fn(),
@@ -32,7 +32,7 @@ vi.mock("../../../../src/utils/logger", () => ({
     },
 }));
 
-vi.mock("../../../../src/utils/eventBus", () => ({
+vi.mock("../../../src/utils/eventBus", () => ({
     appEventBus: {
         emit: vi.fn(),
     },

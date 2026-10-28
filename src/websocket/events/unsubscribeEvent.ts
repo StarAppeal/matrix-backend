@@ -1,8 +1,8 @@
 import { WebsocketEventType } from "./websocketEventType";
-import { ExtendedWebSocket } from "../../../interfaces/extendedWebsocket";
+import { ExtendedWebSocket } from "../../interfaces/extendedWebsocket";
 import { CustomWebsocketEvent } from "./customWebsocketEvent";
-import logger from "../../../utils/logger";
-import { appEventBus, WEBSOCKET_UNSUBSCRIBE_REQUEST } from "../../eventBus";
+import logger from "../../utils/logger";
+import { appEventBus, WEBSOCKET_UNSUBSCRIBE_REQUEST } from "../../utils/eventBus";
 
 export class UnsubscribeEvent extends CustomWebsocketEvent<string> {
     event = WebsocketEventType.UNSUBSCRIBE;

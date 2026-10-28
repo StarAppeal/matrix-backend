@@ -1,24 +1,24 @@
 import { describe, it, expect, vi, beforeEach, type Mocked } from "vitest";
 import { Server } from "http";
 import { WebSocket, Server as WebSocketServer } from "ws";
-import { ExtendedWebSocketServer } from "../src/websocket";
-import { WebsocketServerEventHandler } from "../src/utils/websocket/websocketServerEventHandler";
-import { WebsocketEventHandler } from "../src/utils/websocket/websocketEventHandler";
-import { getEventListeners } from "../src/utils/websocket/websocketCustomEvents/websocketEventUtils";
-import { createMockJwtAuthenticator, createMockUserService } from "./helpers/testSetup";
-import { UserService } from "../src/services/db/UserService";
+import { ExtendedWebSocketServer } from "../../src/websocket/server";
+import { WebsocketServerEventHandler } from "../../src/websocket/websocketServerEventHandler";
+import { WebsocketEventHandler } from "../../src/websocket/websocketEventHandler";
+import { getEventListeners } from "../../src/websocket/events/websocketEventUtils";
+import { createMockJwtAuthenticator, createMockUserService } from "../helpers/testSetup";
+import { UserService } from "../../src/services/db/UserService";
 import {
     appEventBus,
     COMMAND_SEND_STATE,
     COMMAND_SEND_SETTINGS,
     WEBSOCKET_CLIENT_DISCONNECTED,
-} from "../src/utils/eventBus";
-import { WebsocketOutboundType } from "../src/utils/websocket/websocketCustomEvents/websocketOutboundType";
+} from "../../src/utils/eventBus";
+import { WebsocketOutboundType } from "../../src/websocket/events/websocketOutboundType";
 
 let mockWssInstance: Mocked<WebSocketServer>;
 let mockServerEventHandler: Mocked<WebsocketServerEventHandler>;
 
-vi.mock("../src/utils/eventBus", () => ({
+vi.mock("../../src/utils/eventBus", () => ({
     appEventBus: {
         emit: vi.fn(),
     },
@@ -32,12 +32,12 @@ vi.mock("ws", () => ({
     WebSocket: { OPEN: 1, CLOSED: 3 },
 }));
 
-vi.mock("../src/utils/verifyClient");
-vi.mock("../src/utils/websocket/websocketServerEventHandler", () => ({
+vi.mock("../../src/websocket/verifyClient");
+vi.mock("../../src/websocket/websocketServerEventHandler", () => ({
     WebsocketServerEventHandler: vi.fn().mockImplementation(() => mockServerEventHandler),
 }));
-vi.mock("../src/utils/websocket/websocketEventHandler");
-vi.mock("../src/utils/websocket/websocketCustomEvents/websocketEventUtils");
+vi.mock("../../src/websocket/websocketEventHandler");
+vi.mock("../../src/websocket/events/websocketEventUtils");
 
 describe("ExtendedWebSocketServer", () => {
     let mockHttpServer: Mocked<Server>;

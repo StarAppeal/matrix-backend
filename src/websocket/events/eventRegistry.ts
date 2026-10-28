@@ -1,4 +1,4 @@
-import { ExtendedWebSocket } from "../../../interfaces/extendedWebsocket";
+import { ExtendedWebSocket } from "../../interfaces/extendedWebsocket";
 
 import { GetSettingsEvent } from "./getSettingsEvent";
 import { GetStateEvent } from "./getStateEvent";

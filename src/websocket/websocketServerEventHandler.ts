@@ -1,9 +1,9 @@
-import { ExtendedWebSocket } from "../../interfaces/extendedWebsocket";
-import { ExtendedIncomingMessage } from "../../interfaces/extendedIncomingMessage";
+import { ExtendedWebSocket } from "../interfaces/extendedWebsocket";
+import { ExtendedIncomingMessage } from "../interfaces/extendedIncomingMessage";
 import { Server as WebSocketServer, WebSocket, RawData } from "ws";
-import { heartbeat } from "./websocketServerHeartbeatInterval";
-import { UserService } from "../../services/db/UserService";
-import logger from "../../utils/logger";
+import { heartbeat } from "./heartbeat";
+import { UserService } from "../services/db/UserService";
+import logger from "../utils/logger";
 
 const MAX_BUFFERED_MESSAGES = 20;
 

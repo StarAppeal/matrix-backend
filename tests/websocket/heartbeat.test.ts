@@ -1,5 +1,5 @@
 import {describe, it, expect, vi, beforeEach, afterEach} from "vitest";
-import {heartbeat} from "../../../src/utils/websocket/websocketServerHeartbeatInterval";
+import {heartbeat} from "../../src/websocket/heartbeat";
 
 describe("heartbeat(wss)", () => {
     let consoleSpy: ReturnType<typeof vi.spyOn>;

@@ -1,7 +1,7 @@
 import { WebsocketEventType } from "./websocketEventType";
 import { CustomWebsocketEvent } from "./customWebsocketEvent";
-import { ExtendedWebSocket } from "../../../interfaces/extendedWebsocket";
-import logger from "../../logger";
+import { ExtendedWebSocket } from "../../interfaces/extendedWebsocket";
+import logger from "../../utils/logger";
 
 interface ErrorData {
     message: string;

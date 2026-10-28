@@ -1,7 +1,7 @@
 import { CustomWebsocketEvent } from "./customWebsocketEvent";
 import { WebsocketEventType } from "./websocketEventType";
-import logger from "../../../utils/logger";
-import { appEventBus, COMMAND_SEND_STATE } from "../../eventBus";
+import logger from "../../utils/logger";
+import { appEventBus, COMMAND_SEND_STATE } from "../../utils/eventBus";
 
 export class GetStateEvent extends CustomWebsocketEvent {
     event = WebsocketEventType.GET_STATE;
