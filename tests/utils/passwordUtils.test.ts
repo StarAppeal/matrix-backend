@@ -74,6 +74,13 @@ describe("PasswordUtils", () => {
     });
 
     describe("validatePassword", () => {
+        it("should reject passwords longer than bcrypt's 72 byte limit", () => {
+            expect(PasswordUtils.validatePassword("Aa1!" + "x".repeat(68)).valid).toBe(true);
+            expect(PasswordUtils.validatePassword("Aa1!" + "x".repeat(69)).valid).toBe(false);
+            // 2-byte chars count double
+            expect(PasswordUtils.validatePassword("Aa1!" + "ä".repeat(35)).valid).toBe(false);
+        });
+
         it("should return valid for a strong password", () => {
             const password = "StrongPass123!";
 

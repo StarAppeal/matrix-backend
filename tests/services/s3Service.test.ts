@@ -128,6 +128,23 @@ describe("S3Service", () => {
                 mockFile.size
             );
         });
+
+        it("should not let the original file name add path segments to the object key", async () => {
+            mockSend.mockResolvedValue({});
+            mockFileService.createFileRecord.mockResolvedValue({});
+
+            const objectKey = await s3Service.uploadFile(
+                {
+                    originalname: "../../user-other/x\\y.jpg",
+                    buffer: Buffer.from(""),
+                    mimetype: "image/jpeg",
+                    size: 1,
+                } as never,
+                "user-123"
+            );
+
+            expect(objectKey).toMatch(/^user-user-123\/[a-f0-9-]+_\.\._\.\._user-other_x_y\.jpg$/);
+        });
     });
 
     describe("listFilesForUser", () => {

@@ -9,10 +9,16 @@ import { createAccount } from "../services/accountService";
 import { toTokenPayload } from "../utils/tokenPayload";
 import { authenticateJwt } from "./middleware/authenticateJwt";
 import { extractTokenFromCookie } from "./middleware/extractTokenFromCookie";
-import { AUTH_COOKIE_NAME, DAY_IN_MS, MONTH_IN_MS, SHORT_LIVED_TOKEN_TTL_MS } from "../config/constants";
+import {
+    AUTH_COOKIE_NAME,
+    DAY_IN_MS,
+    MAX_USERNAME_LENGTH,
+    MONTH_IN_MS,
+    SHORT_LIVED_TOKEN_TTL_MS,
+} from "../config/constants";
 
 const registerSchema = defineSchema({
-    username: { required: true, validator: v.isString({ nonEmpty: true, min: 3 }) },
+    username: { required: true, validator: v.isString({ nonEmpty: true, min: 3, max: MAX_USERNAME_LENGTH }) },
     password: { required: true, validator: v.isString({ nonEmpty: true, min: 8 }) },
     timezone: { required: true, validator: v.isString({ nonEmpty: true }) },
     location: { required: true, validator: v.isLocation() },

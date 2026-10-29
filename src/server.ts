@@ -112,8 +112,11 @@ export class Server {
             new MatrixStateEventListener(webSocketServer, s3Service, imageServiceFactory).register(),
         ];
 
-        // Like express' app.listen(): a listen error is logged instead of crashing the process.
-        httpServer.once("error", (error) => logger.error("HTTP server failed to listen:", error));
+        // Without a port the process is useless; exit so the container restart policy kicks in.
+        httpServer.once("error", (error) => {
+            logger.error("HTTP server failed to listen:", error);
+            process.exit(1);
+        });
         httpServer.listen(this.config.port, () => {
             logger.info(`Server started and listening on port ${this.config.port}`);
         });

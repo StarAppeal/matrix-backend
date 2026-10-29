@@ -12,7 +12,7 @@ import { createAccount } from "../services/accountService";
 import { IUser } from "../db/models/user";
 import { toTokenPayload } from "../utils/tokenPayload";
 import { TamagotchiService } from "../services/db/tamagotchiService";
-import { MONTH_IN_MS } from "../config/constants";
+import { MAX_USERNAME_LENGTH, MONTH_IN_MS } from "../config/constants";
 
 function generateRandomPassword(length = 12): string {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$%&";
@@ -22,7 +22,7 @@ function generateRandomPassword(length = 12): string {
 }
 
 const createUserSchema = defineSchema({
-    username: { required: true, validator: v.isString({ nonEmpty: true, min: 3 }) },
+    username: { required: true, validator: v.isString({ nonEmpty: true, min: 3, max: MAX_USERNAME_LENGTH }) },
     password: { required: true, validator: v.isString({ nonEmpty: true, min: 8 }) },
     timezone: { required: true, validator: v.isString({ nonEmpty: true }) },
     location: { required: true, validator: v.isLocation() },
@@ -32,7 +32,7 @@ const createUserSchema = defineSchema({
 });
 
 const updateUserSchema = defineSchema({
-    name: { required: false, validator: v.isString({ nonEmpty: true, min: 3 }) },
+    name: { required: false, validator: v.isString({ nonEmpty: true, min: 3, max: MAX_USERNAME_LENGTH }) },
     timezone: { required: false, validator: v.isString({ nonEmpty: true }) },
     location: { required: false, validator: v.isLocation() },
     lastFmUsername: { required: false, validator: v.isString({ nonEmpty: true }) },

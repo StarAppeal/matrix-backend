@@ -5,6 +5,9 @@ export type ValidationResult = {
     message?: string;
 };
 
+// bcrypt silently ignores everything after 72 bytes.
+const MAX_PASSWORD_BYTES = 72;
+
 export class PasswordUtils {
     private constructor() {}
 
@@ -25,6 +28,10 @@ export class PasswordUtils {
 
         if (password.length < minLength) {
             return { valid: false, message: `Passwort muss mindestens ${minLength} Zeichen lang sein.` };
+        }
+
+        if (Buffer.byteLength(password, "utf8") > MAX_PASSWORD_BYTES) {
+            return { valid: false, message: `Passwort darf höchstens ${MAX_PASSWORD_BYTES} Bytes lang sein.` };
         }
 
         if (!hasUpperCase) {

@@ -9,6 +9,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { FileService } from "./db/fileService";
 import { randomUUID } from "crypto";
 import logger from "../utils/logger";
+import { toKeySegment, userKeyPrefix } from "../utils/s3Keys";
 
 export interface S3ClientConfig {
     endpoint: string;
@@ -61,7 +62,7 @@ export class S3Service {
 
     async uploadFile(file: Express.Multer.File, userId: string): Promise<string> {
         const uuid = randomUUID();
-        const objectKey = `user-${userId}/${uuid}_${file.originalname}`;
+        const objectKey = `${userKeyPrefix(userId)}${uuid}_${toKeySegment(file.originalname)}`;
 
         const command = new PutObjectCommand({
             Bucket: this.bucketName,

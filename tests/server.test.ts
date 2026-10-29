@@ -186,6 +186,19 @@ describe("Server Class Integration Tests", () => {
             expect(ExtendedWebSocketServer).toHaveBeenCalledWith(httpServer, mockUserService, mockJwtAuthenticator);
             expect(httpServer.listening).toBe(true);
         });
+
+        it("exits the process when the http server fails to listen", async () => {
+            await server.stop();
+            const exitSpy = vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
+            try {
+                const httpServer = await server.start();
+                httpServer.emit("error", new Error("EADDRINUSE"));
+
+                expect(exitSpy).toHaveBeenCalledWith(1);
+            } finally {
+                exitSpy.mockRestore();
+            }
+        });
     });
 
     describe("Server Setup and Middleware", () => {

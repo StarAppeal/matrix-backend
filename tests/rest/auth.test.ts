@@ -154,6 +154,7 @@ describe("RestAuth", () => {
         it.each([
             { field: "username", value: "", message: "username" },
             { field: "username", value: "ab", message: "username" },
+            { field: "username", value: "a".repeat(33), message: "username must be at most 32 chars" },
             { field: "password", value: "", message: "password" },
             { field: "password", value: "short", message: "password" },
             { field: "timezone", value: "", message: "timezone" },
