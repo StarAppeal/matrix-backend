@@ -165,6 +165,19 @@ describe("WeatherPollingService", () => {
             expect(subs.get(LONDON_KEY)?.has("user-moving")).toBe(true);
         });
 
+        it("unsubscribes and emits an empty weather update when the location is removed", () => {
+            pollingService.subscribeUser("user-leaving", BERLIN_COORDS.lat, BERLIN_COORDS.lon);
+
+            userUpdateListener({ uuid: "user-leaving" } as IUser);
+
+            const subs = (pollingService as any).locationSubscriptions;
+            expect(subs.get(BERLIN_KEY)?.has("user-leaving")).toBeFalsy();
+            expect(mockedAppEventBus.emit).toHaveBeenCalledWith(WEATHER_STATE_UPDATED_EVENT, {
+                weatherData: null,
+                subscribers: ["user-leaving"],
+            });
+        });
+
         it("should do nothing if the user's location has not changed", () => {
             const subscribeSpy = vi.spyOn(pollingService, "subscribeUser");
 

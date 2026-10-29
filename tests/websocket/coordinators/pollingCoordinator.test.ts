@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, type Mocked } from "vitest";
 import {
     appEventBus,
+    WEATHER_STATE_UPDATED_EVENT,
     WEBSOCKET_CLIENT_DISCONNECTED,
     WEBSOCKET_SUBSCRIBE_REQUEST,
     WEBSOCKET_UNSUBSCRIBE_REQUEST,
@@ -19,6 +20,7 @@ vi.mock("../../../src/utils/eventBus", () => ({
         }),
         emit: vi.fn(),
     },
+    WEATHER_STATE_UPDATED_EVENT: "weather:updated",
     WEBSOCKET_CLIENT_DISCONNECTED: "websocket:client_disconnected",
     WEBSOCKET_SUBSCRIBE_REQUEST: "websocket:subscribe_request",
     WEBSOCKET_UNSUBSCRIBE_REQUEST: "websocket:unsubscribe_request",
@@ -97,6 +99,16 @@ describe("PollingCoordinator", () => {
             handler!({ uuid: "user-123", topic: "clock", user: { location: { name: "Nowhere" } } });
 
             expect(mockWeatherService.subscribeUser).not.toHaveBeenCalled();
+        });
+
+        it("emits an empty weather update when coordinates are missing", () => {
+            const handler = eventBusListeners.get(WEBSOCKET_SUBSCRIBE_REQUEST);
+            handler!({ uuid: "user-123", topic: "clock", user: { location: { name: "Nowhere" } } });
+
+            expect(appEventBus.emit).toHaveBeenCalledWith(WEATHER_STATE_UPDATED_EVENT, {
+                weatherData: null,
+                subscribers: ["user-123"],
+            });
         });
 
         it("should start music polling when topic is music", () => {

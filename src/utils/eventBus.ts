@@ -30,7 +30,7 @@ export interface SendStateCommand {
 export type AppEvents = {
     [USER_UPDATED_EVENT]: [user: IUser];
     [MUSIC_STATE_UPDATED_EVENT]: [event: { uuid: string; state: MusicState }];
-    [WEATHER_STATE_UPDATED_EVENT]: [event: { weatherData: CurrentWeather; subscribers: string[] }];
+    [WEATHER_STATE_UPDATED_EVENT]: [event: { weatherData: CurrentWeather | null; subscribers: string[] }];
     [TAMAGOTCHI_STATE_UPDATED_EVENT]: [event: { uuid: string; payload: TamagotchiPayload }];
     [COMMAND_SEND_STATE]: [command: SendStateCommand];
     [COMMAND_SEND_SETTINGS]: [command: { uuid: string }];

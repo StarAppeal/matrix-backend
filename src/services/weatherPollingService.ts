@@ -126,6 +126,7 @@ export class WeatherPollingService {
         if (!hasCoordinates(updatedUser.location)) {
             logger.info(`User ${uuid} has no location after update. Unsubscribing from weather.`);
             this._unsubscribeByKey(uuid, oldKey);
+            appEventBus.emit(WEATHER_STATE_UPDATED_EVENT, { weatherData: null, subscribers: [uuid] });
             return;
         }
 

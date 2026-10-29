@@ -1,4 +1,6 @@
 import {
+    appEventBus,
+    WEATHER_STATE_UPDATED_EVENT,
     WEBSOCKET_CLIENT_DISCONNECTED,
     WEBSOCKET_SUBSCRIBE_REQUEST,
     WEBSOCKET_UNSUBSCRIBE_REQUEST,
@@ -41,6 +43,7 @@ export class PollingCoordinator implements Disposable {
                     this.weatherPollingService.subscribeUser(uuid, user.location.lat, user.location.lon);
                 } else {
                     logger.warn(`User ${uuid} has no location for weather subscription`);
+                    appEventBus.emit(WEATHER_STATE_UPDATED_EVENT, { weatherData: null, subscribers: [uuid] });
                 }
             } else if (topic === SubscriptionTopic.MUSIC) {
                 this.musicPollingService.startPollingForUser(uuid);
