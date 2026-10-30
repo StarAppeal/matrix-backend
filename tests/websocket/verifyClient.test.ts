@@ -5,6 +5,7 @@ import { verifyClient } from "../../src/websocket/verifyClient";
 import { JwtAuthenticator } from "../../src/utils/jwtAuthenticator";
 import { createMockJwtAuthenticator } from "../helpers/testSetup";
 import logger from "../../src/utils/logger";
+import { DeviceAuthenticator } from "../../src/utils/deviceAuthenticator";
 
 vi.mock("../../src/utils/logger", () => ({
     default: {
@@ -74,5 +75,53 @@ describe("verifyClient", () => {
 
         expect(mockJwtAuthenticator.verifyToken).toHaveBeenCalledWith(expectedToken);
         expect(cb).toHaveBeenCalledWith(true);
+    });
+    describe("device tokens", () => {
+        const devicePayload = { ...payload, deviceId: "dev-1" };
+        let deviceAuthenticator: { verifyToken: ReturnType<typeof vi.fn> };
+
+        beforeEach(() => {
+            deviceAuthenticator = { verifyToken: vi.fn() };
+        });
+
+        const verify = (req: IncomingMessage) =>
+            verifyClient(req, mockJwtAuthenticator, cb, deviceAuthenticator as unknown as DeviceAuthenticator);
+
+        it("accepts a valid device token and sets the resolved payload", async () => {
+            const req = makeReq("Bearer dev_abc");
+            deviceAuthenticator.verifyToken.mockResolvedValue(devicePayload);
+
+            verify(req);
+
+            await vi.waitFor(() => expect(cb).toHaveBeenCalledWith(true));
+            expect(deviceAuthenticator.verifyToken).toHaveBeenCalledWith("dev_abc");
+            expect(mockJwtAuthenticator.verifyToken).not.toHaveBeenCalled();
+            expect((req as any).payload).toEqual(devicePayload);
+        });
+
+        it("rejects an unknown or unpaired device token with 401", async () => {
+            deviceAuthenticator.verifyToken.mockResolvedValue(null);
+
+            verify(makeReq("Bearer dev_revoked"));
+
+            await vi.waitFor(() => expect(cb).toHaveBeenCalledWith(false, 401, "Unauthorized"));
+        });
+
+        it("answers lookup failures with 503 instead of 401, so devices keep their token", async () => {
+            deviceAuthenticator.verifyToken.mockRejectedValue(new Error("db down"));
+
+            verify(makeReq("Bearer dev_abc"));
+
+            await vi.waitFor(() => expect(cb).toHaveBeenCalledWith(false, 503, "Service Unavailable"));
+        });
+
+        it("still verifies JWTs synchronously", () => {
+            mockJwtAuthenticator.verifyToken.mockReturnValue(payload);
+
+            verify(makeReq("Bearer valid.jwt"));
+
+            expect(cb).toHaveBeenCalledWith(true);
+            expect(deviceAuthenticator.verifyToken).not.toHaveBeenCalled();
+        });
     });
 });

@@ -1,12 +1,16 @@
 import { IncomingMessage } from "node:http";
 import { ExtendedIncomingMessage } from "../interfaces/extendedIncomingMessage";
 import { JwtAuthenticator } from "../utils/jwtAuthenticator";
+import { DeviceAuthenticator } from "../utils/deviceAuthenticator";
 import logger from "../utils/logger";
+
+type VerifyCallback = (res: boolean, code?: number, message?: string) => void;
 
 export function verifyClient(
     request: IncomingMessage,
     jwtAuthenticator: JwtAuthenticator,
-    callback: (res: boolean, code?: number, message?: string) => void
+    callback: VerifyCallback,
+    deviceAuthenticator?: DeviceAuthenticator
 ) {
     let tokenStr: string | undefined;
 
@@ -26,6 +30,21 @@ export function verifyClient(
         return reject(request, callback);
     }
 
+    if (deviceAuthenticator && DeviceAuthenticator.isDeviceToken(tokenStr)) {
+        deviceAuthenticator
+            .verifyToken(tokenStr)
+            .then((payload) => {
+                if (!payload) return reject(request, callback);
+                (request as ExtendedIncomingMessage).payload = payload;
+                callback(true);
+            })
+            .catch((error: unknown) => {
+                logger.error("Failed to verify device token:", error);
+                callback(false, 503, "Service Unavailable");
+            });
+        return;
+    }
+
     const decodedPayload = jwtAuthenticator.verifyToken(tokenStr);
 
     if (!decodedPayload) {
@@ -36,7 +55,7 @@ export function verifyClient(
     callback(true);
 }
 
-const reject = (request: IncomingMessage, callback: (res: boolean, code?: number, message?: string) => void) => {
+const reject = (request: IncomingMessage, callback: VerifyCallback) => {
     logger.warn(`Connection refused from ${request.socket.remoteAddress}:${request.socket.remotePort} (Unauthorized)`);
     callback(false, 401, "Unauthorized");
 };
