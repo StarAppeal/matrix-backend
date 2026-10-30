@@ -57,6 +57,30 @@ describe("blockUnsafeUrlQuery", () => {
         expect(response.body.data.details).toBe("Private IPs are not allowed");
     });
 
+    it("blocks hostnames that resolve to IPv4-mapped internal IPv6 addresses", async () => {
+        mockLookup.mockResolvedValue([{ address: "::ffff:169.254.169.254", family: 6 }] as any);
+
+        const response = await request(app).get("/test/check").query({ url: "https://mapped.example/" }).expect(400);
+
+        expect(response.body.data.details).toBe("Private IPs are not allowed");
+    });
+
+    it("blocks bracketed IPv6 literals without a DNS lookup", async () => {
+        const response = await request(app)
+            .get("/test/check")
+            .query({ url: "http://[::ffff:10.0.0.1]/" })
+            .expect(400);
+
+        expect(response.body.data.details).toBe("Private IPs are not allowed");
+        expect(mockLookup).not.toHaveBeenCalled();
+    });
+
+    it("allows public IP literals without a DNS lookup", async () => {
+        await request(app).get("/test/check").query({ url: "http://93.184.216.34/a.png" }).expect(200);
+
+        expect(mockLookup).not.toHaveBeenCalled();
+    });
+
     it("blocks unsupported protocols", async () => {
         const response = await request(app).get("/test/check").query({ url: "ftp://example.com/file" }).expect(400);
 

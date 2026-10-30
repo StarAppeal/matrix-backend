@@ -7,3 +7,6 @@ export const SHORT_LIVED_TOKEN_TTL_MS = 10 * 1000;
 
 export const MATRIX_WIDTH = 64;
 export const MATRIX_HEIGHT = 64;
+
+// Upload limit and cap for images fetched from user-supplied URLs
+export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
