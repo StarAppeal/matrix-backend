@@ -15,6 +15,7 @@ import { HttpClient } from "./utils/httpClient";
 import { OwmApiService } from "./services/owmApiService";
 import { ImageServiceFactory } from "./services/imageService";
 import { CacheService } from "./services/cacheService";
+import { DeviceService } from "./services/db/deviceService";
 
 async function bootstrap() {
     const runtimeConfig = loadRuntimeConfig();
@@ -66,6 +67,7 @@ async function bootstrap() {
             lastFmApiService,
             owmApiService,
             imageServiceFactory,
+            deviceService: new DeviceService(),
         }
     );
 

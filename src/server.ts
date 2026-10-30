@@ -14,12 +14,13 @@ import { RestWebSocket } from "./rest/restWebSocket";
 import { RestUser } from "./rest/restUser";
 import { JwtTokenPropertiesExtractor } from "./rest/jwtTokenPropertiesExtractor";
 import { RestAuth } from "./rest/auth";
-import { authLimiter, weatherLimiter, previewLimiter } from "./rest/middleware/rateLimit";
+import { authLimiter, weatherLimiter, previewLimiter, devicePairingLimiter } from "./rest/middleware/rateLimit";
 import { extractTokenFromCookie } from "./rest/middleware/extractTokenFromCookie";
 import { JwtAuthenticator } from "./utils/jwtAuthenticator";
 import { authenticateJwt } from "./rest/middleware/authenticateJwt";
 import { isAdmin } from "./rest/middleware/isAdmin";
 import { watchUserChanges } from "./db/models/userWatch";
+import { watchDeviceChanges } from "./db/models/deviceWatch";
 import { UserService } from "./services/db/UserService";
 import { disconnectFromDatabase } from "./services/db/database.service";
 import { WeatherPollingService } from "./services/weatherPollingService";
@@ -38,6 +39,11 @@ import { ImageServiceFactory } from "./services/imageService";
 import { RestPreview } from "./rest/restPreview";
 import { Disposable } from "./websocket/listeners/eventSubscriptions";
 import { notFound } from "./rest/utils/responses";
+import { DeviceService } from "./services/db/deviceService";
+import { DeviceAuthenticator } from "./utils/deviceAuthenticator";
+import { DeviceEventListener } from "./websocket/listeners/deviceEventListener";
+import { RestDevice } from "./rest/restDevice";
+import { RestDevices } from "./rest/restDevices";
 
 interface ServerDependencies {
     userService: UserService;
@@ -50,6 +56,7 @@ interface ServerDependencies {
     lastFmApiService: LastFmApiService;
     owmApiService: OwmApiService;
     imageServiceFactory: ImageServiceFactory;
+    deviceService: DeviceService;
 }
 
 interface ServerConfig {
@@ -71,6 +78,7 @@ export class Server {
     private httpServer: HttpServer | null = null;
     private signalHandlers: [NodeJS.Signals, () => void][] = [];
     private userWatch: { close: () => Promise<void> } | null = null;
+    private deviceWatch: { close: () => Promise<void> } | null = null;
     private webSocketServer: ExtendedWebSocketServer | null = null;
     private eventListeners: Disposable[] = [];
 
@@ -90,14 +98,23 @@ export class Server {
             tamagotchiPollingService,
             jwtAuthenticator,
             imageServiceFactory,
+            deviceService,
         } = this.dependencies;
 
         await s3Service.ensureBucketExists();
+        await deviceService.markAllOffline();
 
         this.userWatch = watchUserChanges();
+        this.deviceWatch = watchDeviceChanges();
 
         const httpServer = createServer(this.app);
-        const webSocketServer = new ExtendedWebSocketServer(httpServer, userService, jwtAuthenticator);
+        const deviceAuthenticator = new DeviceAuthenticator(deviceService, userService);
+        const webSocketServer = new ExtendedWebSocketServer(
+            httpServer,
+            userService,
+            jwtAuthenticator,
+            deviceAuthenticator
+        );
         this.httpServer = httpServer;
         this.webSocketServer = webSocketServer;
 
@@ -110,6 +127,7 @@ export class Server {
             new WebsocketEventForwarder(webSocketServer).register(),
             new MusicEventListener(webSocketServer, imageServiceFactory).register(),
             new MatrixStateEventListener(webSocketServer, s3Service, imageServiceFactory).register(),
+            new DeviceEventListener(webSocketServer, deviceService).register(),
         ];
 
         // Without a port the process is useless; exit so the container restart policy kicks in.
@@ -149,6 +167,7 @@ export class Server {
         await step("weather polling", () => weatherPollingService.stopAll());
         await step("tamagotchi polling", () => tamagotchiPollingService.stopAll());
         await step("change stream", () => this.userWatch?.close());
+        await step("device change stream", () => this.deviceWatch?.close());
         await step("database", () => disconnectFromDatabase());
 
         if (errors.length > 0) {
@@ -202,6 +221,7 @@ export class Server {
             owmApiService,
             tamagotchiService,
             imageServiceFactory,
+            deviceService,
         } = this.dependencies;
         const _authenticateJwt = authenticateJwt(jwtAuthenticator);
 
@@ -214,10 +234,13 @@ export class Server {
         const restAdmin = new RestAdmin(userService, jwtAuthenticator, tamagotchiService, webSocketServer);
         const restPreview = new RestPreview(s3Service, imageServiceFactory);
         const restWebSocket = new RestWebSocket(webSocketServer);
+        const restDevice = new RestDevice(deviceService);
+        const restDevices = new RestDevices(deviceService);
 
         this.app.get("/api/healthz", (_req, res) => res.status(200).send({ status: "ok" }));
 
         this.app.use("/api/auth", authLimiter, restAuth.createRouter());
+        this.app.use("/api/device", devicePairingLimiter, restDevice.createRouter());
 
         this.app.use(extractTokenFromCookie);
         this.app.use("/api/user", _authenticateJwt, restUser.createRouter());
@@ -227,6 +250,7 @@ export class Server {
         this.app.use("/api/tamagotchi", _authenticateJwt, restTamagotchi.createRouter());
         this.app.use("/api/admin", _authenticateJwt, restAdmin.createRouter());
         this.app.use("/api/preview", _authenticateJwt, previewLimiter, restPreview.createRouter());
+        this.app.use("/api/devices", _authenticateJwt, restDevices.createRouter());
 
         this.app.use("/api/websocket", _authenticateJwt, isAdmin(userService), restWebSocket.createRouter());
 

@@ -37,3 +37,19 @@ export const previewLimiter = rateLimit({
     legacyHeaders: false,
     handler: onLimitReached,
 });
+
+export const devicePairingLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 60,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: onLimitReached,
+});
+
+export const pairingCodeLimiter = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: onLimitReached,
+});

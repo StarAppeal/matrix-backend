@@ -8,6 +8,7 @@ import type { Express } from "express";
 import { authLimiter } from "../src/rest/middleware/rateLimit";
 import { MulterError, type ErrorCode } from "multer";
 import { appEventBus, COMMAND_SEND_STATE, WEBSOCKET_SUBSCRIBE_REQUEST } from "../src/utils/eventBus";
+import { DeviceAuthenticator } from "../src/utils/deviceAuthenticator";
 
 import {
     createMockJwtAuthenticator,
@@ -41,6 +42,9 @@ const mockOwmApiService = {
     validateLocation: vi.fn(),
     getTimezoneName: vi.fn().mockReturnValue("Europe/Berlin"),
 } as any;
+const mockDeviceService = {
+    markAllOffline: vi.fn().mockResolvedValue(undefined),
+} as any;
 
 vi.mock("../src/services/db/database.service", () => ({
     connectToDatabase: vi.fn().mockResolvedValue(undefined),
@@ -49,6 +53,10 @@ vi.mock("../src/services/db/database.service", () => ({
 
 vi.mock("../src/db/models/userWatch", () => ({
     watchUserChanges: vi.fn(() => ({ close: vi.fn().mockResolvedValue(undefined) })),
+}));
+
+vi.mock("../src/db/models/deviceWatch", () => ({
+    watchDeviceChanges: vi.fn(() => ({ close: vi.fn().mockResolvedValue(undefined) })),
 }));
 
 vi.mock("../src/websocket/server", () => ({
@@ -115,6 +123,7 @@ describe("Server Class Integration Tests", () => {
             jwtAuthenticator: mockJwtAuthenticator,
             lastFmApiService: mockLastFmApiService,
             owmApiService: mockOwmApiService,
+            deviceService: mockDeviceService,
         } as any);
         await server.start();
         app = server.app;
@@ -183,7 +192,12 @@ describe("Server Class Integration Tests", () => {
             const httpServer = await server.start();
 
             expect(ExtendedWebSocketServer).toHaveBeenCalledOnce();
-            expect(ExtendedWebSocketServer).toHaveBeenCalledWith(httpServer, mockUserService, mockJwtAuthenticator);
+            expect(ExtendedWebSocketServer).toHaveBeenCalledWith(
+                httpServer,
+                mockUserService,
+                mockJwtAuthenticator,
+                expect.any(DeviceAuthenticator)
+            );
             expect(httpServer.listening).toBe(true);
         });
 
@@ -242,6 +256,15 @@ describe("Server Class Integration Tests", () => {
 
         it("should protect /api/websocket routes with authentication middleware", async () => {
             await request(app).get("/api/websocket/all-clients").expect(401);
+        });
+
+        it("should protect /api/devices with user authentication", async () => {
+            await request(app).get("/api/devices").expect(401);
+        });
+
+        it("should serve the device API without user authentication", async () => {
+            const response = await request(app).post("/api/device/pairing/poll").send({}).expect(400);
+            expect(response.body.data.message).toBe("Validation failed");
         });
 
         it("should return a 404 for an unknown route", async () => {
