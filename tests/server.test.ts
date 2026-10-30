@@ -254,10 +254,6 @@ describe("Server Class Integration Tests", () => {
             await request(app).get("/api/user").expect(401);
         });
 
-        it("should protect /api/websocket routes with authentication middleware", async () => {
-            await request(app).get("/api/websocket/all-clients").expect(401);
-        });
-
         it("should protect /api/devices with user authentication", async () => {
             await request(app).get("/api/devices").expect(401);
         });

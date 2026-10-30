@@ -51,12 +51,6 @@ export const setupTestEnvironment = (router: Router, basePath: string): TestEnvi
     return { app, mockUserService, mockPasswordUtils };
 };
 
-export const createMockWebSocketServer = () => ({
-    broadcast: vi.fn(),
-    sendMessageToUser: vi.fn(),
-    getConnectedClients: vi.fn(),
-});
-
 export const createPublicTestApp = (router: Router, basePath: string) => {
     const app = express();
     app.use(express.json());

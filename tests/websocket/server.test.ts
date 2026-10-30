@@ -93,19 +93,8 @@ describe("ExtendedWebSocketServer", () => {
         });
     });
 
-    describe("broadcast", () => {
-        it("should send a message to all connected clients that are OPEN", () => {
-            const client1 = { readyState: WebSocket.OPEN, send: vi.fn() };
-            const client2 = { readyState: WebSocket.CLOSED, send: vi.fn() };
-            mockWssInstance.clients.add(client1 as any).add(client2 as any);
-            extendedWss.broadcast("hello");
-            expect(client1.send).toHaveBeenCalledWith("hello", { binary: false });
-            expect(client2.send).not.toHaveBeenCalled();
-        });
-    });
-
-    describe("sendMessageToUser", () => {
-        it("should send a message to a specific user by their UUID", () => {
+    describe("routing by user", () => {
+        it("should send a payload only to the connection of the given user", () => {
             const client1 = {
                 readyState: WebSocket.OPEN,
                 payload: { uuid: "uuid-1" },
@@ -123,8 +112,8 @@ describe("ExtendedWebSocketServer", () => {
             const connectionHandler = vi.mocked(mockServerEventHandler.enableConnectionEvent).mock.calls[0][0];
             connectionHandler(client1 as any, {} as any);
             connectionHandler(client2 as any, {} as any);
-            extendedWss.sendMessageToUser("uuid-1", "private");
-            expect(client1.send).toHaveBeenCalledWith("private", { binary: false });
+            extendedWss.sendPayload("uuid-1", WebsocketOutboundType.STATE, {});
+            expect(client1.send).toHaveBeenCalled();
             expect(client2.send).not.toHaveBeenCalled();
         });
     });
@@ -150,8 +139,8 @@ describe("ExtendedWebSocketServer", () => {
 
             expect(older.close).toHaveBeenCalledWith(1000, "Superseded by newer connection");
             expect(newer.close).not.toHaveBeenCalled();
-            extendedWss.sendMessageToUser("uuid-1", "x");
-            expect(newer.send).toHaveBeenCalledWith("x", { binary: false });
+            extendedWss.sendPayload("uuid-1", WebsocketOutboundType.STATE, {});
+            expect(newer.send).toHaveBeenCalled();
         });
 
         it("still replaces an older connection with a newer one", () => {
@@ -163,7 +152,7 @@ describe("ExtendedWebSocketServer", () => {
             connectionHandler(newer as any, {} as any);
 
             expect(older.close).toHaveBeenCalledWith(1000, "New connection established");
-            extendedWss.sendMessageToUser("uuid-1", "x");
+            extendedWss.sendPayload("uuid-1", WebsocketOutboundType.STATE, {});
             expect(newer.send).toHaveBeenCalled();
         });
     });
@@ -344,7 +333,7 @@ describe("ExtendedWebSocketServer", () => {
             expect(oldClient.close).toHaveBeenCalledWith(1000, "New connection established");
             expect(newClient.close).not.toHaveBeenCalled();
 
-            extendedWss.sendMessageToUser("zombie-user", "test");
+            extendedWss.sendPayload("zombie-user", WebsocketOutboundType.STATE, {});
             expect(newClient.send).toHaveBeenCalled();
         });
 

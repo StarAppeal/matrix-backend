@@ -10,7 +10,6 @@ import { PollingCoordinator } from "./websocket/coordinators/pollingCoordinator"
 import { WebsocketEventForwarder } from "./websocket/listeners/websocketEventForwarder";
 import { MusicEventListener } from "./websocket/listeners/musicEventListener";
 import { MatrixStateEventListener } from "./websocket/listeners/matrixStateEventListener";
-import { RestWebSocket } from "./rest/restWebSocket";
 import { RestUser } from "./rest/restUser";
 import { JwtTokenPropertiesExtractor } from "./rest/jwtTokenPropertiesExtractor";
 import { RestAuth } from "./rest/auth";
@@ -18,7 +17,6 @@ import { authLimiter, weatherLimiter, previewLimiter, devicePairingLimiter } fro
 import { extractTokenFromCookie } from "./rest/middleware/extractTokenFromCookie";
 import { JwtAuthenticator } from "./utils/jwtAuthenticator";
 import { authenticateJwt } from "./rest/middleware/authenticateJwt";
-import { isAdmin } from "./rest/middleware/isAdmin";
 import { watchUserChanges } from "./db/models/userWatch";
 import { watchDeviceChanges } from "./db/models/deviceWatch";
 import { UserService } from "./services/db/UserService";
@@ -233,7 +231,6 @@ export class Server {
         const restTamagotchi = new RestTamagotchi(tamagotchiService);
         const restAdmin = new RestAdmin(userService, jwtAuthenticator, tamagotchiService, webSocketServer);
         const restPreview = new RestPreview(s3Service, imageServiceFactory);
-        const restWebSocket = new RestWebSocket(webSocketServer);
         const restDevice = new RestDevice(deviceService);
         const restDevices = new RestDevices(deviceService);
 
@@ -251,8 +248,6 @@ export class Server {
         this.app.use("/api/admin", _authenticateJwt, restAdmin.createRouter());
         this.app.use("/api/preview", _authenticateJwt, previewLimiter, restPreview.createRouter());
         this.app.use("/api/devices", _authenticateJwt, restDevices.createRouter());
-
-        this.app.use("/api/websocket", _authenticateJwt, isAdmin(userService), restWebSocket.createRouter());
 
         this.app.use("/api", (_req, res) => notFound(res));
     }

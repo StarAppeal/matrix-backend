@@ -45,21 +45,6 @@ export class ExtendedWebSocketServer {
         this._setupConnectionHandling();
     }
 
-    public broadcast(message: string): void {
-        this.getConnectedClients().forEach((client) => {
-            if (client.readyState === WebSocket.OPEN) {
-                client.send(message, { binary: false });
-            }
-        });
-    }
-
-    public sendMessageToUser(uuid: string, message: string): void {
-        const client = this._findClientByUUID(uuid);
-        if (client && client.readyState === WebSocket.OPEN) {
-            client.send(message, { binary: false });
-        }
-    }
-
     public sendPayload(uuid: string, type: WebsocketOutboundType, payload: unknown): boolean {
         const client = this._findClientByUUID(uuid);
         if (client && client.readyState === WebSocket.OPEN) {
