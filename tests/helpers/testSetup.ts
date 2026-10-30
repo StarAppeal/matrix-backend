@@ -39,6 +39,7 @@ export const createMockUserService = () => ({
     getUserAuthByUUID: vi.fn(),
     updateUserByUUID: vi.fn(),
     clearLastFmUsernameByUUID: vi.fn(),
+    isActiveUser: vi.fn(),
 });
 
 export const setupTestEnvironment = (router: Router, basePath: string): TestEnvironment => {

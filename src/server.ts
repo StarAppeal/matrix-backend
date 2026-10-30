@@ -221,7 +221,7 @@ export class Server {
             imageServiceFactory,
             deviceService,
         } = this.dependencies;
-        const _authenticateJwt = authenticateJwt(jwtAuthenticator);
+        const _authenticateJwt = authenticateJwt(jwtAuthenticator, userService);
 
         const restAuth = new RestAuth(userService, jwtAuthenticator);
         const restUser = new RestUser(userService, lastFmApiService, owmApiService);

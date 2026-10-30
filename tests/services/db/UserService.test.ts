@@ -194,6 +194,37 @@ describe("UserService", () => {
         });
     });
 
+    describe("updateUserByUUID", () => {
+        it("only updates users that are not deleted", async () => {
+            const updatedUser = { uuid: "uuid-123", timezone: "Europe/Berlin" };
+            mockedUserModel.findOneAndUpdate.mockReturnValue(createMockMongooseQuery(updatedUser) as any);
+
+            const result = await userService.updateUserByUUID("uuid-123", { timezone: "Europe/Berlin" });
+
+            expect(mockedUserModel.findOneAndUpdate).toHaveBeenCalledWith(
+                { uuid: "uuid-123", isDeleted: { $ne: true } },
+                { $set: { timezone: "Europe/Berlin" } },
+                { new: true }
+            );
+            expect(result).toEqual(updatedUser);
+        });
+    });
+
+    describe("isActiveUser", () => {
+        it("is true when a non-deleted user with the uuid exists", async () => {
+            mockedUserModel.exists.mockResolvedValue({ _id: "id" } as any);
+
+            await expect(userService.isActiveUser("uuid-123")).resolves.toBe(true);
+            expect(mockedUserModel.exists).toHaveBeenCalledWith({ uuid: "uuid-123", isDeleted: { $ne: true } });
+        });
+
+        it("is false for deleted or unknown users", async () => {
+            mockedUserModel.exists.mockResolvedValue(null);
+
+            await expect(userService.isActiveUser("uuid-123")).resolves.toBe(false);
+        });
+    });
+
     describe("clearLastFmUsernameByUUID", () => {
         it("should clear lastFmUsername config and return updated user", async () => {
             const updatedUser = { uuid: "uuid-123", name: "Test User" };
@@ -202,7 +233,7 @@ describe("UserService", () => {
             const result = await userService.clearLastFmUsernameByUUID("uuid-123");
 
             expect(mockedUserModel.findOneAndUpdate).toHaveBeenCalledWith(
-                { uuid: "uuid-123" },
+                { uuid: "uuid-123", isDeleted: { $ne: true } },
                 { $unset: { lastFmUsername: 1 } },
                 { new: true }
             );
