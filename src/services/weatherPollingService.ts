@@ -32,8 +32,9 @@ export class WeatherPollingService {
         this.userLocationKeyCache.clear();
     }
 
+    // Rounded to ~1 km, so users in the same town share one poll instead of one per geocoding result
     private _generateKey(lat: number, lon: number): string {
-        return `${lat},${lon}`;
+        return `${lat.toFixed(2)},${lon.toFixed(2)}`;
     }
 
     public subscribeUser(uuid: string, lat: number, lon: number): void {
