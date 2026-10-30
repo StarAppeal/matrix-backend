@@ -7,7 +7,8 @@ export class FileService {
         objectKey: string,
         originalName: string,
         mimeType: string,
-        size: number
+        size: number,
+        sha256: string
     ): Promise<File> {
         const fileRecord = new FileModel({
             userId,
@@ -15,6 +16,7 @@ export class FileService {
             originalName,
             mimeType,
             size,
+            sha256,
             uploadedAt: new Date(),
         });
 
@@ -30,11 +32,11 @@ export class FileService {
         return result.deletedCount > 0;
     }
 
-    async isFileDuplicate(originalName: string, userId: string): Promise<boolean> {
+    async isFileDuplicate(sha256: string, userId: string): Promise<boolean> {
         try {
             const count = await FileModel.countDocuments({
                 userId,
-                originalName,
+                sha256,
             });
 
             return count > 0;

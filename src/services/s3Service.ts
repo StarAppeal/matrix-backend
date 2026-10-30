@@ -7,9 +7,12 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { FileService } from "./db/fileService";
-import { randomUUID } from "crypto";
+import { createHash, randomUUID } from "crypto";
 import logger from "../utils/logger";
 import { toKeySegment, userKeyPrefix } from "../utils/s3Keys";
+
+// Duplicates are detected by content: names like "image.jpg" repeat on phones for different photos
+const contentHash = (file: Express.Multer.File) => createHash("sha256").update(file.buffer).digest("hex");
 
 export interface S3ClientConfig {
     endpoint: string;
@@ -73,7 +76,14 @@ export class S3Service {
 
         await this.client.send(command);
 
-        await this.fileService.createFileRecord(userId, objectKey, file.originalname, file.mimetype, file.size);
+        await this.fileService.createFileRecord(
+            userId,
+            objectKey,
+            file.originalname,
+            file.mimetype,
+            file.size,
+            contentHash(file)
+        );
 
         return objectKey;
     }
@@ -93,7 +103,7 @@ export class S3Service {
     }
 
     async isFileDuplicate(file: Express.Multer.File, userId: string): Promise<boolean> {
-        return await this.fileService.isFileDuplicate(file.originalname, userId);
+        return await this.fileService.isFileDuplicate(contentHash(file), userId);
     }
 
     async deleteFile(objectKey: string): Promise<void> {
