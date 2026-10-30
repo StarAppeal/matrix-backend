@@ -131,6 +131,26 @@ describe("DeviceService", () => {
                 { $set: { tokenHash: hashSecret(token) } }
             );
         });
+
+        it("issues a token again while the device has not connected yet (lost response)", async () => {
+            const pairedAt = new Date(Date.now() - 60_000);
+            vi.mocked(DeviceModel.findOne).mockReturnValue(
+                exec({ _id: DEVICE_ID, userUuid: "user-1", pairedAt, lastSeenAt: new Date(pairedAt.getTime() - 1) }) as any
+            );
+            vi.mocked(DeviceModel.updateOne).mockReturnValue(exec({ matchedCount: 1 }) as any);
+
+            await expect(service.pollPairing(SECRET)).resolves.toMatchObject({ status: "paired" });
+        });
+
+        it("does not rotate the token once the device has connected with it", async () => {
+            const pairedAt = new Date(Date.now() - 60_000);
+            vi.mocked(DeviceModel.findOne).mockReturnValue(
+                exec({ _id: DEVICE_ID, userUuid: "user-1", pairedAt, lastSeenAt: new Date() }) as any
+            );
+
+            await expect(service.pollPairing(SECRET)).resolves.toEqual({ status: "expired" });
+            expect(DeviceModel.updateOne).not.toHaveBeenCalled();
+        });
     });
 
     describe("pairWithCode", () => {
