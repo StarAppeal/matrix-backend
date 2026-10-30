@@ -1,9 +1,9 @@
-import express, { NextFunction, Request, Response } from "express";
+import express from "express";
 import { asyncHandler } from "./middleware/asyncHandler";
 import { bodyOf, defineSchema, v, validateBody } from "./middleware/validate";
 import { ok, unauthorized } from "./utils/responses";
+import { authenticateDevice } from "./middleware/authenticateDevice";
 import { DeviceService } from "../services/db/deviceService";
-import { IDevice } from "../db/models/device";
 
 const secretValidator = v.isString({ min: 32, max: 128 });
 
@@ -16,8 +16,6 @@ const startSchema = defineSchema({
 const pollSchema = defineSchema({
     deviceSecret: { required: true, validator: secretValidator },
 });
-
-const BEARER_PREFIX = "Bearer ";
 
 export class RestDevice {
     constructor(private readonly deviceService: DeviceService) {}
@@ -44,21 +42,11 @@ export class RestDevice {
             })
         );
 
-        router.get("/me", asyncHandler(this._authenticateDevice.bind(this)), (_req: Request, res: Response) =>
-            ok(res, DeviceService.toPayload(res.locals.device as IDevice))
-        );
+        router.get("/me", authenticateDevice(this.deviceService), (req, res) => {
+            if (!req.device) return unauthorized(res);
+            return ok(res, DeviceService.toPayload(req.device));
+        });
 
         return router;
-    }
-
-    private async _authenticateDevice(req: Request, res: Response, next?: NextFunction) {
-        const authHeader = req.headers["authorization"];
-        const token = authHeader?.startsWith(BEARER_PREFIX) ? authHeader.slice(BEARER_PREFIX.length) : undefined;
-        const device = token ? await this.deviceService.findByToken(token) : null;
-        if (!device) {
-            return unauthorized(res, "Unauthorized: Invalid device token");
-        }
-        res.locals.device = device;
-        next?.();
     }
 }
