@@ -154,7 +154,11 @@ export class DeviceService {
 
     public async unpair(userUuid: string, id: string): Promise<boolean> {
         if (!isValidObjectId(id)) return false;
-        const result = await DeviceModel.updateOne({ _id: id, userUuid }, { $unset: UNPAIR }).exec();
+        // The close of its websocket marks it offline too; this keeps the document right even if that never runs
+        const result = await DeviceModel.updateOne(
+            { _id: id, userUuid },
+            { $unset: UNPAIR, $set: { online: false } }
+        ).exec();
         return result.matchedCount > 0;
     }
 

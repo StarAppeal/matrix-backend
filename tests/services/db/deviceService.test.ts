@@ -244,6 +244,7 @@ describe("DeviceService", () => {
             const [filter, update] = vi.mocked(DeviceModel.updateOne).mock.calls[0] as any[];
             expect(filter).toEqual({ _id: DEVICE_ID, userUuid: "user-1" });
             expect(update.$unset).toHaveProperty("tokenHash");
+            expect(update.$set).toEqual({ online: false });
         });
 
         it("returns false when nothing matched", async () => {
