@@ -11,6 +11,8 @@ import {
     appEventBus,
     COMMAND_SEND_STATE,
     COMMAND_SEND_SETTINGS,
+    DEVICE_CONNECTED,
+    DEVICE_DISCONNECTED,
     WEBSOCKET_CLIENT_DISCONNECTED,
 } from "../../src/utils/eventBus";
 import { WebsocketOutboundType } from "../../src/websocket/events/websocketOutboundType";
@@ -25,6 +27,8 @@ vi.mock("../../src/utils/eventBus", () => ({
     COMMAND_SEND_STATE: "command:send-state",
     COMMAND_SEND_SETTINGS: "command:send-settings",
     WEBSOCKET_CLIENT_DISCONNECTED: "websocket:client-disconnected",
+    DEVICE_CONNECTED: "device:connected",
+    DEVICE_DISCONNECTED: "device:disconnected",
 }));
 
 vi.mock("ws", () => ({
@@ -370,6 +374,94 @@ describe("ExtendedWebSocketServer", () => {
             oldDisconnectCallback();
 
             expect(appEventBus.emit).not.toHaveBeenCalledWith(WEBSOCKET_CLIENT_DISCONNECTED, expect.any(Object));
+        });
+    });
+    describe("device connections", () => {
+        let connectionHandler: (ws: any, req: any) => void;
+        let disconnectCallbacks: (() => void)[];
+
+        const makeClient = (uuid: string, deviceId?: string) => ({
+            readyState: WebSocket.OPEN,
+            payload: { uuid, deviceId },
+            user: { uuid, lastState: undefined },
+            send: vi.fn(),
+            close: vi.fn(),
+            emit: vi.fn(),
+            on: vi.fn(),
+        });
+
+        beforeEach(() => {
+            connectionHandler = vi.mocked(mockServerEventHandler.enableConnectionEvent).mock.calls[0][0];
+            disconnectCallbacks = [];
+            vi.mocked(WebsocketEventHandler).mockImplementation(
+                () =>
+                    ({
+                        enableErrorEvent: vi.fn(),
+                        enablePongEvent: vi.fn(),
+                        enableMessageEvent: vi.fn(),
+                        registerCustomEvents: vi.fn(),
+                        enableDisconnectEvent: vi.fn((cb: () => void) => disconnectCallbacks.push(cb)),
+                    }) as any
+            );
+        });
+
+        it("emits DEVICE_CONNECTED and DEVICE_DISCONNECTED for device sockets", () => {
+            connectionHandler(makeClient("user-1", "dev-1"), {});
+            expect(appEventBus.emit).toHaveBeenCalledWith(DEVICE_CONNECTED, { deviceId: "dev-1" });
+
+            disconnectCallbacks[0]();
+            expect(appEventBus.emit).toHaveBeenCalledWith(DEVICE_DISCONNECTED, { deviceId: "dev-1" });
+        });
+
+        it("does not emit device events for JWT connections", () => {
+            connectionHandler(makeClient("user-1"), {});
+            disconnectCallbacks[0]();
+
+            expect(appEventBus.emit).not.toHaveBeenCalledWith(DEVICE_CONNECTED, expect.anything());
+            expect(appEventBus.emit).not.toHaveBeenCalledWith(DEVICE_DISCONNECTED, expect.anything());
+        });
+
+        it("keeps the device online when its own reconnect replaced the old socket", () => {
+            connectionHandler(makeClient("user-1", "dev-1"), {});
+            connectionHandler(makeClient("user-1", "dev-1"), {});
+            vi.mocked(appEventBus.emit).mockClear();
+
+            disconnectCallbacks[0]();
+
+            expect(appEventBus.emit).not.toHaveBeenCalledWith(DEVICE_DISCONNECTED, expect.anything());
+        });
+
+        it("takes a device offline when another device of the same user replaced it", () => {
+            connectionHandler(makeClient("user-1", "dev-old"), {});
+            connectionHandler(makeClient("user-1", "dev-new"), {});
+            vi.mocked(appEventBus.emit).mockClear();
+
+            disconnectCallbacks[0]();
+
+            expect(appEventBus.emit).toHaveBeenCalledWith(DEVICE_DISCONNECTED, { deviceId: "dev-old" });
+            expect(appEventBus.emit).not.toHaveBeenCalledWith(WEBSOCKET_CLIENT_DISCONNECTED, expect.anything());
+        });
+
+        it("sends payloads to a device by its id", () => {
+            const client = makeClient("user-1", "dev-1");
+            connectionHandler(client, {});
+
+            expect(extendedWss.sendToDevice("dev-1", WebsocketOutboundType.WIFI_RESET, {})).toBe(true);
+            expect(client.send).toHaveBeenCalledWith(JSON.stringify({ type: "WIFI_RESET", payload: {} }), {
+                binary: false,
+            });
+            expect(extendedWss.sendToDevice("dev-unknown", WebsocketOutboundType.WIFI_RESET, {})).toBe(false);
+        });
+
+        it("closes only the sockets of the given device", () => {
+            const device = makeClient("user-1", "dev-1");
+            const other = makeClient("user-2", "dev-2");
+            mockWssInstance.clients.add(device as any).add(other as any);
+
+            extendedWss.closeDeviceConnections("dev-1", 4001, "unpaired");
+
+            expect(device.close).toHaveBeenCalledWith(4001, "unpaired");
+            expect(other.close).not.toHaveBeenCalled();
         });
     });
 });

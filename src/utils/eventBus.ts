@@ -3,6 +3,7 @@ import type { CurrentWeather } from "openweather-api-node";
 import type { IUser, MatrixState } from "../db/models/user";
 import type { MusicState } from "../interfaces/MusicState";
 import type { TamagotchiPayload } from "../services/db/tamagotchiService";
+import type { DeviceAction } from "../db/models/device";
 
 export const USER_UPDATED_EVENT = "user:updated";
 export const MUSIC_STATE_UPDATED_EVENT = "music:updated";
@@ -14,6 +15,11 @@ export const COMMAND_SEND_SETTINGS = "command:send_settings";
 export const WEBSOCKET_CLIENT_DISCONNECTED = "websocket:client_disconnected";
 export const WEBSOCKET_SUBSCRIBE_REQUEST = "websocket:subscribe_request";
 export const WEBSOCKET_UNSUBSCRIBE_REQUEST = "websocket:unsubscribe_request";
+
+export const DEVICE_CONNECTED = "device:connected";
+export const DEVICE_DISCONNECTED = "device:disconnected";
+export const DEVICE_CREDENTIALS_CHANGED = "device:credentials_changed";
+export const DEVICE_ACTION_REQUESTED = "device:action_requested";
 
 export interface SubscriptionRequest {
     uuid: string;
@@ -37,6 +43,10 @@ export type AppEvents = {
     [WEBSOCKET_CLIENT_DISCONNECTED]: [event: { uuid: string; user: IUser }];
     [WEBSOCKET_SUBSCRIBE_REQUEST]: [request: SubscriptionRequest];
     [WEBSOCKET_UNSUBSCRIBE_REQUEST]: [request: SubscriptionRequest];
+    [DEVICE_CONNECTED]: [event: { deviceId: string }];
+    [DEVICE_DISCONNECTED]: [event: { deviceId: string }];
+    [DEVICE_CREDENTIALS_CHANGED]: [event: { deviceId: string }];
+    [DEVICE_ACTION_REQUESTED]: [event: { deviceId: string; action: DeviceAction; expiresAt: Date }];
 };
 
 export type AppEventName = keyof AppEvents;

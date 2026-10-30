@@ -8,12 +8,15 @@ import {
     appEventBus,
     COMMAND_SEND_SETTINGS,
     COMMAND_SEND_STATE,
+    DEVICE_CONNECTED,
+    DEVICE_DISCONNECTED,
     WEBSOCKET_CLIENT_DISCONNECTED,
 } from "../utils/eventBus";
 import { WebsocketOutboundType } from "./events/websocketOutboundType";
 import { IUser } from "../db/models/user";
 import { UserService } from "../services/db/UserService";
 import { JwtAuthenticator } from "../utils/jwtAuthenticator";
+import { DeviceAuthenticator } from "../utils/deviceAuthenticator";
 import logger from "../utils/logger";
 
 const MAX_PAYLOAD_BYTES = 64 * 1024;
@@ -25,13 +28,18 @@ export class ExtendedWebSocketServer {
     private readonly _wss: WebSocketServer;
     private readonly userService: UserService;
 
-    constructor(server: Server, userService: UserService, jwtAuthenticator: JwtAuthenticator) {
+    constructor(
+        server: Server,
+        userService: UserService,
+        jwtAuthenticator: JwtAuthenticator,
+        deviceAuthenticator?: DeviceAuthenticator
+    ) {
         this.userService = userService;
 
         this._wss = new WebSocketServer({
             server,
             maxPayload: MAX_PAYLOAD_BYTES,
-            verifyClient: (info, callback) => verifyClient(info.req, jwtAuthenticator, callback),
+            verifyClient: (info, callback) => verifyClient(info.req, jwtAuthenticator, callback, deviceAuthenticator),
         });
 
         this._setupConnectionHandling();
@@ -72,6 +80,26 @@ export class ExtendedWebSocketServer {
         }
         logger.warn(`Websocket connection for user ${uuid} is not open. Cannot send binary.`);
         return false;
+    }
+
+    public sendToDevice(deviceId: string, type: WebsocketOutboundType, payload: unknown): boolean {
+        const client = this._findClientByDeviceId(deviceId);
+        if (client && client.readyState === WebSocket.OPEN) {
+            logger.debug(`Sending payload (${type}) to device ${deviceId}`);
+            client.send(JSON.stringify({ type, payload }), { binary: false });
+            return true;
+        }
+        logger.debug(`No open connection for device ${deviceId}, cannot send ${type}.`);
+        return false;
+    }
+
+    public closeDeviceConnections(deviceId: string, code: number, reason: string): void {
+        this.getConnectedClients().forEach((client) => {
+            if (client.payload?.deviceId === deviceId) {
+                logger.info(`Closing connection of device ${deviceId}: ${reason}`);
+                client.close(code, reason);
+            }
+        });
     }
 
     public getUser(uuid: string): IUser | undefined {
@@ -149,6 +177,10 @@ export class ExtendedWebSocketServer {
             if (!uuid) return;
 
             const mappedClient = this.uuidClientMap.get(uuid);
+            const deviceId = ws.payload?.deviceId;
+            if (deviceId && (mappedClient === ws || mappedClient?.payload?.deviceId !== deviceId)) {
+                appEventBus.emit(DEVICE_DISCONNECTED, { deviceId });
+            }
 
             if (mappedClient === ws) {
                 this.uuidClientMap.delete(uuid);
@@ -166,9 +198,20 @@ export class ExtendedWebSocketServer {
         // send initial state and settings
         appEventBus.emit(COMMAND_SEND_STATE, { uuid: ws.user.uuid, state: ws.user.lastState });
         appEventBus.emit(COMMAND_SEND_SETTINGS, { uuid: ws.user.uuid });
+
+        if (ws.payload?.deviceId) {
+            appEventBus.emit(DEVICE_CONNECTED, { deviceId: ws.payload.deviceId });
+        }
     }
 
     private _findClientByUUID(uuid: string): ExtendedWebSocket | undefined {
         return this.uuidClientMap.get(uuid);
+    }
+
+    private _findClientByDeviceId(deviceId: string): ExtendedWebSocket | undefined {
+        for (const client of this.uuidClientMap.values()) {
+            if (client.payload?.deviceId === deviceId) return client;
+        }
+        return undefined;
     }
 }
