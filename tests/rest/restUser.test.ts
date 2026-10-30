@@ -158,6 +158,16 @@ describe("RestUser", () => {
             expect(response.body.data.details[0]).toContain("lon");
         });
 
+        it.each([
+            ["lat", { name: "X", lat: 999999, lon: 0 }],
+            ["lat", { name: "X", lat: -90.5, lon: 0 }],
+            ["lon", { name: "X", lat: 0, lon: 180.5 }],
+        ])("should return bad request for out-of-range %s", async (field, body) => {
+            const response = await request(testEnv.app).put("/user/me/location").send(body).expect(400);
+
+            expect(response.body.data.details[0]).toContain(field);
+        });
+
         it("should accept negative coordinates", async () => {
             const locationWithNegativeCoords = {
                 name: "Buenos Aires",
