@@ -3,6 +3,7 @@ import { PixelFrameModel } from "../../db/models/pixelFrame";
 import { appEventBus, COMMAND_SEND_STATE, PIXEL_FRAME_UPDATED_EVENT } from "../../utils/eventBus";
 import { ImageFitMode, PayloadType, TargetMode } from "../imageService";
 import { MATRIX_HEIGHT, MATRIX_WIDTH, PIXEL_FRAME_BYTES } from "../../config/constants";
+import { MatrixState } from "../../db/models/user";
 import { UserService } from "./UserService";
 
 export function toPixelBinaryFrame(pixels: Buffer): Buffer {
@@ -52,37 +53,45 @@ export class PixelService {
         return frame ? Buffer.from(frame.pixels) : Buffer.alloc(PIXEL_FRAME_BYTES);
     }
 
-    /** Stores the user's drawing and shows it. Returns false if the user does not exist. */
+    /** Stores the user's drawing and shows it. Returns false if the user does not exist or the matrix could not be switched. */
     public async setFrame(uuid: string, pixels: Buffer): Promise<boolean> {
-        return await this.display(uuid, pixels, true);
+        const user = await this.loadUserFor(uuid, pixels);
+        if (!user) return false;
+
+        await PixelFrameModel.updateOne({ userUuid: uuid }, { $set: { pixels } }, { upsert: true }).exec();
+        return await this.show(uuid, pixels, user.lastState);
     }
 
-    /** Shows a frame without storing it, so the stored drawing survives. Returns false if the user does not exist. */
+    /**
+     * Shows a frame without storing it, so the stored drawing survives. The frame is transient: a device that
+     * reconnects or requests the state later gets the stored drawing instead, and offline devices never see it.
+     * Returns false if the user does not exist or the matrix could not be switched.
+     */
     public async showFrame(uuid: string, pixels: Buffer): Promise<boolean> {
-        return await this.display(uuid, pixels, false);
+        const user = await this.loadUserFor(uuid, pixels);
+        if (!user) return false;
+
+        return await this.show(uuid, pixels, user.lastState);
     }
 
-    private async display(uuid: string, pixels: Buffer, persist: boolean): Promise<boolean> {
+    private async loadUserFor(uuid: string, pixels: Buffer) {
         if (pixels.length !== PIXEL_FRAME_BYTES) {
             throw new Error(`Pixel frame must be ${PIXEL_FRAME_BYTES} bytes, got ${pixels.length}`);
         }
+        return await this.userService.getUserByUUID(uuid);
+    }
 
-        const user = await this.userService.getUserByUUID(uuid);
-        if (!user) return false;
-
-        if (persist) {
-            await PixelFrameModel.updateOne({ userUuid: uuid }, { $set: { pixels } }, { upsert: true }).exec();
-        }
-
-        const oldState = user.lastState;
+    private async show(uuid: string, pixels: Buffer, oldState: MatrixState | undefined): Promise<boolean> {
         if (oldState?.global?.mode === "pixel") {
             appEventBus.emit(PIXEL_FRAME_UPDATED_EVENT, { uuid, pixels });
             return true;
         }
 
         const updated = await this.userService.setMatrixModeByUUID(uuid, "pixel");
-        // The listener falls back to the stored frame, which a transient frame must not be replaced by
-        appEventBus.emit(COMMAND_SEND_STATE, { uuid, state: updated?.lastState, oldState, pixels });
+        if (!updated) return false;
+
+        // Pass the frame along: the listener would otherwise fall back to the stored drawing, which must not replace a transient frame.
+        appEventBus.emit(COMMAND_SEND_STATE, { uuid, state: updated.lastState, oldState, pixels });
         return true;
     }
 }

@@ -181,6 +181,14 @@ describe("PixelService", () => {
             });
         });
 
+        it("returns false if the matrix could not be switched to pixel mode", async () => {
+            userService.getUserByUUID.mockResolvedValue({ lastState: { global: { mode: "text" } } });
+            userService.setMatrixModeByUUID.mockResolvedValue(null);
+
+            expect(await pixelService.showFrame("u1", pixels)).toBe(false);
+            expect(appEventBus.emit).not.toHaveBeenCalled();
+        });
+
         it("returns false for an unknown user", async () => {
             userService.getUserByUUID.mockResolvedValue(null);
 
