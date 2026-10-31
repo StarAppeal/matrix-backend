@@ -55,6 +55,19 @@ describe("TamagotchiPollingService", () => {
         });
     });
 
+    it("resends the pet when already active without starting a second loop", async () => {
+        const mockPet = { uuid: "test-uuid" } as any;
+        mockTamagotchiService.getOrEvaluatePet.mockResolvedValue(mockPet);
+        mockTamagotchiService.processTick.mockResolvedValue(null);
+
+        await tamagotchiPollingService.startPollingForUser("test-uuid");
+        const timers = vi.getTimerCount();
+        await tamagotchiPollingService.startPollingForUser("test-uuid");
+
+        expect(appEventBus.emit).toHaveBeenCalledTimes(2);
+        expect(vi.getTimerCount()).toBe(timers);
+    });
+
     it("should tick on interval", async () => {
         const mockPet = { uuid: "test-uuid" } as any;
         mockTamagotchiService.getOrEvaluatePet.mockResolvedValue(mockPet);

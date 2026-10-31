@@ -11,12 +11,13 @@ export class TamagotchiPollingService implements IUserPollingService {
     constructor(private readonly tamagotchiService: TamagotchiService) {}
 
     public async startPollingForUser(uuid: string): Promise<void> {
-        if (this.activeUsers.has(uuid)) return;
+        const alreadyActive = this.activeUsers.has(uuid);
+        if (!alreadyActive) logger.info(`Starting Tamagotchi polling service for user ${uuid}`);
 
-        logger.info(`Starting Tamagotchi polling service for user ${uuid}`);
-
+        // Also sent when already active, so a further connection of the user gets the pet right away.
         const pet = await this.tamagotchiService.getOrEvaluatePet(uuid);
         this._emitUpdate(uuid, TamagotchiService.toPayload(pet));
+        if (alreadyActive) return;
 
         this.activeUsers.add(uuid);
 
