@@ -141,6 +141,21 @@ describe("v.isUrl", () => {
     });
 });
 
+describe("v.isHexColor", () => {
+    it("accepts six hex digits with an optional #", () => {
+        expect(v.isHexColor()("#ff8000")).toBe(true);
+        expect(v.isHexColor()("0A0b0C")).toBe(true);
+    });
+
+    it("rejects everything else", () => {
+        const message = 'must be a "#rrggbb" color';
+        expect(v.isHexColor()("#fff")).toBe(message);
+        expect(v.isHexColor()("#gggggg")).toBe(message);
+        expect(v.isHexColor()("red")).toBe(message);
+        expect(v.isHexColor()(0xff8000 as any)).toBe(message);
+    });
+});
+
 describe("v.isObjectId", () => {
     it("accepts valid ObjectIds", () => {
         expect(v.isObjectId()(new Types.ObjectId().toString())).toBe(true);

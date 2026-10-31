@@ -264,4 +264,24 @@ describe("UserService", () => {
             expect(result).toEqual(updatedUser);
         });
     });
+
+    describe("setMatrixTextByUUID", () => {
+        it("sets text mode and only the given text fields", async () => {
+            const updatedUser = { uuid: "uuid-123" };
+            mockedUserModel.findOneAndUpdate.mockReturnValue(createMockMongooseQuery(updatedUser) as any);
+
+            const result = await userService.setMatrixTextByUUID("uuid-123", {
+                text: "Hi",
+                size: 2,
+                align: undefined,
+            });
+
+            expect(mockedUserModel.findOneAndUpdate).toHaveBeenCalledWith(
+                { uuid: "uuid-123", isDeleted: { $ne: true } },
+                { $set: { "lastState.global.mode": "text", "lastState.text.text": "Hi", "lastState.text.size": 2 } },
+                { new: true }
+            );
+            expect(result).toEqual(updatedUser);
+        });
+    });
 });

@@ -11,6 +11,8 @@ export type Validator<T> = ((value: unknown) => true | string) & { readonly __ty
 
 const validator = <T>(check: (value: unknown) => true | string) => check as Validator<T>;
 
+const HEX_COLOR = /^#?[0-9a-f]{6}$/i;
+
 /**
  * A collection of validation functions for validating various data types.
  *
@@ -19,6 +21,7 @@ const validator = <T>(check: (value: unknown) => true | string) => check as Vali
  * - `isObject({ nonEmpty })`: any non-null object
  * - `isStringArray({ nonEmpty })`: array of non-blank strings
  * - `isLocation()`: `{ name, lat, lon }` with a non-empty name and coordinates in range
+ * - `isHexColor()`: `#rrggbb` (the `#` is optional)
  * - `isUrl()`, `isObjectId()`
  */
 export const v = {
@@ -70,6 +73,10 @@ export const v = {
             }
             return true;
         }),
+    isHexColor: () =>
+        validator<string>((value) =>
+            typeof value === "string" && HEX_COLOR.test(value) ? true : 'must be a "#rrggbb" color'
+        ),
     isUrl: () =>
         validator<string>((value) => {
             if (typeof value !== "string") return "must be a string URL";
