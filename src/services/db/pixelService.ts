@@ -20,12 +20,18 @@ const MAX_INPUT_PIXELS = 4096 * 4096;
 const BLACK = { r: 0, g: 0, b: 0, alpha: 1 };
 
 /**
- * Scales an image to the matrix with nearest-neighbour, so pixel art stays crisp, on black.
+ * Scales an image to the matrix on black, honouring EXIF orientation. Images that fit without shrinking
+ * use nearest-neighbour so pixel art stays crisp; larger ones use Lanczos so photos don't turn grainy.
  * Animated images use their first frame. Throws for input sharp cannot decode.
  */
 export async function imageToPixels(image: Buffer, fit: ImageFitMode = "contain"): Promise<Buffer> {
-    const pixels = await sharp(image, { limitInputPixels: MAX_INPUT_PIXELS })
-        .resize(MATRIX_WIDTH, MATRIX_HEIGHT, { kernel: "nearest", fit, background: BLACK })
+    const options = { limitInputPixels: MAX_INPUT_PIXELS };
+    const { width = 0, height = 0 } = await sharp(image, options).metadata();
+    const kernel = width <= MATRIX_WIDTH && height <= MATRIX_HEIGHT ? "nearest" : "lanczos3";
+
+    const pixels = await sharp(image, options)
+        .rotate()
+        .resize(MATRIX_WIDTH, MATRIX_HEIGHT, { kernel, fit, background: BLACK })
         .flatten({ background: BLACK })
         .toColourspace("srgb")
         .removeAlpha()
