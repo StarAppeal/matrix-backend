@@ -107,9 +107,13 @@ describe("MusicPollingService", () => {
             await vi.advanceTimersByTimeAsync(0);
             vi.mocked(appEventBus.emit).mockClear();
 
-            pollingService.startPollingForUser(mockUser.uuid);
+            pollingService.startPollingForUser(mockUser.uuid, 2);
 
-            expect(appEventBus.emit).toHaveBeenCalledWith(MUSIC_STATE_UPDATED_EVENT, { uuid: mockUser.uuid, state });
+            expect(appEventBus.emit).toHaveBeenCalledWith(MUSIC_STATE_UPDATED_EVENT, {
+                uuid: mockUser.uuid,
+                state,
+                connectionId: 2,
+            });
         });
     });
 

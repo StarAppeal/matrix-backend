@@ -40,16 +40,16 @@ export class WebsocketEventForwarder implements Disposable {
             }
         });
 
-        this.subscriptions.on(WEATHER_STATE_UPDATED_EVENT, ({ weatherData, subscribers }) => {
+        this.subscriptions.on(WEATHER_STATE_UPDATED_EVENT, ({ weatherData, subscribers, connectionId }) => {
             for (const uuid of subscribers) {
                 logger.debug(`Received weather update for user ${uuid}`);
-                this.wss.sendPayload(uuid, WebsocketOutboundType.WEATHER_UPDATE, weatherData);
+                this.wss.sendPayload(uuid, WebsocketOutboundType.WEATHER_UPDATE, weatherData, connectionId);
             }
         });
 
-        this.subscriptions.on(TAMAGOTCHI_STATE_UPDATED_EVENT, ({ uuid, payload }) => {
+        this.subscriptions.on(TAMAGOTCHI_STATE_UPDATED_EVENT, ({ uuid, payload, connectionId }) => {
             logger.debug(`Received tamagotchi update for user ${uuid}`);
-            this.wss.sendPayload(uuid, WebsocketOutboundType.TAMAGOTCHI_UPDATE, payload);
+            this.wss.sendPayload(uuid, WebsocketOutboundType.TAMAGOTCHI_UPDATE, payload, connectionId);
         });
 
         return this;

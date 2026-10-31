@@ -37,7 +37,7 @@ export class WeatherPollingService {
         return `${lat.toFixed(2)},${lon.toFixed(2)}`;
     }
 
-    public subscribeUser(uuid: string, lat: number, lon: number): void {
+    public subscribeUser(uuid: string, lat: number, lon: number, connectionId?: number): void {
         const locationKey = this._generateKey(lat, lon);
         logger.info(`User ${uuid} subscribed to weather updates for coords "${locationKey}"`);
 
@@ -51,7 +51,11 @@ export class WeatherPollingService {
         } else {
             const cachedWeather = this.weatherCache.get(locationKey);
             if (cachedWeather) {
-                appEventBus.emit(WEATHER_STATE_UPDATED_EVENT, { weatherData: cachedWeather, subscribers: [uuid] });
+                appEventBus.emit(WEATHER_STATE_UPDATED_EVENT, {
+                    weatherData: cachedWeather,
+                    subscribers: [uuid],
+                    connectionId,
+                });
             }
         }
 

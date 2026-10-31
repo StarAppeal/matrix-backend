@@ -116,7 +116,7 @@ describe("PollingCoordinator", () => {
                 connectionId: 1,
             });
 
-            expect(mockWeatherService.subscribeUser).toHaveBeenCalledWith("user-123", 0, 0);
+            expect(mockWeatherService.subscribeUser).toHaveBeenCalledWith("user-123", 0, 0, 1);
         });
 
         it("does not subscribe to weather when coordinates are missing", () => {
@@ -133,6 +133,7 @@ describe("PollingCoordinator", () => {
             expect(appEventBus.emit).toHaveBeenCalledWith(WEATHER_STATE_UPDATED_EVENT, {
                 weatherData: null,
                 subscribers: ["user-123"],
+                connectionId: 1,
             });
         });
 
@@ -140,7 +141,7 @@ describe("PollingCoordinator", () => {
             const handler = eventBusListeners.get(WEBSOCKET_SUBSCRIBE_REQUEST);
             handler!({ uuid: "user-123", topic: "music", user: {}, connectionId: 1 });
 
-            expect(mockMusicService.startPollingForUser).toHaveBeenCalledWith("user-123");
+            expect(mockMusicService.startPollingForUser).toHaveBeenCalledWith("user-123", 1);
             expect(mockWeatherService.subscribeUser).not.toHaveBeenCalled();
         });
 
@@ -148,7 +149,7 @@ describe("PollingCoordinator", () => {
             const handler = eventBusListeners.get(WEBSOCKET_SUBSCRIBE_REQUEST);
             handler!({ uuid: "user-123", topic: "tamagotchi", user: {}, connectionId: 1 });
 
-            expect(mockTamagotchiService.startPollingForUser).toHaveBeenCalledWith("user-123");
+            expect(mockTamagotchiService.startPollingForUser).toHaveBeenCalledWith("user-123", 1);
         });
 
         it("should subscribe to weather when topic is clock and location is present", () => {
@@ -156,7 +157,7 @@ describe("PollingCoordinator", () => {
             const user = { location: { lat: 1, lon: 2 } };
             handler!({ uuid: "user-123", topic: "clock", user, connectionId: 1 });
 
-            expect(mockWeatherService.subscribeUser).toHaveBeenCalledWith("user-123", 1, 2);
+            expect(mockWeatherService.subscribeUser).toHaveBeenCalledWith("user-123", 1, 2, 1);
         });
     });
 
@@ -202,11 +203,12 @@ describe("PollingCoordinator", () => {
     });
 
     describe("several connections", () => {
-        it("starts the service again for a further connection so it resends the current state", () => {
+        it("starts the service again for a further connection so it resends the state to that connection", () => {
             subscribe("music", 1);
             subscribe("music", 2);
 
             expect(mockMusicService.startPollingForUser).toHaveBeenCalledTimes(2);
+            expect(mockMusicService.startPollingForUser).toHaveBeenLastCalledWith("user-123", 2);
         });
 
         it("does not start again when the same connection subscribes twice", () => {

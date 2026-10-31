@@ -62,9 +62,14 @@ describe("TamagotchiPollingService", () => {
 
         await tamagotchiPollingService.startPollingForUser("test-uuid");
         const timers = vi.getTimerCount();
-        await tamagotchiPollingService.startPollingForUser("test-uuid");
+        await tamagotchiPollingService.startPollingForUser("test-uuid", 2);
 
         expect(appEventBus.emit).toHaveBeenCalledTimes(2);
+        expect(appEventBus.emit).toHaveBeenLastCalledWith(TAMAGOTCHI_STATE_UPDATED_EVENT, {
+            uuid: "test-uuid",
+            payload: expect.any(Object),
+            connectionId: 2,
+        });
         expect(vi.getTimerCount()).toBe(timers);
     });
 

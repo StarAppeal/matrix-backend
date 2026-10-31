@@ -38,9 +38,12 @@ export interface SendStateCommand {
 
 export type AppEvents = {
     [USER_UPDATED_EVENT]: [user: IUser];
-    [MUSIC_STATE_UPDATED_EVENT]: [event: { uuid: string; state: MusicState }];
-    [WEATHER_STATE_UPDATED_EVENT]: [event: { weatherData: CurrentWeather | null; subscribers: string[] }];
-    [TAMAGOTCHI_STATE_UPDATED_EVENT]: [event: { uuid: string; payload: TamagotchiPayload }];
+    [MUSIC_STATE_UPDATED_EVENT]: [event: { uuid: string; state: MusicState; connectionId?: number }];
+    // connectionId narrows the update to one connection of each subscriber, used for single-subscriber resends.
+    [WEATHER_STATE_UPDATED_EVENT]: [
+        event: { weatherData: CurrentWeather | null; subscribers: string[]; connectionId?: number },
+    ];
+    [TAMAGOTCHI_STATE_UPDATED_EVENT]: [event: { uuid: string; payload: TamagotchiPayload; connectionId?: number }];
     [COMMAND_SEND_STATE]: [command: SendStateCommand];
     [COMMAND_SEND_SETTINGS]: [command: { uuid: string; connectionId?: number }];
     [WEBSOCKET_CLIENT_DISCONNECTED]: [event: { uuid: string; user: IUser; connectionId: number }];

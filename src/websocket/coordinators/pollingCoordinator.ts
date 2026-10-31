@@ -64,8 +64,8 @@ export class PollingCoordinator implements Disposable {
             if (connections.has(connectionId)) return;
             connections.add(connectionId);
 
-            // Also called for further connections: the services then resend their current state.
-            this._start(uuid, topic, user);
+            // Also called for further connections: the services then resend their current state to that connection.
+            this._start(uuid, topic, user, connectionId);
         });
 
         this.subscriptions.on(WEBSOCKET_UNSUBSCRIBE_REQUEST, ({ uuid, topic, user, connectionId }) => {
@@ -91,18 +91,18 @@ export class PollingCoordinator implements Disposable {
         this._stop(uuid, topic, user);
     }
 
-    private _start(uuid: string, topic: SubscriptionTopic, user: IUser): void {
+    private _start(uuid: string, topic: SubscriptionTopic, user: IUser, connectionId: number): void {
         if (topic === SubscriptionTopic.WEATHER) {
             if (hasCoordinates(user?.location)) {
-                this.weatherPollingService.subscribeUser(uuid, user.location.lat, user.location.lon);
+                this.weatherPollingService.subscribeUser(uuid, user.location.lat, user.location.lon, connectionId);
             } else {
                 logger.warn(`User ${uuid} has no location for weather subscription`);
-                appEventBus.emit(WEATHER_STATE_UPDATED_EVENT, { weatherData: null, subscribers: [uuid] });
+                appEventBus.emit(WEATHER_STATE_UPDATED_EVENT, { weatherData: null, subscribers: [uuid], connectionId });
             }
         } else if (topic === SubscriptionTopic.MUSIC) {
-            this.musicPollingService.startPollingForUser(uuid);
+            this.musicPollingService.startPollingForUser(uuid, connectionId);
         } else if (topic === SubscriptionTopic.TAMAGOTCHI) {
-            this.tamagotchiPollingService.startPollingForUser(uuid).catch((error: unknown) => {
+            this.tamagotchiPollingService.startPollingForUser(uuid, connectionId).catch((error: unknown) => {
                 logger.error(`Failed to start Tamagotchi polling for user ${uuid}:`, error);
             });
         }
