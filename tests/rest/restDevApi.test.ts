@@ -5,6 +5,7 @@ import { RestDevApi } from "../../src/rest/restDevApi";
 import { imageToPixels, PixelService } from "../../src/services/db/pixelService";
 import { DeviceService } from "../../src/services/db/deviceService";
 import { UserService } from "../../src/services/db/UserService";
+import { appEventBus, COMMAND_SEND_STATE } from "../../src/utils/eventBus";
 
 vi.mock("../../src/services/db/pixelService", async (importOriginal) => ({
     ...(await importOriginal<typeof import("../../src/services/db/pixelService")>()),
@@ -15,7 +16,7 @@ const FRAME_BYTES = 64 * 64 * 3;
 
 describe("RestDevApi", () => {
     let pixelService: { setFrame: ReturnType<typeof vi.fn> };
-    let userService: { getUserByUUID: ReturnType<typeof vi.fn> };
+    let userService: { getUserByUUID: ReturnType<typeof vi.fn>; setMatrixTextByUUID: ReturnType<typeof vi.fn> };
     let deviceService: { hasOnlineDevice: ReturnType<typeof vi.fn> };
     let scopes: string[];
     let app: express.Express;
@@ -23,7 +24,7 @@ describe("RestDevApi", () => {
     beforeEach(() => {
         vi.clearAllMocks();
         pixelService = { setFrame: vi.fn().mockResolvedValue(true) };
-        userService = { getUserByUUID: vi.fn() };
+        userService = { getUserByUUID: vi.fn(), setMatrixTextByUUID: vi.fn() };
         deviceService = { hasOnlineDevice: vi.fn().mockResolvedValue(true) };
         scopes = ["display:write"];
 
@@ -144,6 +145,74 @@ describe("RestDevApi", () => {
 
             expect(res.body.data.message).toBe("Unsupported or corrupt image");
             expect(pixelService.setFrame).not.toHaveBeenCalled();
+        });
+    });
+
+    describe("POST /display/text", () => {
+        const oldState = { global: { mode: "clock" } };
+        const newState = { global: { mode: "text" }, text: { text: "Hi" } };
+
+        beforeEach(() => {
+            userService.getUserByUUID.mockResolvedValue({ lastState: oldState });
+            userService.setMatrixTextByUUID.mockResolvedValue({ lastState: newState });
+        });
+
+        it("switches to text mode, sends the state and answers 202", async () => {
+            const emit = vi.spyOn(appEventBus, "emit");
+
+            const res = await request(app)
+                .post("/v1/display/text")
+                .send({ text: "Hi", color: "#ff8000", align: "left", size: 2, speed: 0 })
+                .expect(202);
+
+            expect(userService.setMatrixTextByUUID).toHaveBeenCalledWith("u1", {
+                text: "Hi",
+                color: [255, 128, 0],
+                align: "left",
+                size: 2,
+                speed: 0,
+            });
+            expect(emit).toHaveBeenCalledWith(COMMAND_SEND_STATE, { uuid: "u1", state: newState, oldState });
+            expect(res.body).toEqual({ ok: true, data: { delivered: true } });
+        });
+
+        it("leaves unset options to the stored settings", async () => {
+            await request(app).post("/v1/display/text").send({ text: "Hi" }).expect(202);
+
+            expect(userService.setMatrixTextByUUID).toHaveBeenCalledWith("u1", {
+                text: "Hi",
+                color: undefined,
+                align: undefined,
+                size: undefined,
+                speed: undefined,
+            });
+        });
+
+        it.each([
+            [{}],
+            [{ text: "" }],
+            [{ text: "x".repeat(1001) }],
+            [{ text: "Hi", color: "red" }],
+            [{ text: "Hi", align: "middle" }],
+            [{ text: "Hi", size: 9 }],
+            [{ text: "Hi", size: 1.5 }],
+            [{ text: "Hi", speed: 11 }],
+        ])("rejects invalid body %j", async (body) => {
+            await request(app).post("/v1/display/text").send(body).expect(400);
+
+            expect(userService.setMatrixTextByUUID).not.toHaveBeenCalled();
+        });
+
+        it("answers 404 for an unknown user", async () => {
+            userService.getUserByUUID.mockResolvedValue(null);
+
+            await request(app).post("/v1/display/text").send({ text: "Hi" }).expect(404);
+        });
+
+        it("answers 403 without the display:write scope", async () => {
+            scopes = [];
+
+            await request(app).post("/v1/display/text").send({ text: "Hi" }).expect(403);
         });
     });
 });

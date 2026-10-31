@@ -1,4 +1,4 @@
-import { CreateUserPayload, IUser, MatrixMode, UserModel } from "../../db/models/user";
+import { CreateUserPayload, IUser, MatrixMode, MatrixState, UserModel } from "../../db/models/user";
 import logger from "../../utils/logger";
 import { UsernameTakenError } from "./errors";
 
@@ -49,6 +49,15 @@ export class UserService {
             { $set: { "lastState.global.mode": mode } },
             { new: true }
         ).exec();
+    }
+
+    /** Merges the given text settings into the stored ones and switches the matrix to text mode. */
+    public async setMatrixTextByUUID(uuid: string, text: Partial<MatrixState["text"]>): Promise<IUser | null> {
+        const set: Record<string, unknown> = { "lastState.global.mode": "text" };
+        for (const [key, value] of Object.entries(text)) {
+            if (value !== undefined) set[`lastState.text.${key}`] = value;
+        }
+        return await UserModel.findOneAndUpdate({ uuid, ...active() }, { $set: set }, { new: true }).exec();
     }
 
     public async getAllUsers(): Promise<IUser[]> {
