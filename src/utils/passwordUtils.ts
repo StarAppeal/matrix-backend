@@ -1,8 +1,17 @@
 import bcrypt from "bcryptjs";
 
+export type PasswordErrorCode =
+    | "PASSWORD_TOO_SHORT"
+    | "PASSWORD_TOO_LONG"
+    | "PASSWORD_NO_UPPERCASE"
+    | "PASSWORD_NO_LOWERCASE"
+    | "PASSWORD_NO_NUMBER"
+    | "PASSWORD_NO_SPECIAL_CHAR";
+
 export type ValidationResult = {
     valid: boolean;
     message?: string;
+    code?: PasswordErrorCode;
 };
 
 // bcrypt silently ignores everything after 72 bytes.
@@ -27,29 +36,53 @@ export class PasswordUtils {
         const hasSpecialChar = /[!@#$%^&*(),.?":{}|<>]/.test(password);
 
         if (password.length < minLength) {
-            return { valid: false, message: `Passwort muss mindestens ${minLength} Zeichen lang sein.` };
+            return {
+                valid: false,
+                message: `Password must be at least ${minLength} characters long.`,
+                code: "PASSWORD_TOO_SHORT",
+            };
         }
 
         if (Buffer.byteLength(password, "utf8") > MAX_PASSWORD_BYTES) {
-            return { valid: false, message: `Passwort darf höchstens ${MAX_PASSWORD_BYTES} Bytes lang sein.` };
+            return {
+                valid: false,
+                message: `Password must be at most ${MAX_PASSWORD_BYTES} bytes long.`,
+                code: "PASSWORD_TOO_LONG",
+            };
         }
 
         if (!hasUpperCase) {
-            return { valid: false, message: "Passwort muss mindestens einen Großbuchstaben enthalten." };
+            return {
+                valid: false,
+                message: "Password must contain at least one uppercase letter.",
+                code: "PASSWORD_NO_UPPERCASE",
+            };
         }
 
         if (!hasLowerCase) {
-            return { valid: false, message: "Passwort muss mindestens einen Kleinbuchstaben enthalten." };
+            return {
+                valid: false,
+                message: "Password must contain at least one lowercase letter.",
+                code: "PASSWORD_NO_LOWERCASE",
+            };
         }
 
         if (!hasNumber) {
-            return { valid: false, message: "Passwort muss mindestens eine Zahl enthalten." };
+            return {
+                valid: false,
+                message: "Password must contain at least one number.",
+                code: "PASSWORD_NO_NUMBER",
+            };
         }
 
         if (!hasSpecialChar) {
-            return { valid: false, message: "Passwort muss mindestens ein Sonderzeichen enthalten." };
+            return {
+                valid: false,
+                message: "Password must contain at least one special character.",
+                code: "PASSWORD_NO_SPECIAL_CHAR",
+            };
         }
 
-        return { valid: true, message: "Passwort ist gültig." };
+        return { valid: true, message: "Password is valid." };
     }
 }

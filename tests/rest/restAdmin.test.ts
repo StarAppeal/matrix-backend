@@ -166,6 +166,7 @@ describe("RestAdmin User Routes", () => {
                 ok: false,
                 data: {
                     message: "Username already exists",
+                    code: "USERNAME_TAKEN",
                     details: { field: "username", code: "USERNAME_TAKEN" },
                 },
             });
@@ -188,6 +189,7 @@ describe("RestAdmin User Routes", () => {
 
             expect(response.body.data).toEqual({
                 message: "Validation failed",
+                code: "VALIDATION_FAILED",
                 details: ["location must have a lat between -90 and 90"],
             });
             expect(mockUserService.existsUserByName).not.toHaveBeenCalled();
@@ -200,6 +202,7 @@ describe("RestAdmin User Routes", () => {
 
             expect(response.body.data).toEqual({
                 message: "too weak",
+                code: "INVALID_PASSWORD_FORMAT",
                 details: { field: "password", code: "INVALID_PASSWORD_FORMAT" },
             });
         });
@@ -216,7 +219,7 @@ describe("RestAdmin User Routes", () => {
             const response = await request(app).get("/api/admin/users/not-an-id").expect(400);
             expect(response.body).toEqual({
                 ok: false,
-                data: { message: "Validation failed", details: ["id must be a valid ObjectId"] },
+                data: { message: "Validation failed", code: "VALIDATION_FAILED", details: ["id must be a valid ObjectId"] },
             });
         });
     });

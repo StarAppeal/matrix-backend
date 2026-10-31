@@ -453,6 +453,7 @@ describe("RestUser", () => {
 
             const response = await request(testEnv.app).put("/user/me/password").send(validPasswordData).expect(400);
 
+            expect(response.body.data.code).toBe("INVALID_CURRENT_PASSWORD");
             expect(response.body.data.details.code).toBe("INVALID_CURRENT_PASSWORD");
             expect(mockedUserService.updateUserByUUID).not.toHaveBeenCalled();
             expect(PasswordUtils.hashPassword).not.toHaveBeenCalled();
@@ -484,7 +485,7 @@ describe("RestUser", () => {
 
             const response = await request(testEnv.app).put("/user/me/password").send(invalidData).expect(400);
 
-            expect(response.body.data.message).toBe("Passwörter stimmen nicht überein");
+            expect(response.body.data.message).toBe("Passwords do not match");
         });
 
         it("should return bad request for invalid password", async () => {
@@ -530,9 +531,16 @@ describe("RestUser", () => {
                 passwordConfirmation: "short",
             };
 
+            const { PasswordUtils } = await import("../../src/utils/passwordUtils");
+            vi.mocked(PasswordUtils.validatePassword).mockReturnValue({
+                valid: false,
+                message: "Password must be at least 8 characters long.",
+                code: "PASSWORD_TOO_SHORT",
+            });
+
             const response = await request(testEnv.app).put("/user/me/password").send(invalidData).expect(400);
 
-            expect(response.body.data.details[0]).toContain("password");
+            expect(response.body.data.code).toBe("PASSWORD_TOO_SHORT");
         });
     });
 

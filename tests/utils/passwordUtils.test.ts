@@ -87,7 +87,7 @@ describe("PasswordUtils", () => {
             const result: ValidationResult = PasswordUtils.validatePassword(password);
 
             expect(result.valid).toBe(true);
-            expect(result.message).toBe("Passwort ist gültig.");
+            expect(result.message).toBe("Password is valid.");
         });
 
         it("should reject password shorter than 8 characters", () => {
@@ -96,7 +96,7 @@ describe("PasswordUtils", () => {
             const result: ValidationResult = PasswordUtils.validatePassword(password);
 
             expect(result.valid).toBe(false);
-            expect(result.message).toBe("Passwort muss mindestens 8 Zeichen lang sein.");
+            expect(result.message).toBe("Password must be at least 8 characters long.");
         });
 
         it("should reject password without uppercase letter", () => {
@@ -105,7 +105,7 @@ describe("PasswordUtils", () => {
             const result: ValidationResult = PasswordUtils.validatePassword(password);
 
             expect(result.valid).toBe(false);
-            expect(result.message).toBe("Passwort muss mindestens einen Großbuchstaben enthalten.");
+            expect(result.message).toBe("Password must contain at least one uppercase letter.");
         });
 
         it("should reject password without lowercase letter", () => {
@@ -114,7 +114,7 @@ describe("PasswordUtils", () => {
             const result: ValidationResult = PasswordUtils.validatePassword(password);
 
             expect(result.valid).toBe(false);
-            expect(result.message).toBe("Passwort muss mindestens einen Kleinbuchstaben enthalten.");
+            expect(result.message).toBe("Password must contain at least one lowercase letter.");
         });
 
         it("should reject password without number", () => {
@@ -123,7 +123,7 @@ describe("PasswordUtils", () => {
             const result: ValidationResult = PasswordUtils.validatePassword(password);
 
             expect(result.valid).toBe(false);
-            expect(result.message).toBe("Passwort muss mindestens eine Zahl enthalten.");
+            expect(result.message).toBe("Password must contain at least one number.");
         });
 
         it("should reject password without special character", () => {
@@ -132,7 +132,7 @@ describe("PasswordUtils", () => {
             const result: ValidationResult = PasswordUtils.validatePassword(password);
 
             expect(result.valid).toBe(false);
-            expect(result.message).toBe("Passwort muss mindestens ein Sonderzeichen enthalten.");
+            expect(result.message).toBe("Password must contain at least one special character.");
         });
 
         it("should accept all valid special characters", () => {
@@ -143,7 +143,7 @@ describe("PasswordUtils", () => {
                 const result: ValidationResult = PasswordUtils.validatePassword(password);
 
                 expect(result.valid).toBe(true);
-                expect(result.message).toBe("Passwort ist gültig.");
+                expect(result.message).toBe("Password is valid.");
             }
         });
 
@@ -153,7 +153,7 @@ describe("PasswordUtils", () => {
             const result: ValidationResult = PasswordUtils.validatePassword(password);
 
             expect(result.valid).toBe(true);
-            expect(result.message).toBe("Passwort ist gültig.");
+            expect(result.message).toBe("Password is valid.");
         });
     });
 });

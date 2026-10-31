@@ -28,7 +28,7 @@ export function authenticateJwt(jwtAuthenticator: JwtAuthenticator, userService:
         try {
             decodedToken = jwtAuthenticator.verifyToken(token);
         } catch (error: unknown) {
-            const errorMessage = error instanceof Error ? error.message : "Unbekannter Fehler";
+            const errorMessage = error instanceof Error ? error.message : "Unknown error";
             logger.error("JWT Verification Error:", errorMessage);
             return unauthorized(res, "Unauthorized: Token verification failed");
         }

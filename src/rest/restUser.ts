@@ -28,8 +28,8 @@ const stateSchema = defineSchema({
 
 const passwordSchema = defineSchema({
     currentPassword: { required: true, validator: v.isString({ nonEmpty: true }) },
-    password: { required: true, validator: v.isString({ nonEmpty: true, min: 8 }) },
-    passwordConfirmation: { required: true, validator: v.isString({ nonEmpty: true, min: 8 }) },
+    password: { required: true, validator: v.isString({ nonEmpty: true }) },
+    passwordConfirmation: { required: true, validator: v.isString({ nonEmpty: true }) },
 });
 
 export class RestUser {
@@ -151,12 +151,17 @@ export class RestUser {
                 const { currentPassword, password, passwordConfirmation } = bodyOf(req, passwordSchema);
 
                 if (password !== passwordConfirmation) {
-                    return badRequest(res, "Passwörter stimmen nicht überein");
+                    return badRequest(res, "Passwords do not match", undefined, "PASSWORD_MISMATCH");
                 }
 
                 const passwordValidation = PasswordUtils.validatePassword(password);
                 if (!passwordValidation.valid) {
-                    return badRequest(res, passwordValidation.message ?? "Invalid password");
+                    return badRequest(
+                        res,
+                        passwordValidation.message ?? "Invalid password",
+                        undefined,
+                        passwordValidation.code
+                    );
                 }
 
                 const user = await this.userService.getUserAuthByUUID(req.payload.uuid);
@@ -166,10 +171,12 @@ export class RestUser {
 
                 const currentPasswordValid = await PasswordUtils.comparePassword(currentPassword, user.password);
                 if (!currentPasswordValid) {
-                    return badRequest(res, "Aktuelles Passwort ist falsch", {
-                        field: "currentPassword",
-                        code: "INVALID_CURRENT_PASSWORD",
-                    });
+                    return badRequest(
+                        res,
+                        "Current password is incorrect",
+                        { field: "currentPassword", code: "INVALID_CURRENT_PASSWORD" },
+                        "INVALID_CURRENT_PASSWORD"
+                    );
                 }
 
                 const newPassword = await PasswordUtils.hashPassword(password);
