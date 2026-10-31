@@ -64,7 +64,7 @@ describe("MatrixStateEventListener", () => {
 
         await stateHandler!({ uuid: "user-1", state: { global: { mode: "idle" } } });
 
-        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "STATE", { global: { mode: "idle" } });
+        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "STATE", { global: { mode: "idle" } }, undefined);
         expect(mockS3Service.downloadToBuffer).not.toHaveBeenCalled();
         expect(mockWss.sendBinary).not.toHaveBeenCalled();
     });
@@ -75,7 +75,7 @@ describe("MatrixStateEventListener", () => {
 
         await stateHandler!({ uuid: "user-1", state: { global: { mode: "music" } } });
 
-        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "STATE", { global: { mode: "music" } });
+        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "STATE", { global: { mode: "music" } }, undefined);
         expect(mockS3Service.downloadToBuffer).not.toHaveBeenCalled();
     });
 
@@ -94,11 +94,29 @@ describe("MatrixStateEventListener", () => {
 
         await stateHandler!({ uuid: "user-1", state: statePayload });
 
-        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "STATE", statePayload);
+        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "STATE", statePayload, undefined);
         expect(mockS3Service.downloadToBuffer).toHaveBeenCalledWith("user-user-1/my-key.png");
         expect(mockImageServiceFactory.fromBuffer).toHaveBeenCalledWith(fakeBuffer, "user-user-1/my-key.png");
         expect(mockImageService.toMatrixBinaryFrame).toHaveBeenCalledWith(TargetMode.ImageMode, 64, 64, "contain");
-        expect(mockWss.sendBinary).toHaveBeenCalledWith("user-1", fakeBinary);
+        expect(mockWss.sendBinary).toHaveBeenCalledWith("user-1", fakeBinary, undefined);
+    });
+
+    it("sends state and image only to the given connection", async () => {
+        mockWss.sendPayload.mockReturnValue(true);
+        mockS3Service.downloadToBuffer.mockResolvedValue(Buffer.from("fake-img"));
+        const fakeBinary = Buffer.from([9, 9, 9]);
+        mockImageService.toMatrixBinaryFrame.mockResolvedValue(fakeBinary);
+
+        const stateHandler = eventBusListeners.get(COMMAND_SEND_STATE);
+        const statePayload = {
+            global: { mode: "image" },
+            image: { s3_key: "user-user-1/my-key.png", fit: "contain" },
+        };
+
+        await stateHandler!({ uuid: "user-1", state: statePayload, connectionId: 3 });
+
+        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "STATE", statePayload, 3);
+        expect(mockWss.sendBinary).toHaveBeenCalledWith("user-1", fakeBinary, 3);
     });
 
     it("should not fetch S3 if the key belongs to another user", async () => {
@@ -129,7 +147,7 @@ describe("MatrixStateEventListener", () => {
             oldState: statePayload,
         });
 
-        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "STATE", statePayload);
+        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "STATE", statePayload, undefined);
         expect(mockS3Service.downloadToBuffer).not.toHaveBeenCalled();
         expect(mockWss.sendBinary).not.toHaveBeenCalled();
     });
@@ -158,9 +176,9 @@ describe("MatrixStateEventListener", () => {
             oldState: oldState,
         });
 
-        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "STATE", newState);
+        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "STATE", newState, undefined);
         expect(mockS3Service.downloadToBuffer).toHaveBeenCalledWith("user-user-1/new-key.png");
-        expect(mockWss.sendBinary).toHaveBeenCalledWith("user-1", fakeBinary);
+        expect(mockWss.sendBinary).toHaveBeenCalledWith("user-1", fakeBinary, undefined);
     });
 
     describe("pixel mode", () => {
@@ -180,16 +198,17 @@ describe("MatrixStateEventListener", () => {
             });
 
             expect(mockPixelService.getFrame).toHaveBeenCalledWith("user-1");
-            expect(mockWss.sendBinary).toHaveBeenCalledWith("user-1", toPixelBinaryFrame(pixels));
+            expect(mockWss.sendBinary).toHaveBeenCalledWith("user-1", toPixelBinaryFrame(pixels), undefined);
             expect(mockWss.sendPayload.mock.invocationCallOrder[0]).toBeLessThan(
                 mockWss.sendBinary.mock.invocationCallOrder[0]
             );
         });
 
-        it("sends the frame on (re)connect, when there is no old state", async () => {
-            await eventBusListeners.get(COMMAND_SEND_STATE)!({ uuid: "user-1", state: pixelState });
+        it("sends the frame on (re)connect to that connection only, when there is no old state", async () => {
+            await eventBusListeners.get(COMMAND_SEND_STATE)!({ uuid: "user-1", state: pixelState, connectionId: 3 });
 
-            expect(mockWss.sendBinary).toHaveBeenCalledWith("user-1", toPixelBinaryFrame(pixels));
+            expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "STATE", pixelState, 3);
+            expect(mockWss.sendBinary).toHaveBeenCalledWith("user-1", toPixelBinaryFrame(pixels), 3);
         });
 
         it("does not resend the frame when the mode stays pixel", async () => {

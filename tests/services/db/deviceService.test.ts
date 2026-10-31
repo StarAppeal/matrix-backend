@@ -5,6 +5,7 @@ import {
     formatPairingCode,
     generatePairingCode,
     hashSecret,
+    MAX_DEVICES_PER_USER,
     normalizePairingCode,
 } from "../../../src/services/db/deviceService";
 import { DeviceModel } from "../../../src/db/models/device";
@@ -14,6 +15,7 @@ vi.mock("../../../src/db/models/device", () => ({
         findOne: vi.fn(),
         findOneAndUpdate: vi.fn(),
         findByIdAndUpdate: vi.fn(),
+        countDocuments: vi.fn(),
         find: vi.fn(),
         updateOne: vi.fn(),
         updateMany: vi.fn(),
@@ -170,33 +172,43 @@ describe("DeviceService", () => {
     });
 
     describe("pairWithCode", () => {
-        it("claims a valid code once and unpairs the user's other devices", async () => {
+        beforeEach(() => {
+            vi.mocked(DeviceModel.countDocuments).mockReturnValue(exec(1) as any);
+        });
+
+        it("claims a valid code once and keeps the user's other devices paired", async () => {
             const device = { _id: DEVICE_ID, userUuid: "user-1" };
             vi.mocked(DeviceModel.findOneAndUpdate).mockReturnValue(exec(device) as any);
-            vi.mocked(DeviceModel.updateMany).mockReturnValue(exec({}) as any);
 
-            await expect(service.pairWithCode("user-1", "k7f-2qx", "Living room")).resolves.toBe(device);
+            await expect(service.pairWithCode("user-1", "k7f-2qx", "Living room")).resolves.toEqual({
+                status: "paired",
+                device,
+            });
 
             const [filter, update] = vi.mocked(DeviceModel.findOneAndUpdate).mock.calls[0] as any[];
             expect(filter).toMatchObject({ pairingCode: "K7F2QX", userUuid: null });
             expect(filter.pairingExpiresAt.$gt).toBeInstanceOf(Date);
             expect(update.$set).toMatchObject({ userUuid: "user-1", name: "Living room" });
             expect(update.$unset).toEqual({ pairingCode: "", pairingExpiresAt: "" });
-
-            const [otherFilter, otherUpdate] = vi.mocked(DeviceModel.updateMany).mock.calls[0] as any[];
-            expect(otherFilter).toEqual({ userUuid: "user-1", _id: { $ne: DEVICE_ID } });
-            expect(otherUpdate.$unset).toHaveProperty("tokenHash");
-        });
-
-        it("returns null for unknown or expired codes without touching other devices", async () => {
-            vi.mocked(DeviceModel.findOneAndUpdate).mockReturnValue(exec(null) as any);
-
-            await expect(service.pairWithCode("user-1", "K7F2QX")).resolves.toBeNull();
             expect(DeviceModel.updateMany).not.toHaveBeenCalled();
         });
 
+        it("reports unknown or expired codes", async () => {
+            vi.mocked(DeviceModel.findOneAndUpdate).mockReturnValue(exec(null) as any);
+
+            await expect(service.pairWithCode("user-1", "K7F2QX")).resolves.toEqual({ status: "invalid_code" });
+        });
+
         it("rejects malformed codes without a query", async () => {
-            await expect(service.pairWithCode("user-1", "ABC")).resolves.toBeNull();
+            await expect(service.pairWithCode("user-1", "ABC")).resolves.toEqual({ status: "invalid_code" });
+            expect(DeviceModel.findOneAndUpdate).not.toHaveBeenCalled();
+        });
+
+        it("refuses to pair beyond the device limit without claiming the code", async () => {
+            vi.mocked(DeviceModel.countDocuments).mockReturnValue(exec(MAX_DEVICES_PER_USER) as any);
+
+            await expect(service.pairWithCode("user-1", "K7F2QX")).resolves.toEqual({ status: "limit_reached" });
+            expect(DeviceModel.countDocuments).toHaveBeenCalledWith({ userUuid: "user-1" });
             expect(DeviceModel.findOneAndUpdate).not.toHaveBeenCalled();
         });
     });

@@ -26,23 +26,29 @@ export interface SubscriptionRequest {
     uuid: string;
     topic: string;
     user: IUser;
+    connectionId: number;
 }
 
 export interface SendStateCommand {
     uuid: string;
     state: MatrixState | undefined;
     oldState?: MatrixState;
+    // Only this connection of the user, e.g. the initial state of a newly connected device.
+    connectionId?: number;
 }
 
 export type AppEvents = {
     [USER_UPDATED_EVENT]: [user: IUser];
-    [MUSIC_STATE_UPDATED_EVENT]: [event: { uuid: string; state: MusicState }];
-    [WEATHER_STATE_UPDATED_EVENT]: [event: { weatherData: CurrentWeather | null; subscribers: string[] }];
-    [TAMAGOTCHI_STATE_UPDATED_EVENT]: [event: { uuid: string; payload: TamagotchiPayload }];
+    [MUSIC_STATE_UPDATED_EVENT]: [event: { uuid: string; state: MusicState; connectionId?: number }];
+    // connectionId narrows the update to one connection of each subscriber, used for single-subscriber resends.
+    [WEATHER_STATE_UPDATED_EVENT]: [
+        event: { weatherData: CurrentWeather | null; subscribers: string[]; connectionId?: number },
+    ];
+    [TAMAGOTCHI_STATE_UPDATED_EVENT]: [event: { uuid: string; payload: TamagotchiPayload; connectionId?: number }];
     [PIXEL_FRAME_UPDATED_EVENT]: [event: { uuid: string; pixels: Buffer }];
     [COMMAND_SEND_STATE]: [command: SendStateCommand];
-    [COMMAND_SEND_SETTINGS]: [command: { uuid: string }];
-    [WEBSOCKET_CLIENT_DISCONNECTED]: [event: { uuid: string; user: IUser }];
+    [COMMAND_SEND_SETTINGS]: [command: { uuid: string; connectionId?: number }];
+    [WEBSOCKET_CLIENT_DISCONNECTED]: [event: { uuid: string; user: IUser; connectionId: number }];
     [WEBSOCKET_SUBSCRIBE_REQUEST]: [request: SubscriptionRequest];
     [WEBSOCKET_UNSUBSCRIBE_REQUEST]: [request: SubscriptionRequest];
     [DEVICE_CONNECTED]: [event: { deviceId: string }];

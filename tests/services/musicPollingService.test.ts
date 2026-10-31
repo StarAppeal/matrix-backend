@@ -99,6 +99,22 @@ describe("MusicPollingService", () => {
             expect(vi.getTimerCount()).toBe(1); // Still only one timer
             expect(mockedApiService.getCurrentlyPlaying).toHaveBeenCalledTimes(1); // No new immediate poll
         });
+
+        it("resends the cached track when already polling, so a further connection gets it", async () => {
+            const state: MusicState = { isPlaying: true, title: "song-a", artist: "artist-a" };
+            mockedApiService.getCurrentlyPlaying.mockResolvedValue(state);
+            pollingService.startPollingForUser(mockUser.uuid);
+            await vi.advanceTimersByTimeAsync(0);
+            vi.mocked(appEventBus.emit).mockClear();
+
+            pollingService.startPollingForUser(mockUser.uuid, 2);
+
+            expect(appEventBus.emit).toHaveBeenCalledWith(MUSIC_STATE_UPDATED_EVENT, {
+                uuid: mockUser.uuid,
+                state,
+                connectionId: 2,
+            });
+        });
     });
 
     describe("stopPollingForUser", () => {

@@ -276,15 +276,17 @@ describe("ExtendedWebSocketServer", () => {
             expect(mockClientEventHandler.registerCustomEvents).toHaveBeenCalled();
         });
 
-        it("should trigger initial commands via appEventBus for the new client", () => {
+        it("should trigger initial commands via appEventBus for the new connection only", () => {
             vi.mocked(appEventBus.emit).mockClear();
+            mockWsClient.connectionSeq = 5;
             connectionHandler(mockWsClient, {});
 
             expect(appEventBus.emit).toHaveBeenCalledWith(COMMAND_SEND_STATE, {
                 uuid: "user-123",
                 state: { global: { mode: "idle" } },
+                connectionId: 5,
             } as any);
-            expect(appEventBus.emit).toHaveBeenCalledWith(COMMAND_SEND_SETTINGS, { uuid: "user-123" });
+            expect(appEventBus.emit).toHaveBeenCalledWith(COMMAND_SEND_SETTINGS, { uuid: "user-123", connectionId: 5 });
         });
 
         it("should handle disconnect correctly and emit WEBSOCKET_CLIENT_DISCONNECTED", () => {
@@ -304,6 +306,7 @@ describe("ExtendedWebSocketServer", () => {
             expect(appEventBus.emit).toHaveBeenCalledWith(WEBSOCKET_CLIENT_DISCONNECTED, {
                 uuid: "user-123",
                 user: mockWsClient.user,
+                connectionId: mockWsClient.connectionSeq,
             });
         });
 
@@ -337,9 +340,10 @@ describe("ExtendedWebSocketServer", () => {
             expect(newClient.send).toHaveBeenCalled();
         });
 
-        it("should ignore disconnect events from zombie clients and NOT emit client disconnected event", () => {
+        it("releases the subscriptions of a zombie client but keeps the newer connection", () => {
             const oldClient = {
                 readyState: WebSocket.OPEN,
+                connectionSeq: 1,
                 close: vi.fn(),
                 payload: { uuid: "zombie-user" },
                 user: { uuid: "zombie-user" },
@@ -347,10 +351,12 @@ describe("ExtendedWebSocketServer", () => {
             };
             const newClient = {
                 readyState: WebSocket.OPEN,
+                connectionSeq: 2,
                 close: vi.fn(),
                 payload: { uuid: "zombie-user" },
                 user: { uuid: "zombie-user" },
                 emit: vi.fn(),
+                send: vi.fn(),
             };
 
             connectionHandler(oldClient, {});
@@ -362,7 +368,13 @@ describe("ExtendedWebSocketServer", () => {
 
             oldDisconnectCallback();
 
-            expect(appEventBus.emit).not.toHaveBeenCalledWith(WEBSOCKET_CLIENT_DISCONNECTED, expect.any(Object));
+            expect(appEventBus.emit).toHaveBeenCalledWith(WEBSOCKET_CLIENT_DISCONNECTED, {
+                uuid: "zombie-user",
+                user: oldClient.user,
+                connectionId: 1,
+            });
+            expect(extendedWss.sendPayload("zombie-user", WebsocketOutboundType.STATE, {})).toBe(true);
+            expect(newClient.send).toHaveBeenCalled();
         });
     });
     describe("device connections", () => {
@@ -410,6 +422,25 @@ describe("ExtendedWebSocketServer", () => {
             expect(appEventBus.emit).not.toHaveBeenCalledWith(DEVICE_DISCONNECTED, expect.anything());
         });
 
+        it("replaces a JWT connection with a newer one without device events, next to a device", () => {
+            const device = makeClient("user-1", "dev-1");
+            const oldJwt = makeClient("user-1");
+            const newJwt = makeClient("user-1");
+            connectionHandler(device, {});
+            connectionHandler(oldJwt, {});
+            connectionHandler(newJwt, {});
+            vi.mocked(appEventBus.emit).mockClear();
+
+            disconnectCallbacks[1]();
+
+            expect(oldJwt.close).toHaveBeenCalledWith(1000, "New connection established");
+            expect(device.close).not.toHaveBeenCalled();
+            expect(appEventBus.emit).not.toHaveBeenCalledWith(DEVICE_DISCONNECTED, expect.anything());
+            expect(extendedWss.sendPayload("user-1", WebsocketOutboundType.STATE, {})).toBe(true);
+            expect(newJwt.send).toHaveBeenCalled();
+            expect(device.send).toHaveBeenCalled();
+        });
+
         it("keeps the device online when its own reconnect replaced the old socket", () => {
             connectionHandler(makeClient("user-1", "dev-1"), {});
             connectionHandler(makeClient("user-1", "dev-1"), {});
@@ -420,15 +451,68 @@ describe("ExtendedWebSocketServer", () => {
             expect(appEventBus.emit).not.toHaveBeenCalledWith(DEVICE_DISCONNECTED, expect.anything());
         });
 
-        it("takes a device offline when another device of the same user replaced it", () => {
-            connectionHandler(makeClient("user-1", "dev-old"), {});
-            connectionHandler(makeClient("user-1", "dev-new"), {});
+        it("keeps several devices of the same user connected side by side", () => {
+            const first = makeClient("user-1", "dev-1");
+            const second = makeClient("user-1", "dev-2");
+            connectionHandler(first, {});
+            connectionHandler(second, {});
+
+            expect(first.close).not.toHaveBeenCalled();
+            expect(extendedWss.sendPayload("user-1", WebsocketOutboundType.STATE, { a: 1 })).toBe(true);
+            expect(first.send).toHaveBeenCalled();
+            expect(second.send).toHaveBeenCalled();
+        });
+
+        it("sends binary frames to every device of the user", () => {
+            const first = makeClient("user-1", "dev-1");
+            const second = makeClient("user-1", "dev-2");
+            connectionHandler(first, {});
+            connectionHandler(second, {});
+
+            const buffer = Buffer.from([1]);
+            extendedWss.sendBinary("user-1", buffer);
+
+            expect(first.send).toHaveBeenCalledWith(buffer, { binary: true });
+            expect(second.send).toHaveBeenCalledWith(buffer, { binary: true });
+        });
+
+        it("sends only to the given connection when one is named", () => {
+            const first = { ...makeClient("user-1", "dev-1"), connectionSeq: 1 };
+            const second = { ...makeClient("user-1", "dev-2"), connectionSeq: 2 };
+            connectionHandler(first, {});
+            connectionHandler(second, {});
+
+            expect(extendedWss.sendPayload("user-1", WebsocketOutboundType.STATE, {}, 2)).toBe(true);
+            expect(first.send).not.toHaveBeenCalled();
+            expect(second.send).toHaveBeenCalled();
+            expect(extendedWss.sendPayload("user-1", WebsocketOutboundType.STATE, {}, 99)).toBe(false);
+        });
+
+        it("takes only the disconnected device offline while another device stays", () => {
+            const first = makeClient("user-1", "dev-1");
+            const second = makeClient("user-1", "dev-2");
+            connectionHandler(first, {});
+            connectionHandler(second, {});
             vi.mocked(appEventBus.emit).mockClear();
 
             disconnectCallbacks[0]();
 
-            expect(appEventBus.emit).toHaveBeenCalledWith(DEVICE_DISCONNECTED, { deviceId: "dev-old" });
-            expect(appEventBus.emit).not.toHaveBeenCalledWith(WEBSOCKET_CLIENT_DISCONNECTED, expect.anything());
+            expect(appEventBus.emit).toHaveBeenCalledWith(DEVICE_DISCONNECTED, { deviceId: "dev-1" });
+            expect(appEventBus.emit).not.toHaveBeenCalledWith(DEVICE_DISCONNECTED, { deviceId: "dev-2" });
+            expect(extendedWss.sendToDevice("dev-2", WebsocketOutboundType.WIFI_RESET, {})).toBe(true);
+            expect(extendedWss.sendToDevice("dev-1", WebsocketOutboundType.WIFI_RESET, {})).toBe(false);
+        });
+
+        it("updates the cached user on every connection of the user", () => {
+            const first = makeClient("user-1", "dev-1");
+            const second = makeClient("user-1", "dev-2");
+            connectionHandler(first, {});
+            connectionHandler(second, {});
+
+            extendedWss.updateUserInMap({ uuid: "user-1", timezone: "UTC" } as any);
+
+            expect(first.user).toEqual({ uuid: "user-1", timezone: "UTC" });
+            expect(second.user).toEqual({ uuid: "user-1", timezone: "UTC" });
         });
 
         it("sends payloads to a device by its id", () => {

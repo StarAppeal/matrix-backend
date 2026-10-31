@@ -70,10 +70,10 @@ describe("WebsocketEventForwarder", () => {
         const handler = eventBusListeners.get(COMMAND_SEND_SETTINGS);
         mockWss.getUser.mockReturnValue({ uuid: "user-1", timezone: "America/New_York" } as any);
 
-        handler!({ uuid: "user-1" });
+        handler!({ uuid: "user-1", connectionId: 7 });
 
         expect(mockWss.getUser).toHaveBeenCalledWith("user-1");
-        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "SETTINGS", { timezone: "America/New_York" });
+        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "SETTINGS", { timezone: "America/New_York" }, 7);
     });
 
     it("should handle WEATHER_STATE_UPDATED_EVENT by sending to all subscribers", () => {
@@ -82,16 +82,25 @@ describe("WebsocketEventForwarder", () => {
 
         handler!({ weatherData, subscribers: ["user-1", "user-2"] });
 
-        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "WEATHER_UPDATE", weatherData);
-        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-2", "WEATHER_UPDATE", weatherData);
+        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "WEATHER_UPDATE", weatherData, undefined);
+        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-2", "WEATHER_UPDATE", weatherData, undefined);
+    });
+
+    it("sends a weather resend only to the given connection", () => {
+        const handler = eventBusListeners.get(WEATHER_STATE_UPDATED_EVENT);
+        const weatherData = { temp: 22 };
+
+        handler!({ weatherData, subscribers: ["user-1"], connectionId: 4 });
+
+        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "WEATHER_UPDATE", weatherData, 4);
     });
 
     it("should handle TAMAGOTCHI_STATE_UPDATED_EVENT by sending update payload", () => {
         const handler = eventBusListeners.get(TAMAGOTCHI_STATE_UPDATED_EVENT);
         const petPayload = { status: "happy" };
 
-        handler!({ uuid: "user-1", payload: petPayload });
+        handler!({ uuid: "user-1", payload: petPayload, connectionId: 4 });
 
-        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "TAMAGOTCHI_UPDATE", petPayload);
+        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "TAMAGOTCHI_UPDATE", petPayload, 4);
     });
 });

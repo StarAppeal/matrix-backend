@@ -47,7 +47,7 @@ describe("RestDevices", () => {
 
     describe("POST /", () => {
         it("pairs the device showing the code", async () => {
-            deviceService.pairWithCode.mockResolvedValue(device);
+            deviceService.pairWithCode.mockResolvedValue({ status: "paired", device });
 
             const response = await request(app)
                 .post("/devices")
@@ -59,11 +59,19 @@ describe("RestDevices", () => {
         });
 
         it("answers unknown or expired codes with 404", async () => {
-            deviceService.pairWithCode.mockResolvedValue(null);
+            deviceService.pairWithCode.mockResolvedValue({ status: "invalid_code" });
 
             const response = await request(app).post("/devices").send({ code: "K7F-2QX" }).expect(404);
 
             expect(response.body.data.message).toBe("Invalid or expired pairing code");
+        });
+
+        it("answers 409 once the device limit is reached", async () => {
+            deviceService.pairWithCode.mockResolvedValue({ status: "limit_reached" });
+
+            const response = await request(app).post("/devices").send({ code: "K7F-2QX" }).expect(409);
+
+            expect(response.body.data.message).toBe("At most 10 devices can be paired");
         });
 
         it("requires a code", async () => {

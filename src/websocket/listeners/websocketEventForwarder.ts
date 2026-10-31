@@ -30,26 +30,26 @@ export class WebsocketEventForwarder implements Disposable {
             this.wss.updateUserInMap(user);
         });
 
-        this.subscriptions.on(COMMAND_SEND_SETTINGS, ({ uuid }) => {
+        this.subscriptions.on(COMMAND_SEND_SETTINGS, ({ uuid, connectionId }) => {
             logger.debug(`Received settings request for user ${uuid}`);
             const user = this.wss.getUser(uuid);
             if (user) {
-                this.wss.sendPayload(uuid, WebsocketOutboundType.SETTINGS, { timezone: user.timezone });
+                this.wss.sendPayload(uuid, WebsocketOutboundType.SETTINGS, { timezone: user.timezone }, connectionId);
             } else {
                 logger.warn(`Could not find client/user ${uuid} to send settings`);
             }
         });
 
-        this.subscriptions.on(WEATHER_STATE_UPDATED_EVENT, ({ weatherData, subscribers }) => {
+        this.subscriptions.on(WEATHER_STATE_UPDATED_EVENT, ({ weatherData, subscribers, connectionId }) => {
             for (const uuid of subscribers) {
                 logger.debug(`Received weather update for user ${uuid}`);
-                this.wss.sendPayload(uuid, WebsocketOutboundType.WEATHER_UPDATE, weatherData);
+                this.wss.sendPayload(uuid, WebsocketOutboundType.WEATHER_UPDATE, weatherData, connectionId);
             }
         });
 
-        this.subscriptions.on(TAMAGOTCHI_STATE_UPDATED_EVENT, ({ uuid, payload }) => {
+        this.subscriptions.on(TAMAGOTCHI_STATE_UPDATED_EVENT, ({ uuid, payload, connectionId }) => {
             logger.debug(`Received tamagotchi update for user ${uuid}`);
-            this.wss.sendPayload(uuid, WebsocketOutboundType.TAMAGOTCHI_UPDATE, payload);
+            this.wss.sendPayload(uuid, WebsocketOutboundType.TAMAGOTCHI_UPDATE, payload, connectionId);
         });
 
         return this;

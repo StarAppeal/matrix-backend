@@ -127,6 +127,22 @@ describe("WeatherPollingService", () => {
             await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
             expect(mockedAppEventBus.emit).toHaveBeenCalledTimes(3);
         });
+
+        it("resends cached weather to a further connection only", async () => {
+            const weatherData = { temp: 12 };
+            mockOwmApiService.getCurrentWeather.mockResolvedValue(weatherData as any);
+            pollingService.subscribeUser("user-1", BERLIN_COORDS.lat, BERLIN_COORDS.lon, 1);
+            await vi.advanceTimersByTimeAsync(0);
+            mockedAppEventBus.emit.mockClear();
+
+            pollingService.subscribeUser("user-1", BERLIN_COORDS.lat, BERLIN_COORDS.lon, 2);
+
+            expect(mockedAppEventBus.emit).toHaveBeenCalledWith(WEATHER_STATE_UPDATED_EVENT, {
+                weatherData,
+                subscribers: ["user-1"],
+                connectionId: 2,
+            });
+        });
     });
 
     describe("Automatic Location Change Handling (via USER_UPDATED_EVENT)", () => {

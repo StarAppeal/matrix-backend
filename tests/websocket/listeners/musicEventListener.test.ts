@@ -53,7 +53,7 @@ describe("MusicEventListener", () => {
         const fakeState = { isPlaying: true, title: "Song", artist: "Artist", imageUrl: "http://cover.jpg" };
         await musicHandler!({ uuid: "user-1", state: fakeState });
 
-        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "MUSIC_UPDATE", fakeState);
+        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "MUSIC_UPDATE", fakeState, undefined);
         expect(mockImageServiceFactory.fromUrl).not.toHaveBeenCalled();
     });
 
@@ -64,7 +64,7 @@ describe("MusicEventListener", () => {
         const fakeState = { isPlaying: false, title: "Song", artist: "Artist" };
         await musicHandler!({ uuid: "user-1", state: fakeState });
 
-        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "MUSIC_UPDATE", fakeState);
+        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "MUSIC_UPDATE", fakeState, undefined);
         expect(mockImageServiceFactory.fromUrl).not.toHaveBeenCalled();
     });
 
@@ -78,9 +78,23 @@ describe("MusicEventListener", () => {
 
         await musicHandler!({ uuid: "user-1", state: fakeState });
 
-        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "MUSIC_UPDATE", fakeState);
+        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "MUSIC_UPDATE", fakeState, undefined);
         expect(mockImageServiceFactory.fromUrl).toHaveBeenCalledWith("http://cover.jpg");
         expect(mockImageService.toMatrixBinaryFrame).toHaveBeenCalledWith(TargetMode.MusicMode, 64, 64);
-        expect(mockWss.sendBinary).toHaveBeenCalledWith("user-1", fakeBinary);
+        expect(mockWss.sendBinary).toHaveBeenCalledWith("user-1", fakeBinary, undefined);
+    });
+
+    it("sends a resent track and its cover only to the given connection", async () => {
+        mockWss.sendPayload.mockReturnValue(true);
+        const fakeBinary = Buffer.from([1, 2, 3]);
+        mockImageService.toMatrixBinaryFrame.mockResolvedValue(fakeBinary);
+
+        const musicHandler = eventBusListeners.get(MUSIC_STATE_UPDATED_EVENT);
+        const fakeState = { isPlaying: true, title: "Song", artist: "Artist", imageUrl: "http://cover.jpg" };
+
+        await musicHandler!({ uuid: "user-1", state: fakeState, connectionId: 2 });
+
+        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "MUSIC_UPDATE", fakeState, 2);
+        expect(mockWss.sendBinary).toHaveBeenCalledWith("user-1", fakeBinary, 2);
     });
 });

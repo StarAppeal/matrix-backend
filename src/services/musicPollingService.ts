@@ -15,8 +15,13 @@ export class MusicPollingService implements IUserPollingService {
         private readonly musicApiService: LastFmApiService
     ) {}
 
-    public startPollingForUser(uuid: string): void {
-        if (this.activePolls.has(uuid)) return;
+    public startPollingForUser(uuid: string, connectionId?: number): void {
+        if (this.activePolls.has(uuid)) {
+            // Another connection of the user joined; it needs the current track right away.
+            const cachedState = this.userStateCache.get(uuid);
+            if (cachedState) appEventBus.emit(MUSIC_STATE_UPDATED_EVENT, { uuid, state: cachedState, connectionId });
+            return;
+        }
 
         logger.info(`Starting Music polling service for user ${uuid}`);
 

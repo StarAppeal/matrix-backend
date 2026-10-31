@@ -19,16 +19,16 @@ export class MatrixStateEventListener extends BaseEventListener<typeof COMMAND_S
         super(wss, COMMAND_SEND_STATE);
     }
 
-    protected async handleEvent({ uuid, state, oldState }: SendStateCommand): Promise<void> {
+    protected async handleEvent({ uuid, state, oldState, connectionId }: SendStateCommand): Promise<void> {
         logger.debug(`Received state update for user ${uuid}`);
 
-        const sent = this.wss.sendPayload(uuid, WebsocketOutboundType.STATE, state);
+        const sent = this.wss.sendPayload(uuid, WebsocketOutboundType.STATE, state, connectionId);
         if (!sent) return;
 
         // The controller drops binary data for an inactive mode, so the frame has to follow the state
         if (state?.global?.mode === "pixel" && oldState?.global?.mode !== "pixel") {
             const pixels = await this.pixelService.getFrame(uuid);
-            this.wss.sendBinary(uuid, toPixelBinaryFrame(pixels));
+            this.wss.sendBinary(uuid, toPixelBinaryFrame(pixels), connectionId);
             return;
         }
 
@@ -61,7 +61,7 @@ export class MatrixStateEventListener extends BaseEventListener<typeof COMMAND_S
                     fitMode
                 );
 
-                this.wss.sendBinary(uuid, binaryFrame);
+                this.wss.sendBinary(uuid, binaryFrame, connectionId);
             } catch (error) {
                 logger.error(`Failed to process and send S3 image for user ${uuid}:`, error);
             }

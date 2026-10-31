@@ -14,10 +14,14 @@ export class MusicEventListener extends BaseEventListener<typeof MUSIC_STATE_UPD
         super(wss, MUSIC_STATE_UPDATED_EVENT);
     }
 
-    protected async handleEvent({ uuid, state }: AppEventPayload<typeof MUSIC_STATE_UPDATED_EVENT>): Promise<void> {
+    protected async handleEvent({
+        uuid,
+        state,
+        connectionId,
+    }: AppEventPayload<typeof MUSIC_STATE_UPDATED_EVENT>): Promise<void> {
         logger.debug(`Received music update for user ${uuid}`);
 
-        const sent = this.wss.sendPayload(uuid, WebsocketOutboundType.MUSIC_UPDATE, state);
+        const sent = this.wss.sendPayload(uuid, WebsocketOutboundType.MUSIC_UPDATE, state, connectionId);
         if (!sent) return;
 
         if (state.imageUrl) {
@@ -29,7 +33,7 @@ export class MusicEventListener extends BaseEventListener<typeof MUSIC_STATE_UPD
                     MATRIX_WIDTH,
                     MATRIX_HEIGHT
                 );
-                this.wss.sendBinary(uuid, binaryFrame);
+                this.wss.sendBinary(uuid, binaryFrame, connectionId);
             } catch (error) {
                 logger.error(`Failed to process and send music cover for user ${uuid}:`, error);
             }
