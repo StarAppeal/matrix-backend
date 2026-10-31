@@ -5,6 +5,7 @@ import { DeviceAction, DeviceModel, IDevice } from "../../db/models/device";
 export const DEVICE_TOKEN_PREFIX = "dev_";
 export const PAIRING_CODE_TTL_MS = 10 * 60 * 1000;
 export const DEVICE_ACTION_TTL_MS = 2 * 60 * 1000;
+export const MAX_DEVICES_PER_USER = 10;
 
 // No 0/O/1/I, so codes read off the matrix can't be mistyped.
 const PAIRING_CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -18,6 +19,11 @@ export type PairingPollResult =
     | { status: "paired"; token: string };
 
 export type DeviceActionResult = "requested" | "not_found" | "offline";
+
+export type PairWithCodeResult =
+    | { status: "paired"; device: IDevice }
+    | { status: "invalid_code" }
+    | { status: "limit_reached" };
 
 export interface DevicePayload {
     id: string;
@@ -118,9 +124,13 @@ export class DeviceService {
         return { status: "pending", expiresIn: Math.ceil(remainingMs / 1000) };
     }
 
-    public async pairWithCode(userUuid: string, code: string, name?: string): Promise<IDevice | null> {
+    public async pairWithCode(userUuid: string, code: string, name?: string): Promise<PairWithCodeResult> {
         const normalized = normalizePairingCode(code);
-        if (normalized.length !== PAIRING_CODE_LENGTH) return null;
+        if (normalized.length !== PAIRING_CODE_LENGTH) return { status: "invalid_code" };
+
+        // Concurrent pairings can pass this check together; the limit only guards against runaway counts.
+        const pairedCount = await DeviceModel.countDocuments({ userUuid }).exec();
+        if (pairedCount >= MAX_DEVICES_PER_USER) return { status: "limit_reached" };
 
         const device = await DeviceModel.findOneAndUpdate(
             { pairingCode: normalized, pairingExpiresAt: { $gt: new Date() }, userUuid: null },
@@ -130,7 +140,7 @@ export class DeviceService {
             },
             { new: true }
         ).exec();
-        return device;
+        return device ? { status: "paired", device } : { status: "invalid_code" };
     }
 
     public async findByToken(token: string): Promise<IDevice | null> {

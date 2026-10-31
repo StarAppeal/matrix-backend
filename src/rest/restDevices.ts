@@ -2,7 +2,7 @@ import express from "express";
 import { asyncHandler } from "./middleware/asyncHandler";
 import { bodyOf, defineSchema, v, validateBody, validateParams } from "./middleware/validate";
 import { conflict, notFound, ok } from "./utils/responses";
-import { DeviceService } from "../services/db/deviceService";
+import { DeviceService, MAX_DEVICES_PER_USER } from "../services/db/deviceService";
 import { pairingCodeLimiter } from "./middleware/rateLimit";
 
 const pairSchema = defineSchema({
@@ -37,11 +37,14 @@ export class RestDevices {
             validateBody(pairSchema),
             asyncHandler(async (req, res) => {
                 const { code, name } = bodyOf(req, pairSchema);
-                const device = await this.deviceService.pairWithCode(req.payload.uuid, code, name?.trim());
-                if (!device) {
+                const result = await this.deviceService.pairWithCode(req.payload.uuid, code, name?.trim());
+                if (result.status === "invalid_code") {
                     return notFound(res, "Invalid or expired pairing code");
                 }
-                return ok(res, DeviceService.toPayload(device));
+                if (result.status === "limit_reached") {
+                    return conflict(res, `At most ${MAX_DEVICES_PER_USER} devices can be paired`);
+                }
+                return ok(res, DeviceService.toPayload(result.device));
             })
         );
 
