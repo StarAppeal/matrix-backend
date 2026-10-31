@@ -14,7 +14,13 @@ import { PixelFrameEventListener } from "./websocket/listeners/pixelFrameEventLi
 import { RestUser } from "./rest/restUser";
 import { JwtTokenPropertiesExtractor } from "./rest/jwtTokenPropertiesExtractor";
 import { RestAuth } from "./rest/auth";
-import { authLimiter, weatherLimiter, previewLimiter, devicePairingLimiter } from "./rest/middleware/rateLimit";
+import {
+    authLimiter,
+    weatherLimiter,
+    previewLimiter,
+    devicePairingLimiter,
+    devApiIpLimiter,
+} from "./rest/middleware/rateLimit";
 import { extractTokenFromCookie } from "./rest/middleware/extractTokenFromCookie";
 import { JwtAuthenticator } from "./utils/jwtAuthenticator";
 import { authenticateJwt } from "./rest/middleware/authenticateJwt";
@@ -45,6 +51,10 @@ import { RestDevice } from "./rest/restDevice";
 import { RestDevices } from "./rest/restDevices";
 import { RestPixel } from "./rest/restPixel";
 import { PixelService } from "./services/db/pixelService";
+import { ApiKeyService } from "./services/db/apiKeyService";
+import { RestApiKeys } from "./rest/restApiKeys";
+import { RestDevApi } from "./rest/restDevApi";
+import { authenticateApiKey } from "./rest/middleware/authenticateApiKey";
 
 interface ServerDependencies {
     userService: UserService;
@@ -59,6 +69,7 @@ interface ServerDependencies {
     imageServiceFactory: ImageServiceFactory;
     deviceService: DeviceService;
     pixelService: PixelService;
+    apiKeyService: ApiKeyService;
 }
 
 interface ServerConfig {
@@ -71,6 +82,9 @@ interface ServerConfig {
 }
 
 const HTTP_CLOSE_TIMEOUT_MS = 5000;
+const DEV_API_PATH = "/api/v1";
+// Authenticated by header only, never by cookie, so any origin may call it without CSRF risk
+const DEV_API_CORS = { origin: "*", credentials: false };
 
 const multerStatus = (err: MulterError) => (err.code === "LIMIT_FILE_SIZE" ? 413 : 400);
 const SHUTDOWN_TIMEOUT_MS = 15000;
@@ -206,11 +220,11 @@ export class Server {
     private _setupMiddleware(): void {
         this.app.set("trust proxy", 1);
         this.app.use(cookieParser());
+        const appCors = { origin: this.config.cors.origin, credentials: this.config.cors.credentials };
         this.app.use(
-            cors({
-                origin: this.config.cors.origin,
-                credentials: this.config.cors.credentials,
-            })
+            cors<Request>((req, callback) =>
+                callback(null, req.path.startsWith(`${DEV_API_PATH}/`) ? DEV_API_CORS : appCors)
+            )
         );
         this.app.use(this._securityHeaders);
         this.app.use(express.json({ limit: "2mb" }));
@@ -227,6 +241,7 @@ export class Server {
             imageServiceFactory,
             deviceService,
             pixelService,
+            apiKeyService,
         } = this.dependencies;
         const _authenticateJwt = authenticateJwt(jwtAuthenticator, userService);
 
@@ -241,11 +256,20 @@ export class Server {
         const restDevice = new RestDevice(deviceService);
         const restDevices = new RestDevices(deviceService);
         const restPixel = new RestPixel(pixelService);
+        const restApiKeys = new RestApiKeys(apiKeyService);
+        const restDevApi = new RestDevApi(pixelService, userService, deviceService);
 
         this.app.get("/api/healthz", (_req, res) => res.status(200).send({ status: "ok" }));
 
         this.app.use("/api/auth", authLimiter, restAuth.createRouter());
         this.app.use("/api/device", devicePairingLimiter, restDevice.createRouter());
+        // Before extractTokenFromCookie: the developer API must not accept the session cookie
+        this.app.use(
+            DEV_API_PATH,
+            devApiIpLimiter,
+            authenticateApiKey(apiKeyService, userService),
+            restDevApi.createRouter()
+        );
 
         this.app.use(extractTokenFromCookie);
         this.app.use("/api/user", _authenticateJwt, restUser.createRouter());
@@ -257,6 +281,7 @@ export class Server {
         this.app.use("/api/preview", _authenticateJwt, previewLimiter, restPreview.createRouter());
         this.app.use("/api/devices", _authenticateJwt, restDevices.createRouter());
         this.app.use("/api/pixel", _authenticateJwt, restPixel.createRouter());
+        this.app.use("/api/api-keys", _authenticateJwt, restApiKeys.createRouter());
 
         this.app.use("/api", (_req, res) => notFound(res));
     }

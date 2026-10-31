@@ -20,6 +20,10 @@ export function created<T>(res: Response, data: T) {
     return res.status(201).send({ ok: true, data });
 }
 
+export function accepted<T>(res: Response, data: T) {
+    return res.status(202).send({ ok: true, data });
+}
+
 export function badRequest(res: Response, message = "Bad Request", details?: ErrorDetails) {
     return respondError(res, 400, message, details);
 }

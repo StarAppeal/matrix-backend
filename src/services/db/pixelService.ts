@@ -1,6 +1,7 @@
+import sharp from "sharp";
 import { PixelFrameModel, PixelSource } from "../../db/models/pixelFrame";
 import { appEventBus, COMMAND_SEND_STATE, PIXEL_FRAME_UPDATED_EVENT } from "../../utils/eventBus";
-import { PayloadType, TargetMode } from "../imageService";
+import { ImageFitMode, PayloadType, TargetMode } from "../imageService";
 import { MATRIX_HEIGHT, MATRIX_WIDTH, PIXEL_FRAME_BYTES } from "../../config/constants";
 import { UserService } from "./UserService";
 
@@ -12,6 +13,28 @@ export function toPixelBinaryFrame(pixels: Buffer): Buffer {
     header.writeUInt8(MATRIX_WIDTH, 6);
     header.writeUInt8(MATRIX_HEIGHT, 7);
     return Buffer.concat([header, pixels]);
+}
+
+// Rejects decompression bombs before sharp allocates the decoded image
+const MAX_INPUT_PIXELS = 4096 * 4096;
+const BLACK = { r: 0, g: 0, b: 0, alpha: 1 };
+
+/**
+ * Scales an image to the matrix with nearest-neighbour, so pixel art stays crisp, on black.
+ * Animated images use their first frame. Throws for input sharp cannot decode.
+ */
+export async function imageToPixels(image: Buffer, fit: ImageFitMode = "contain"): Promise<Buffer> {
+    const pixels = await sharp(image, { limitInputPixels: MAX_INPUT_PIXELS })
+        .resize(MATRIX_WIDTH, MATRIX_HEIGHT, { kernel: "nearest", fit, background: BLACK })
+        .flatten({ background: BLACK })
+        .toColourspace("srgb")
+        .removeAlpha()
+        .raw()
+        .toBuffer();
+    if (pixels.length !== PIXEL_FRAME_BYTES) {
+        throw new Error(`Unexpected frame size ${pixels.length} after conversion`);
+    }
+    return pixels;
 }
 
 export class PixelService {
