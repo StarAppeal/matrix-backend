@@ -109,14 +109,14 @@ describe("PixelService", () => {
 
     describe("setFrame", () => {
         it("rejects frames of the wrong size", async () => {
-            await expect(pixelService.setFrame("u1", Buffer.alloc(10), "canvas")).rejects.toThrow();
+            await expect(pixelService.setFrame("u1", Buffer.alloc(10))).rejects.toThrow();
             expect(PixelFrameModel.updateOne).not.toHaveBeenCalled();
         });
 
         it("returns false and stores nothing for an unknown user", async () => {
             userService.getUserByUUID.mockResolvedValue(null);
 
-            expect(await pixelService.setFrame("u1", pixels, "canvas")).toBe(false);
+            expect(await pixelService.setFrame("u1", pixels)).toBe(false);
             expect(PixelFrameModel.updateOne).not.toHaveBeenCalled();
             expect(appEventBus.emit).not.toHaveBeenCalled();
         });
@@ -124,36 +124,68 @@ describe("PixelService", () => {
         it("stores the frame and sends it directly if the matrix is already in pixel mode", async () => {
             userService.getUserByUUID.mockResolvedValue({ lastState: { global: { mode: "pixel" } } });
 
-            expect(await pixelService.setFrame("u1", pixels, "canvas")).toBe(true);
+            expect(await pixelService.setFrame("u1", pixels)).toBe(true);
 
             expect(PixelFrameModel.updateOne).toHaveBeenCalledWith(
                 { userUuid: "u1" },
-                { $set: { pixels, source: "canvas" } },
+                { $set: { pixels } },
                 { upsert: true }
             );
             expect(appEventBus.emit).toHaveBeenCalledWith(PIXEL_FRAME_UPDATED_EVENT, { uuid: "u1", pixels });
             expect(userService.setMatrixModeByUUID).not.toHaveBeenCalled();
         });
 
-        it("switches to pixel mode and lets the state listener send the frame", async () => {
+        it("switches to pixel mode and hands the frame to the state listener", async () => {
             const oldState = { global: { mode: "text", brightness: 50 } };
             const newState = { global: { mode: "pixel", brightness: 50 } };
             userService.getUserByUUID.mockResolvedValue({ lastState: oldState });
             userService.setMatrixModeByUUID.mockResolvedValue({ lastState: newState });
 
-            await pixelService.setFrame("u1", pixels, "api");
+            await pixelService.setFrame("u1", pixels);
 
             expect(userService.setMatrixModeByUUID).toHaveBeenCalledWith("u1", "pixel");
             expect(appEventBus.emit).toHaveBeenCalledWith(COMMAND_SEND_STATE, {
                 uuid: "u1",
                 state: newState,
                 oldState,
+                pixels,
             });
             expect(appEventBus.emit).not.toHaveBeenCalledWith(PIXEL_FRAME_UPDATED_EVENT, expect.anything());
-            // The listener reads the frame from the DB, so it has to be stored first
-            expect(vi.mocked(PixelFrameModel.updateOne).mock.invocationCallOrder[0]).toBeLessThan(
-                userService.setMatrixModeByUUID.mock.invocationCallOrder[0]
-            );
+        });
+    });
+
+    describe("showFrame", () => {
+        it("shows the frame without touching the stored drawing", async () => {
+            userService.getUserByUUID.mockResolvedValue({ lastState: { global: { mode: "pixel" } } });
+
+            expect(await pixelService.showFrame("u1", pixels)).toBe(true);
+
+            expect(PixelFrameModel.updateOne).not.toHaveBeenCalled();
+            expect(appEventBus.emit).toHaveBeenCalledWith(PIXEL_FRAME_UPDATED_EVENT, { uuid: "u1", pixels });
+        });
+
+        it("switches the mode and passes the frame along without storing it", async () => {
+            const oldState = { global: { mode: "text" } };
+            const newState = { global: { mode: "pixel" } };
+            userService.getUserByUUID.mockResolvedValue({ lastState: oldState });
+            userService.setMatrixModeByUUID.mockResolvedValue({ lastState: newState });
+
+            await pixelService.showFrame("u1", pixels);
+
+            expect(PixelFrameModel.updateOne).not.toHaveBeenCalled();
+            expect(appEventBus.emit).toHaveBeenCalledWith(COMMAND_SEND_STATE, {
+                uuid: "u1",
+                state: newState,
+                oldState,
+                pixels,
+            });
+        });
+
+        it("returns false for an unknown user", async () => {
+            userService.getUserByUUID.mockResolvedValue(null);
+
+            expect(await pixelService.showFrame("u1", pixels)).toBe(false);
+            expect(appEventBus.emit).not.toHaveBeenCalled();
         });
     });
 });

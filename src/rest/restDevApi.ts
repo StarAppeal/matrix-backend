@@ -72,7 +72,7 @@ export class RestDevApi {
 
     private async show(req: Request, pixels: Buffer): Promise<{ delivered: boolean } | null> {
         const key = req.apiKey!;
-        const found = await this.pixelService.setFrame(key.userUuid, pixels, "api");
+        const found = await this.pixelService.showFrame(key.userUuid, pixels);
         if (!found) return null;
         logger.info(`Dev API ${req.method} ${req.baseUrl}${req.path} by API key ${key._id}`);
         return { delivered: await this.isOnline(key.userUuid) };

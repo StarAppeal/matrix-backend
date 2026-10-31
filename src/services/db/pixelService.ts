@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import { PixelFrameModel, PixelSource } from "../../db/models/pixelFrame";
+import { PixelFrameModel } from "../../db/models/pixelFrame";
 import { appEventBus, COMMAND_SEND_STATE, PIXEL_FRAME_UPDATED_EVENT } from "../../utils/eventBus";
 import { ImageFitMode, PayloadType, TargetMode } from "../imageService";
 import { MATRIX_HEIGHT, MATRIX_WIDTH, PIXEL_FRAME_BYTES } from "../../config/constants";
@@ -52,12 +52,17 @@ export class PixelService {
         return frame ? Buffer.from(frame.pixels) : Buffer.alloc(PIXEL_FRAME_BYTES);
     }
 
-    /**
-     * Stores the frame and shows it: sent directly if the matrix is already in pixel mode, otherwise
-     * the mode switches and the state listener sends the frame after the new state.
-     * Returns false if the user does not exist.
-     */
-    public async setFrame(uuid: string, pixels: Buffer, source: PixelSource): Promise<boolean> {
+    /** Stores the user's drawing and shows it. Returns false if the user does not exist. */
+    public async setFrame(uuid: string, pixels: Buffer): Promise<boolean> {
+        return await this.display(uuid, pixels, true);
+    }
+
+    /** Shows a frame without storing it, so the stored drawing survives. Returns false if the user does not exist. */
+    public async showFrame(uuid: string, pixels: Buffer): Promise<boolean> {
+        return await this.display(uuid, pixels, false);
+    }
+
+    private async display(uuid: string, pixels: Buffer, persist: boolean): Promise<boolean> {
         if (pixels.length !== PIXEL_FRAME_BYTES) {
             throw new Error(`Pixel frame must be ${PIXEL_FRAME_BYTES} bytes, got ${pixels.length}`);
         }
@@ -65,7 +70,9 @@ export class PixelService {
         const user = await this.userService.getUserByUUID(uuid);
         if (!user) return false;
 
-        await PixelFrameModel.updateOne({ userUuid: uuid }, { $set: { pixels, source } }, { upsert: true }).exec();
+        if (persist) {
+            await PixelFrameModel.updateOne({ userUuid: uuid }, { $set: { pixels } }, { upsert: true }).exec();
+        }
 
         const oldState = user.lastState;
         if (oldState?.global?.mode === "pixel") {
@@ -74,7 +81,8 @@ export class PixelService {
         }
 
         const updated = await this.userService.setMatrixModeByUUID(uuid, "pixel");
-        appEventBus.emit(COMMAND_SEND_STATE, { uuid, state: updated?.lastState, oldState });
+        // The listener falls back to the stored frame, which a transient frame must not be replaced by
+        appEventBus.emit(COMMAND_SEND_STATE, { uuid, state: updated?.lastState, oldState, pixels });
         return true;
     }
 }

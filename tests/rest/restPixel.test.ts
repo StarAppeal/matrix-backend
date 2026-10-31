@@ -46,7 +46,7 @@ describe("RestPixel", () => {
 
             expect(res.status).toBe(200);
             expect(res.body.ok).toBe(true);
-            expect(mockPixelService.setFrame).toHaveBeenCalledWith(defaultMockPayload.uuid, pixels, "canvas");
+            expect(mockPixelService.setFrame).toHaveBeenCalledWith(defaultMockPayload.uuid, pixels);
         });
 
         it("rejects a frame with the wrong length", async () => {

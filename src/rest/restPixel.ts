@@ -32,7 +32,7 @@ export class RestPixel {
                     );
                 }
 
-                const found = await this.pixelService.setFrame(req.payload.uuid, pixels, "canvas");
+                const found = await this.pixelService.setFrame(req.payload.uuid, pixels);
                 if (!found) {
                     return notFound(res, "User not found");
                 }

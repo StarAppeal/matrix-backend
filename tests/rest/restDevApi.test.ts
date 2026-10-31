@@ -15,7 +15,7 @@ vi.mock("../../src/services/db/pixelService", async (importOriginal) => ({
 const FRAME_BYTES = 64 * 64 * 3;
 
 describe("RestDevApi", () => {
-    let pixelService: { setFrame: ReturnType<typeof vi.fn> };
+    let pixelService: { showFrame: ReturnType<typeof vi.fn> };
     let userService: { getUserByUUID: ReturnType<typeof vi.fn>; setMatrixTextByUUID: ReturnType<typeof vi.fn> };
     let deviceService: { hasOnlineDevice: ReturnType<typeof vi.fn> };
     let scopes: string[];
@@ -23,7 +23,7 @@ describe("RestDevApi", () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
-        pixelService = { setFrame: vi.fn().mockResolvedValue(true) };
+        pixelService = { showFrame: vi.fn().mockResolvedValue(true) };
         userService = { getUserByUUID: vi.fn(), setMatrixTextByUUID: vi.fn() };
         deviceService = { hasOnlineDevice: vi.fn().mockResolvedValue(true) };
         scopes = ["display:write"];
@@ -62,7 +62,7 @@ describe("RestDevApi", () => {
                 .send(pixels)
                 .expect(202);
 
-            expect(pixelService.setFrame).toHaveBeenCalledWith("u1", pixels, "api");
+            expect(pixelService.showFrame).toHaveBeenCalledWith("u1", pixels);
             expect(res.body).toEqual({ ok: true, data: { delivered: true } });
         });
 
@@ -73,7 +73,7 @@ describe("RestDevApi", () => {
 
             await request(app).post("/v1/display/pixels").send({ pixels: colors }).expect(202);
 
-            const sent: Buffer = pixelService.setFrame.mock.calls[0][1];
+            const sent: Buffer = pixelService.showFrame.mock.calls[0][1];
             expect([...sent.subarray(0, 6)]).toEqual([255, 128, 0, 10, 11, 12]);
             expect(sent.length).toBe(FRAME_BYTES);
         });
@@ -103,7 +103,7 @@ describe("RestDevApi", () => {
                 .expect(400);
 
             expect(res.body.data.message).toContain("pixels[0]");
-            expect(pixelService.setFrame).not.toHaveBeenCalled();
+            expect(pixelService.showFrame).not.toHaveBeenCalled();
         });
 
         it("answers 403 without the display:write scope", async () => {
@@ -126,7 +126,7 @@ describe("RestDevApi", () => {
             await request(app).post("/v1/display/image?fit=cover").set("Content-Type", "image/png").send(png).expect(202);
 
             expect(imageToPixels).toHaveBeenCalledWith(png, "cover");
-            expect(pixelService.setFrame).toHaveBeenCalledWith("u1", pixels, "api");
+            expect(pixelService.showFrame).toHaveBeenCalledWith("u1", pixels);
         });
 
         it("rejects other content types, invalid fits and undecodable images", async () => {
@@ -144,7 +144,7 @@ describe("RestDevApi", () => {
                 .expect(400);
 
             expect(res.body.data.message).toBe("Unsupported or corrupt image");
-            expect(pixelService.setFrame).not.toHaveBeenCalled();
+            expect(pixelService.showFrame).not.toHaveBeenCalled();
         });
     });
 

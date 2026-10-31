@@ -19,7 +19,7 @@ export class MatrixStateEventListener extends BaseEventListener<typeof COMMAND_S
         super(wss, COMMAND_SEND_STATE);
     }
 
-    protected async handleEvent({ uuid, state, oldState, connectionId }: SendStateCommand): Promise<void> {
+    protected async handleEvent({ uuid, state, oldState, connectionId, pixels }: SendStateCommand): Promise<void> {
         logger.debug(`Received state update for user ${uuid}`);
 
         const sent = this.wss.sendPayload(uuid, WebsocketOutboundType.STATE, state, connectionId);
@@ -27,8 +27,8 @@ export class MatrixStateEventListener extends BaseEventListener<typeof COMMAND_S
 
         // The controller drops binary data for an inactive mode, so the frame has to follow the state
         if (state?.global?.mode === "pixel" && oldState?.global?.mode !== "pixel") {
-            const pixels = await this.pixelService.getFrame(uuid);
-            this.wss.sendBinary(uuid, toPixelBinaryFrame(pixels), connectionId);
+            const frame = pixels ?? (await this.pixelService.getFrame(uuid));
+            this.wss.sendBinary(uuid, toPixelBinaryFrame(frame), connectionId);
             return;
         }
 
