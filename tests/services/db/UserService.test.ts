@@ -248,4 +248,20 @@ describe("UserService", () => {
             expect(result).toBeNull();
         });
     });
+
+    describe("setMatrixModeByUUID", () => {
+        it("only sets the mode, leaving the rest of the state untouched", async () => {
+            const updatedUser = { uuid: "uuid-123", lastState: { global: { mode: "pixel" } } };
+            mockedUserModel.findOneAndUpdate.mockReturnValue(createMockMongooseQuery(updatedUser) as any);
+
+            const result = await userService.setMatrixModeByUUID("uuid-123", "pixel");
+
+            expect(mockedUserModel.findOneAndUpdate).toHaveBeenCalledWith(
+                { uuid: "uuid-123", isDeleted: { $ne: true } },
+                { $set: { "lastState.global.mode": "pixel" } },
+                { new: true }
+            );
+            expect(result).toEqual(updatedUser);
+        });
+    });
 });

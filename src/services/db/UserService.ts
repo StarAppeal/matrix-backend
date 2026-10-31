@@ -1,4 +1,4 @@
-import { CreateUserPayload, IUser, UserModel } from "../../db/models/user";
+import { CreateUserPayload, IUser, MatrixMode, UserModel } from "../../db/models/user";
 import logger from "../../utils/logger";
 import { UsernameTakenError } from "./errors";
 
@@ -41,6 +41,14 @@ export class UserService {
 
     public async updateUserByUUID(uuid: string, updates: Partial<IUser>): Promise<IUser | null> {
         return await UserModel.findOneAndUpdate({ uuid, ...active() }, { $set: updates }, { new: true }).exec();
+    }
+
+    public async setMatrixModeByUUID(uuid: string, mode: MatrixMode): Promise<IUser | null> {
+        return await UserModel.findOneAndUpdate(
+            { uuid, ...active() },
+            { $set: { "lastState.global.mode": mode } },
+            { new: true }
+        ).exec();
     }
 
     public async getAllUsers(): Promise<IUser[]> {

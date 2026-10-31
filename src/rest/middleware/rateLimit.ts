@@ -38,6 +38,15 @@ export const previewLimiter = rateLimit({
     handler: onLimitReached,
 });
 
+// Live drawing sends one frame per finished stroke
+export const pixelLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 300,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: onLimitReached,
+});
+
 export const devicePairingLimiter = rateLimit({
     windowMs: 60_000,
     limit: 60,
