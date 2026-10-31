@@ -9,6 +9,6 @@ export class GetSettingsEvent extends CustomWebsocketEvent {
     handler = async () => {
         logger.debug(`User ${this.ws.payload?.username} requested settings`);
 
-        appEventBus.emit(COMMAND_SEND_SETTINGS, { uuid: this.ws.user.uuid });
+        appEventBus.emit(COMMAND_SEND_SETTINGS, { uuid: this.ws.user.uuid, connectionId: this.ws.connectionSeq });
     };
 }
