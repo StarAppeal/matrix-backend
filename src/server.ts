@@ -10,6 +10,7 @@ import { PollingCoordinator } from "./websocket/coordinators/pollingCoordinator"
 import { WebsocketEventForwarder } from "./websocket/listeners/websocketEventForwarder";
 import { MusicEventListener } from "./websocket/listeners/musicEventListener";
 import { MatrixStateEventListener } from "./websocket/listeners/matrixStateEventListener";
+import { PixelFrameEventListener } from "./websocket/listeners/pixelFrameEventListener";
 import { RestUser } from "./rest/restUser";
 import { JwtTokenPropertiesExtractor } from "./rest/jwtTokenPropertiesExtractor";
 import { RestAuth } from "./rest/auth";
@@ -42,6 +43,8 @@ import { DeviceAuthenticator } from "./utils/deviceAuthenticator";
 import { DeviceEventListener } from "./websocket/listeners/deviceEventListener";
 import { RestDevice } from "./rest/restDevice";
 import { RestDevices } from "./rest/restDevices";
+import { RestPixel } from "./rest/restPixel";
+import { PixelService } from "./services/db/pixelService";
 
 interface ServerDependencies {
     userService: UserService;
@@ -55,6 +58,7 @@ interface ServerDependencies {
     owmApiService: OwmApiService;
     imageServiceFactory: ImageServiceFactory;
     deviceService: DeviceService;
+    pixelService: PixelService;
 }
 
 interface ServerConfig {
@@ -97,6 +101,7 @@ export class Server {
             jwtAuthenticator,
             imageServiceFactory,
             deviceService,
+            pixelService,
         } = this.dependencies;
 
         await s3Service.ensureBucketExists();
@@ -124,7 +129,8 @@ export class Server {
             new PollingCoordinator(musicPollingService, weatherPollingService, tamagotchiPollingService).register(),
             new WebsocketEventForwarder(webSocketServer).register(),
             new MusicEventListener(webSocketServer, imageServiceFactory).register(),
-            new MatrixStateEventListener(webSocketServer, s3Service, imageServiceFactory).register(),
+            new MatrixStateEventListener(webSocketServer, s3Service, imageServiceFactory, pixelService).register(),
+            new PixelFrameEventListener(webSocketServer).register(),
             new DeviceEventListener(webSocketServer, deviceService).register(),
         ];
 
@@ -220,6 +226,7 @@ export class Server {
             tamagotchiService,
             imageServiceFactory,
             deviceService,
+            pixelService,
         } = this.dependencies;
         const _authenticateJwt = authenticateJwt(jwtAuthenticator, userService);
 
@@ -233,6 +240,7 @@ export class Server {
         const restPreview = new RestPreview(s3Service, imageServiceFactory);
         const restDevice = new RestDevice(deviceService);
         const restDevices = new RestDevices(deviceService);
+        const restPixel = new RestPixel(pixelService);
 
         this.app.get("/api/healthz", (_req, res) => res.status(200).send({ status: "ok" }));
 
@@ -248,6 +256,7 @@ export class Server {
         this.app.use("/api/admin", _authenticateJwt, restAdmin.createRouter());
         this.app.use("/api/preview", _authenticateJwt, previewLimiter, restPreview.createRouter());
         this.app.use("/api/devices", _authenticateJwt, restDevices.createRouter());
+        this.app.use("/api/pixel", _authenticateJwt, restPixel.createRouter());
 
         this.app.use("/api", (_req, res) => notFound(res));
     }

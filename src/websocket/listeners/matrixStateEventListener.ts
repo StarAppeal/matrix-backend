@@ -7,12 +7,14 @@ import { WebsocketOutboundType } from "../events/websocketOutboundType";
 import logger from "../../utils/logger";
 import { isKeyOwnedByUser } from "../../utils/s3Keys";
 import { MATRIX_HEIGHT, MATRIX_WIDTH } from "../../config/constants";
+import { PixelService, toPixelBinaryFrame } from "../../services/db/pixelService";
 
 export class MatrixStateEventListener extends BaseEventListener<typeof COMMAND_SEND_STATE> {
     constructor(
         wss: ExtendedWebSocketServer,
         private readonly s3Service: S3Service,
-        private readonly imageServiceFactory: ImageServiceFactory
+        private readonly imageServiceFactory: ImageServiceFactory,
+        private readonly pixelService: PixelService
     ) {
         super(wss, COMMAND_SEND_STATE);
     }
@@ -22,6 +24,13 @@ export class MatrixStateEventListener extends BaseEventListener<typeof COMMAND_S
 
         const sent = this.wss.sendPayload(uuid, WebsocketOutboundType.STATE, state, connectionId);
         if (!sent) return;
+
+        // The controller drops binary data for an inactive mode, so the frame has to follow the state
+        if (state?.global?.mode === "pixel" && oldState?.global?.mode !== "pixel") {
+            const pixels = await this.pixelService.getFrame(uuid);
+            this.wss.sendBinary(uuid, toPixelBinaryFrame(pixels), connectionId);
+            return;
+        }
 
         if (state?.global?.mode === "image" && state.image?.s3_key) {
             if (oldState) {

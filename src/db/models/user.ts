@@ -41,7 +41,7 @@ export interface UserConfig {
     isAdmin: boolean;
 }
 
-export const MATRIX_MODES = ["image", "text", "idle", "music", "clock", "game_of_life", "tamagotchi"] as const;
+export const MATRIX_MODES = ["image", "text", "idle", "music", "clock", "game_of_life", "tamagotchi", "pixel"] as const;
 export const TEXT_ALIGNS = ["left", "center", "right"] as const;
 export const IMAGE_FIT_MODES = ["contain", "cover", "fill"] as const;
 
