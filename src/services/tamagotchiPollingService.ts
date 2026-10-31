@@ -12,17 +12,24 @@ export class TamagotchiPollingService implements IUserPollingService {
 
     public async startPollingForUser(uuid: string, connectionId?: number): Promise<void> {
         const alreadyActive = this.activeUsers.has(uuid);
-        if (!alreadyActive) logger.info(`Starting Tamagotchi polling service for user ${uuid}`);
+        if (!alreadyActive) {
+            logger.info(`Starting Tamagotchi polling service for user ${uuid}`);
+            // Registered before the await, so a stop while the pet loads isn't lost.
+            this.activeUsers.add(uuid);
+            if (!this.globalPollTimer) {
+                this._startGlobalLoop();
+            }
+        }
 
-        // Also sent when already active, so a further connection of the user gets the pet right away.
-        const pet = await this.tamagotchiService.getOrEvaluatePet(uuid);
-        this._emitUpdate(uuid, TamagotchiService.toPayload(pet), connectionId);
-        if (alreadyActive) return;
+        try {
+            const pet = await this.tamagotchiService.getOrEvaluatePet(uuid);
+            if (!this.activeUsers.has(uuid)) return;
 
-        this.activeUsers.add(uuid);
-
-        if (!this.globalPollTimer) {
-            this._startGlobalLoop();
+            // Also sent when already active, so a further connection of the user gets the pet right away.
+            this._emitUpdate(uuid, TamagotchiService.toPayload(pet), connectionId);
+        } catch (error) {
+            if (!alreadyActive) this.stopPollingForUser(uuid);
+            throw error;
         }
     }
 

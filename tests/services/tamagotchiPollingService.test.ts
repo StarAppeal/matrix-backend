@@ -73,6 +73,30 @@ describe("TamagotchiPollingService", () => {
         expect(vi.getTimerCount()).toBe(timers);
     });
 
+    it("does not keep ticking for a user stopped while the pet was loading", async () => {
+        let resolvePet: (pet: any) => void = () => {};
+        mockTamagotchiService.getOrEvaluatePet.mockReturnValue(new Promise((resolve) => (resolvePet = resolve)));
+
+        const starting = tamagotchiPollingService.startPollingForUser("test-uuid");
+        tamagotchiPollingService.stopPollingForUser("test-uuid");
+        resolvePet({ uuid: "test-uuid" });
+        await starting;
+
+        await vi.advanceTimersByTimeAsync(TICK_INTERVAL_MS);
+
+        expect(mockTamagotchiService.processTick).not.toHaveBeenCalled();
+        expect(appEventBus.emit).not.toHaveBeenCalled();
+    });
+
+    it("stops again when loading the pet fails on the first start", async () => {
+        mockTamagotchiService.getOrEvaluatePet.mockRejectedValue(new Error("db down"));
+
+        await expect(tamagotchiPollingService.startPollingForUser("test-uuid")).rejects.toThrow("db down");
+        await vi.advanceTimersByTimeAsync(TICK_INTERVAL_MS);
+
+        expect(mockTamagotchiService.processTick).not.toHaveBeenCalled();
+    });
+
     it("should tick on interval", async () => {
         const mockPet = { uuid: "test-uuid" } as any;
         mockTamagotchiService.getOrEvaluatePet.mockResolvedValue(mockPet);
