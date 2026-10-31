@@ -7,6 +7,7 @@ import {
     hashSecret,
     MAX_DEVICES_PER_USER,
     normalizePairingCode,
+    VIRTUAL_DEVICE_NAME,
 } from "../../../src/services/db/deviceService";
 import { DeviceModel } from "../../../src/db/models/device";
 
@@ -17,6 +18,9 @@ vi.mock("../../../src/db/models/device", () => ({
         findByIdAndUpdate: vi.fn(),
         countDocuments: vi.fn(),
         find: vi.fn(),
+        create: vi.fn(),
+        deleteOne: vi.fn(),
+        exists: vi.fn(),
         updateOne: vi.fn(),
         updateMany: vi.fn(),
     },
@@ -137,7 +141,12 @@ describe("DeviceService", () => {
         it("issues a token again while the device has not connected yet (lost response)", async () => {
             const pairedAt = new Date(Date.now() - 60_000);
             vi.mocked(DeviceModel.findOne).mockReturnValue(
-                exec({ _id: DEVICE_ID, userUuid: "user-1", pairedAt, lastConnectedAt: new Date(pairedAt.getTime() - 1) }) as any
+                exec({
+                    _id: DEVICE_ID,
+                    userUuid: "user-1",
+                    pairedAt,
+                    lastConnectedAt: new Date(pairedAt.getTime() - 1),
+                }) as any
             );
             vi.mocked(DeviceModel.updateOne).mockReturnValue(exec({ matchedCount: 1 }) as any);
 
@@ -213,6 +222,85 @@ describe("DeviceService", () => {
         });
     });
 
+    describe("createVirtual", () => {
+        it("creates a paired virtual device that never expires", async () => {
+            const device = { _id: DEVICE_ID, kind: "virtual" };
+            vi.mocked(DeviceModel.findOne).mockReturnValue(exec(null) as any);
+            vi.mocked(DeviceModel.countDocuments).mockReturnValue(exec(1) as any);
+            vi.mocked(DeviceModel.create).mockResolvedValue(device as any);
+
+            await expect(service.createVirtual("user-1")).resolves.toEqual({ status: "created", device });
+
+            const [doc] = vi.mocked(DeviceModel.create).mock.calls[0] as any[];
+            expect(doc).toMatchObject({ kind: "virtual", userUuid: "user-1", name: VIRTUAL_DEVICE_NAME });
+            expect(doc.secretHash).toMatch(/^[0-9a-f]{64}$/);
+            expect(doc.pairedAt).toBeInstanceOf(Date);
+            expect(doc).not.toHaveProperty("pairingExpiresAt");
+            expect(doc).not.toHaveProperty("tokenHash");
+        });
+
+        it("returns the existing virtual device instead of a second one", async () => {
+            const device = { _id: DEVICE_ID, kind: "virtual" };
+            vi.mocked(DeviceModel.findOne).mockReturnValue(exec(device) as any);
+
+            await expect(service.createVirtual("user-1")).resolves.toEqual({ status: "existing", device });
+            expect(DeviceModel.findOne).toHaveBeenCalledWith({ userUuid: "user-1", kind: "virtual" });
+            expect(DeviceModel.create).not.toHaveBeenCalled();
+        });
+
+        it("counts towards the device limit", async () => {
+            vi.mocked(DeviceModel.findOne).mockReturnValue(exec(null) as any);
+            vi.mocked(DeviceModel.countDocuments).mockReturnValue(exec(MAX_DEVICES_PER_USER) as any);
+
+            await expect(service.createVirtual("user-1")).resolves.toEqual({ status: "limit_reached" });
+            expect(DeviceModel.create).not.toHaveBeenCalled();
+        });
+
+        it("returns the device a concurrent request created", async () => {
+            const device = { _id: DEVICE_ID, kind: "virtual" };
+            const duplicate = Object.assign(new Error("dup"), { code: 11000, keyPattern: { userUuid: 1, kind: 1 } });
+            vi.mocked(DeviceModel.findOne)
+                .mockReturnValueOnce(exec(null) as any)
+                .mockReturnValueOnce(exec(device) as any);
+            vi.mocked(DeviceModel.countDocuments).mockReturnValue(exec(0) as any);
+            vi.mocked(DeviceModel.create).mockRejectedValue(duplicate);
+
+            await expect(service.createVirtual("user-1")).resolves.toEqual({ status: "existing", device });
+        });
+
+        it("rethrows other errors", async () => {
+            vi.mocked(DeviceModel.findOne).mockReturnValue(exec(null) as any);
+            vi.mocked(DeviceModel.countDocuments).mockReturnValue(exec(0) as any);
+            vi.mocked(DeviceModel.create).mockRejectedValue(new Error("db down"));
+
+            await expect(service.createVirtual("user-1")).rejects.toThrow("db down");
+        });
+    });
+
+    describe("startVirtualSession", () => {
+        it("rotates the token of the user's virtual device and stores only its hash", async () => {
+            vi.mocked(DeviceModel.updateOne).mockReturnValue(exec({ matchedCount: 1 }) as any);
+
+            const token = await service.startVirtualSession("user-1", DEVICE_ID);
+
+            expect(token?.startsWith(DEVICE_TOKEN_PREFIX)).toBe(true);
+            expect(DeviceModel.updateOne).toHaveBeenCalledWith(
+                { _id: DEVICE_ID, userUuid: "user-1", kind: "virtual" },
+                { $set: { tokenHash: hashSecret(token!) } }
+            );
+        });
+
+        it("returns null for hardware or foreign devices", async () => {
+            vi.mocked(DeviceModel.updateOne).mockReturnValue(exec({ matchedCount: 0 }) as any);
+            await expect(service.startVirtualSession("user-2", DEVICE_ID)).resolves.toBeNull();
+        });
+
+        it("treats invalid ids as not found", async () => {
+            await expect(service.startVirtualSession("user-1", "nope")).resolves.toBeNull();
+            expect(DeviceModel.updateOne).not.toHaveBeenCalled();
+        });
+    });
+
     describe("findByToken", () => {
         it("looks up paired devices by token hash", async () => {
             vi.mocked(DeviceModel.findOne).mockReturnValue(exec({ id: DEVICE_ID }) as any);
@@ -254,7 +342,11 @@ describe("DeviceService", () => {
             vi.mocked(DeviceModel.findOne).mockReturnValue(exec(null) as any);
 
             await expect(service.requestAction("user-2", DEVICE_ID, "wifi_reset")).resolves.toBe("not_found");
-            expect(DeviceModel.findOne).toHaveBeenCalledWith({ _id: DEVICE_ID, userUuid: "user-2" });
+            expect(DeviceModel.findOne).toHaveBeenCalledWith({
+                _id: DEVICE_ID,
+                userUuid: "user-2",
+                kind: { $ne: "virtual" },
+            });
         });
 
         it("treats invalid ids as not found", async () => {
@@ -264,13 +356,26 @@ describe("DeviceService", () => {
     });
 
     describe("unpair", () => {
-        it("unpairs a device owned by the user", async () => {
+        beforeEach(() => {
+            vi.mocked(DeviceModel.deleteOne).mockReturnValue(exec({ deletedCount: 0 }) as any);
+        });
+
+        it("deletes a virtual device owned by the user", async () => {
+            vi.mocked(DeviceModel.deleteOne).mockReturnValue(exec({ deletedCount: 1 }) as any);
+
+            await expect(service.unpair("user-1", DEVICE_ID)).resolves.toBe(true);
+
+            expect(DeviceModel.deleteOne).toHaveBeenCalledWith({ _id: DEVICE_ID, userUuid: "user-1", kind: "virtual" });
+            expect(DeviceModel.updateOne).not.toHaveBeenCalled();
+        });
+
+        it("unpairs a hardware device owned by the user", async () => {
             vi.mocked(DeviceModel.updateOne).mockReturnValue(exec({ matchedCount: 1 }) as any);
 
             await expect(service.unpair("user-1", DEVICE_ID)).resolves.toBe(true);
 
             const [filter, update] = vi.mocked(DeviceModel.updateOne).mock.calls[0] as any[];
-            expect(filter).toEqual({ _id: DEVICE_ID, userUuid: "user-1" });
+            expect(filter).toEqual({ _id: DEVICE_ID, userUuid: "user-1", kind: { $ne: "virtual" } });
             expect(update.$unset).toHaveProperty("tokenHash");
             expect(update.$set).toEqual({ online: false });
         });
@@ -317,5 +422,20 @@ describe("DeviceService", () => {
 
         expect(payload).toEqual(expect.objectContaining({ id: DEVICE_ID, name: "LED Matrix", online: true }));
         expect(JSON.stringify(payload)).not.toMatch(/secretHash|tokenHash|pairingCode/);
+    });
+
+    describe("hasOnlineDevice", () => {
+        it("is true if any paired device of the user is online", async () => {
+            vi.mocked(DeviceModel.exists).mockReturnValue(exec({ _id: "d1" }) as any);
+
+            expect(await service.hasOnlineDevice("u1")).toBe(true);
+            expect(DeviceModel.exists).toHaveBeenCalledWith({ userUuid: "u1", online: true });
+        });
+
+        it("is false if none is", async () => {
+            vi.mocked(DeviceModel.exists).mockReturnValue(exec(null) as any);
+
+            expect(await service.hasOnlineDevice("u1")).toBe(false);
+        });
     });
 });

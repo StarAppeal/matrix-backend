@@ -88,12 +88,13 @@ export class ExtendedWebSocketServer {
         return false;
     }
 
-    public closeDeviceConnections(deviceId: string, code: number, reason: string): void {
+    /** Connections that already use `currentTokenHash` stay open, so a freshly rotated token isn't kicked. */
+    public closeDeviceConnections(deviceId: string, code: number, reason: string, currentTokenHash?: string): void {
         this.getConnectedClients().forEach((client) => {
-            if (client.payload?.deviceId === deviceId) {
-                logger.info(`Closing connection of device ${deviceId}: ${reason}`);
-                client.close(code, reason);
-            }
+            if (client.payload?.deviceId !== deviceId) return;
+            if (currentTokenHash && client.payload.deviceTokenHash === currentTokenHash) return;
+            logger.info(`Closing connection of device ${deviceId}: ${reason}`);
+            client.close(code, reason);
         });
     }
 

@@ -3,12 +3,16 @@ import mongoose, { Schema, Document } from "mongoose";
 export const DEVICE_ACTIONS = ["wifi_reset"] as const;
 export type DeviceAction = (typeof DEVICE_ACTIONS)[number];
 
+export const DEVICE_KINDS = ["hardware", "virtual"] as const;
+export type DeviceKind = (typeof DEVICE_KINDS)[number];
+
 export interface PendingDeviceAction {
     action: DeviceAction;
     expiresAt: Date;
 }
 
 export interface IDevice extends Document {
+    kind: DeviceKind;
     secretHash: string;
     tokenHash?: string;
     hardwareId?: string;
@@ -36,6 +40,7 @@ const pendingActionSchema = new Schema(
 
 const deviceSchema = new Schema(
     {
+        kind: { type: String, enum: DEVICE_KINDS, default: "hardware" },
         secretHash: { type: String, required: true, unique: true },
         tokenHash: { type: String },
         hardwareId: { type: String },
@@ -55,6 +60,7 @@ const deviceSchema = new Schema(
 
 deviceSchema.index({ tokenHash: 1 }, { unique: true, partialFilterExpression: { tokenHash: { $type: "string" } } });
 deviceSchema.index({ pairingCode: 1 }, { unique: true, partialFilterExpression: { pairingCode: { $type: "string" } } });
+deviceSchema.index({ userUuid: 1, kind: 1 }, { unique: true, partialFilterExpression: { kind: "virtual" } });
 deviceSchema.index({ pairingExpiresAt: 1 }, { expireAfterSeconds: 60 * 60 });
 
 export const DeviceModel = mongoose.model<IDevice>("Device", deviceSchema);

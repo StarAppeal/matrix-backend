@@ -62,3 +62,30 @@ export const pairingCodeLimiter = rateLimit({
     legacyHeaders: false,
     handler: onLimitReached,
 });
+
+// Before authentication, so unauthenticated floods don't reach the key lookup
+export const devApiIpLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 300,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: onLimitReached,
+});
+
+// Per key instead of per IP: several scripts behind one router each get their own budget
+export const apiKeyLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 60,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => String(req.apiKey?._id),
+    handler: onLimitReached,
+});
+
+export const apiKeyManagementLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: onLimitReached,
+});
