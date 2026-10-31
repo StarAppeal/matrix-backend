@@ -5,12 +5,13 @@ import { UserService } from "../../services/db/UserService";
 import { ApiScope } from "../../db/models/apiKey";
 import logger from "../../utils/logger";
 
-const BEARER_PREFIX = "Bearer ";
+// The auth scheme is case-insensitive (RFC 7235)
+const BEARER_PATTERN = /^Bearer +(\S+)$/i;
 
 export function authenticateApiKey(apiKeyService: ApiKeyService, userService: UserService) {
     return async (req: Request, res: Response, next: NextFunction) => {
         const authHeader = req.headers["authorization"];
-        const token = authHeader?.startsWith(BEARER_PREFIX) ? authHeader.slice(BEARER_PREFIX.length) : undefined;
+        const token = authHeader?.match(BEARER_PATTERN)?.[1];
 
         if (!token) {
             return unauthorized(res, "Unauthorized: No API key provided");

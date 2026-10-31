@@ -223,7 +223,7 @@ export class Server {
         const appCors = { origin: this.config.cors.origin, credentials: this.config.cors.credentials };
         this.app.use(
             cors<Request>((req, callback) =>
-                callback(null, req.path.startsWith(`${DEV_API_PATH}/`) ? DEV_API_CORS : appCors)
+                callback(null, req.path.toLowerCase().startsWith(`${DEV_API_PATH}/`) ? DEV_API_CORS : appCors)
             )
         );
         this.app.use(this._securityHeaders);

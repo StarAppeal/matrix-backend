@@ -241,6 +241,15 @@ describe("Server Class Integration Tests", () => {
             expect(response.headers["access-control-allow-credentials"]).toBeUndefined();
         });
 
+        it("should treat the developer API path case-insensitively, like the router", async () => {
+            const response = await request(app)
+                .options("/API/v1/display")
+                .set("Origin", "https://someone-elses-site.example")
+                .expect(204);
+
+            expect(response.headers["access-control-allow-origin"]).toBe("*");
+        });
+
         it("should apply security headers to responses", async () => {
             const response = await request(app).get("/api/healthz").expect(200);
             expect(response.headers["x-frame-options"]).toBe("DENY");

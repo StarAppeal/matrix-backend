@@ -33,6 +33,19 @@ describe("authenticateApiKey middleware", () => {
         expect(apiKeyService.touch).toHaveBeenCalledWith(key);
     });
 
+    it("accepts the auth scheme in any case", async () => {
+        apiKeyService.findByToken.mockResolvedValue(key);
+
+        await request(app).get("/read").set("Authorization", "bearer lmx_abc").expect(200);
+        expect(apiKeyService.findByToken).toHaveBeenCalledWith("lmx_abc");
+    });
+
+    it("rejects other schemes and an empty token", async () => {
+        await request(app).get("/read").set("Authorization", "Basic lmx_abc").expect(401);
+        await request(app).get("/read").set("Authorization", "Bearer ").expect(401);
+        expect(apiKeyService.findByToken).not.toHaveBeenCalled();
+    });
+
     it("rejects missing and unknown keys", async () => {
         await request(app).get("/read").expect(401);
         apiKeyService.findByToken.mockResolvedValue(null);
