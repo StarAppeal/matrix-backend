@@ -16,7 +16,7 @@ const FRAME_BYTES = 64 * 64 * 3;
 describe("RestDevApi", () => {
     let pixelService: { setFrame: ReturnType<typeof vi.fn> };
     let userService: { getUserByUUID: ReturnType<typeof vi.fn> };
-    let deviceService: { listForUser: ReturnType<typeof vi.fn> };
+    let deviceService: { hasOnlineDevice: ReturnType<typeof vi.fn> };
     let scopes: string[];
     let app: express.Express;
 
@@ -24,7 +24,7 @@ describe("RestDevApi", () => {
         vi.clearAllMocks();
         pixelService = { setFrame: vi.fn().mockResolvedValue(true) };
         userService = { getUserByUUID: vi.fn() };
-        deviceService = { listForUser: vi.fn().mockResolvedValue([{ online: false }, { online: true }]) };
+        deviceService = { hasOnlineDevice: vi.fn().mockResolvedValue(true) };
         scopes = ["display:write"];
 
         const api = new RestDevApi(
@@ -78,7 +78,7 @@ describe("RestDevApi", () => {
         });
 
         it("reports delivered: false while no matrix is online", async () => {
-            deviceService.listForUser.mockResolvedValue([{ online: false }]);
+            deviceService.hasOnlineDevice.mockResolvedValue(false);
 
             const res = await request(app)
                 .post("/v1/display/pixels")

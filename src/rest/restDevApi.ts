@@ -50,8 +50,7 @@ export class RestDevApi {
     ) {}
 
     private async isOnline(uuid: string): Promise<boolean> {
-        const devices = await this.deviceService.listForUser(uuid);
-        return devices.some((device) => device.online);
+        return await this.deviceService.hasOnlineDevice(uuid);
     }
 
     private async show(req: Request, pixels: Buffer): Promise<{ delivered: boolean } | null> {
