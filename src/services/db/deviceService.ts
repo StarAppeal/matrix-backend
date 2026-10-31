@@ -130,9 +130,6 @@ export class DeviceService {
             },
             { new: true }
         ).exec();
-        if (!device) return null;
-
-        await DeviceModel.updateMany({ userUuid, _id: { $ne: device._id } }, { $unset: UNPAIR }).exec();
         return device;
     }
 
