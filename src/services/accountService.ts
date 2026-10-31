@@ -3,6 +3,7 @@ import { IUser, UserConfig } from "../db/models/user";
 import { PasswordUtils } from "../utils/passwordUtils";
 import { UserService } from "./db/UserService";
 import { UsernameTakenError } from "./db/errors";
+import type { PasswordErrorCode } from "../utils/passwordUtils";
 
 export interface NewAccount {
     username: string;
@@ -15,7 +16,7 @@ export interface NewAccount {
 export type CreateAccountResult =
     | { ok: true; user: IUser }
     | { ok: false; error: "USERNAME_TAKEN"; message: string }
-    | { ok: false; error: "INVALID_PASSWORD_FORMAT"; message: string };
+    | { ok: false; error: "INVALID_PASSWORD_FORMAT"; message: string; code?: PasswordErrorCode };
 
 const USERNAME_TAKEN = { ok: false, error: "USERNAME_TAKEN", message: "Username already exists" } as const;
 
@@ -30,6 +31,7 @@ export async function createAccount(userService: UserService, account: NewAccoun
             ok: false,
             error: "INVALID_PASSWORD_FORMAT",
             message: passwordValidation.message ?? "Invalid password",
+            code: passwordValidation.code,
         };
     }
 

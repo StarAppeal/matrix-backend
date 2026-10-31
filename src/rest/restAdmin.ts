@@ -23,7 +23,7 @@ function generateRandomPassword(length = 12): string {
 
 const createUserSchema = defineSchema({
     username: { required: true, validator: v.isString({ nonEmpty: true, min: 3, max: MAX_USERNAME_LENGTH }) },
-    password: { required: true, validator: v.isString({ nonEmpty: true, min: 8 }) },
+    password: { required: true, validator: v.isString({ nonEmpty: true }) },
     timezone: { required: true, validator: v.isString({ nonEmpty: true }) },
     location: { required: true, validator: v.isLocation() },
     isAdmin: { required: false, validator: v.isBoolean() },
@@ -123,9 +123,14 @@ export class RestAdmin {
                     return created(res, { user: result.user });
                 }
                 if (result.error === "USERNAME_TAKEN") {
-                    return conflict(res, result.message, { field: "username", code: result.error });
+                    return conflict(res, result.message, { field: "username", code: result.error }, result.error);
                 }
-                return badRequest(res, result.message, { field: "password", code: result.error });
+                return badRequest(
+                    res,
+                    result.message,
+                    { field: "password", code: result.error },
+                    result.code ?? result.error
+                );
             })
         );
 

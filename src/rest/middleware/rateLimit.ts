@@ -3,7 +3,7 @@ import type { Request, Response } from "express";
 import { tooManyRequests } from "../utils/responses";
 
 const onLimitReached = (_req: Request, res: Response) => {
-    return tooManyRequests(res);
+    return tooManyRequests(res, undefined, undefined, "TOO_MANY_REQUESTS");
 };
 
 export const authLimiter = rateLimit({

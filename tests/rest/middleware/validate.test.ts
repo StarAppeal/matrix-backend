@@ -193,6 +193,7 @@ describe("validateBody Middleware", () => {
                 ok: false,
                 data: {
                     message: "Validation failed",
+                    code: "VALIDATION_FAILED",
                     details: expect.arrayContaining(["name must be a non-empty string", "age must be >= 0"]),
                 },
             })
@@ -218,6 +219,7 @@ describe("validateBody Middleware", () => {
                 ok: false,
                 data: {
                     message: "Validation failed",
+                    code: "VALIDATION_FAILED",
                     details: expect.arrayContaining(["name is required"]),
                 },
             })
@@ -279,7 +281,7 @@ describe("validateParams and validateQuery middleware", () => {
         expect(res.status).toHaveBeenCalledWith(400);
         expect(res.send).toHaveBeenCalledWith({
             ok: false,
-            data: { message: "Validation failed", details: ["limit must be <= 100"] },
+            data: { message: "Validation failed", code: "VALIDATION_FAILED", details: ["limit must be <= 100"] },
         });
     });
 
@@ -291,7 +293,7 @@ describe("validateParams and validateQuery middleware", () => {
 
         expect(res.send).toHaveBeenCalledWith({
             ok: false,
-            data: { message: "Validation failed", details: ["id must be a non-empty string"] },
+            data: { message: "Validation failed", code: "VALIDATION_FAILED", details: ["id must be a non-empty string"] },
         });
     });
 
@@ -303,7 +305,7 @@ describe("validateParams and validateQuery middleware", () => {
 
         expect(res.send).toHaveBeenCalledWith({
             ok: false,
-            data: { message: "Validation failed", details: ["limit must be >= 1"] },
+            data: { message: "Validation failed", code: "VALIDATION_FAILED", details: ["limit must be >= 1"] },
         });
     });
 });
@@ -319,7 +321,7 @@ describe("validateBody response contract", () => {
         expect(res.status).toHaveBeenCalledWith(400);
         expect(res.send).toHaveBeenCalledWith({
             ok: false,
-            data: { message: "Validation failed", details: ["name is required"] },
+            data: { message: "Validation failed", code: "VALIDATION_FAILED", details: ["name is required"] },
         });
     });
 });

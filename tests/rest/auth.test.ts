@@ -157,7 +157,6 @@ describe("RestAuth", () => {
             { field: "username", value: "ab", message: "username" },
             { field: "username", value: "a".repeat(33), message: "username must be at most 32 chars" },
             { field: "password", value: "", message: "password" },
-            { field: "password", value: "short", message: "password" },
             { field: "timezone", value: "", message: "timezone" },
             { field: "location", value: "", message: "location" },
             { field: "location", value: { name: "Berlin" }, message: "location must have a lat" },

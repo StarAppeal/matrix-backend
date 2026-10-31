@@ -141,7 +141,7 @@ function validate(source: Record<string, unknown>, schema: Schema): string[] {
 function validateSource(pick: (req: Request) => Record<string, unknown>, schema: Schema) {
     return (req: Request, res: Response, next: NextFunction) => {
         const errs = validate(pick(req), schema);
-        if (errs.length) return badRequest(res, "Validation failed", errs);
+        if (errs.length) return badRequest(res, "Validation failed", errs, "VALIDATION_FAILED");
         next();
     };
 }
