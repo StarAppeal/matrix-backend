@@ -108,7 +108,7 @@ export class RestAuth {
         router.get(
             "/token",
             extractTokenFromCookie,
-            authenticateJwt(this.jwtAuthenticator),
+            authenticateJwt(this.jwtAuthenticator, this.userService),
             asyncHandler(async (req, res) => {
                 const payload = req.payload;
 

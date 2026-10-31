@@ -9,6 +9,8 @@ import { WebsocketOutboundType } from "../events/websocketOutboundType";
 import logger from "../../utils/logger";
 import { Disposable, EventSubscriptions } from "./eventSubscriptions";
 
+export const USER_DELETED_CLOSE_CODE = 4002;
+
 export class WebsocketEventForwarder implements Disposable {
     private readonly subscriptions = new EventSubscriptions();
 
@@ -20,6 +22,10 @@ export class WebsocketEventForwarder implements Disposable {
 
     public register(): this {
         this.subscriptions.on(USER_UPDATED_EVENT, (user) => {
+            if (user.isDeleted) {
+                this.wss.closeUserConnections(user.uuid, USER_DELETED_CLOSE_CODE, "User deleted");
+                return;
+            }
             logger.debug(`Received user update for user ${user.uuid} - updating websocket client cache`);
             this.wss.updateUserInMap(user);
         });

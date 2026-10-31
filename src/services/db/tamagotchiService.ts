@@ -44,6 +44,38 @@ export function computeStatus(pet: Pick<ITamagotchi, Stat | "status">): Tamagotc
     return TamagotchiState.IDLE_HAPPY;
 }
 
+type SimulatedPet = Pick<ITamagotchi, Stat | "status">;
+
+// Float division can land just above an integer (5 / 0.1 = 50.000000000000004)
+const ticksUntil = (distance: number, ratePerTick: number) =>
+    ratePerTick > 0 ? Math.max(1, Math.ceil(distance / ratePerTick - 1e-9)) : Infinity;
+
+/**
+ * Applies `ticks` decay ticks the way processTick would one by one: the rates follow the status, and
+ * the status is re-evaluated whenever it can change (falling asleep, waking up, dying). Runs in
+ * segments between those changes, so weeks of absence cost a few dozen iterations, not one per tick.
+ */
+export function simulateTicks(pet: SimulatedPet, ticks: number): void {
+    let remaining = ticks;
+    while (remaining > 0 && pet.status !== TamagotchiState.DEAD) {
+        const sleeping = pet.status === TamagotchiState.SLEEPING;
+        const rates = sleeping ? SLEEPING_DECAY_RATES : AWAKE_DECAY_RATES;
+
+        const untilEnergyFlip = sleeping
+            ? ticksUntil(100 - pet.energy, -rates.energy)
+            : ticksUntil(pet.energy, rates.energy);
+        const untilDeath = Math.max(ticksUntil(pet.hunger, rates.hunger), ticksUntil(pet.happiness, rates.happiness));
+        const segment = Math.min(remaining, untilEnergyFlip, untilDeath);
+
+        for (const stat of STATS) pet[stat] = clampStat(pet[stat] - segment * rates[stat]);
+        pet.status = computeStatus(pet);
+        // Waking up is a 4 second animation online; nobody watched it, so settle right away
+        if (pet.status === TamagotchiState.AWAKING) pet.status = computeStatus(pet);
+
+        remaining -= segment;
+    }
+}
+
 export class TamagotchiService {
     private readonly _activeAnimationTimers = new Map<string, NodeJS.Timeout>();
 
@@ -122,7 +154,7 @@ export class TamagotchiService {
 
         if (missedTicks > 0) {
             logger.info(`Evaluating pet ${uuid} for ${missedTicks} missed ticks (${diffMs} ms)`);
-            this._applyStatChanges(pet, this._decay(pet, missedTicks));
+            simulateTicks(pet, missedTicks);
 
             pet.lastCalculatedAt = new Date(pet.lastCalculatedAt.getTime() + missedTicks * TICK_INTERVAL_MS);
             await pet.save();
@@ -218,6 +250,8 @@ export class TamagotchiService {
                 const freshPet = await TamagotchiModel.findOne({ uuid });
                 if (freshPet && freshPet.status !== TamagotchiState.DEAD) {
                     this.evaluateStatus(freshPet);
+                    // Otherwise a transient AWAKING stays in the database until the next tick
+                    await freshPet.save();
                     this._publish(uuid, freshPet);
                 }
             } catch (err) {

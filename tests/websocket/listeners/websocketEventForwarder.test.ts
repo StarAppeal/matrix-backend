@@ -33,6 +33,7 @@ describe("WebsocketEventForwarder", () => {
 
         mockWss = {
             updateUserInMap: vi.fn(),
+            closeUserConnections: vi.fn(),
             getUser: vi.fn(),
             sendPayload: vi.fn(),
         } as unknown as Mocked<ExtendedWebSocketServer>;
@@ -54,6 +55,15 @@ describe("WebsocketEventForwarder", () => {
         handler!(mockUser);
 
         expect(mockWss.updateUserInMap).toHaveBeenCalledWith(mockUser);
+    });
+
+    it("should close all connections of a deleted user instead of caching it", () => {
+        const handler = eventBusListeners.get(USER_UPDATED_EVENT);
+
+        handler!({ uuid: "user-1", name: "User 1", isDeleted: true });
+
+        expect(mockWss.closeUserConnections).toHaveBeenCalledWith("user-1", 4002, "User deleted");
+        expect(mockWss.updateUserInMap).not.toHaveBeenCalled();
     });
 
     it("should handle COMMAND_SEND_SETTINGS by sending user timezone settings", () => {

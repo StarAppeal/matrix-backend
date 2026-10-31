@@ -24,8 +24,8 @@ describe("WeatherPollingService", () => {
     const BERLIN_COORDS = { lat: 52.52, lon: 13.4 };
     const LONDON_COORDS = { lat: 51.5, lon: -0.12 };
 
-    const BERLIN_KEY = "52.52,13.4";
-    const LONDON_KEY = "51.5,-0.12";
+    const BERLIN_KEY = "52.52,13.40";
+    const LONDON_KEY = "51.50,-0.12";
 
     const mockUser: IUser = {
         uuid: "user-123",
@@ -66,6 +66,16 @@ describe("WeatherPollingService", () => {
         it("should NOT start a new poll if another user subscribes to the same location", async () => {
             pollingService.subscribeUser("user-1", BERLIN_COORDS.lat, BERLIN_COORDS.lon);
             pollingService.subscribeUser("user-2", BERLIN_COORDS.lat, BERLIN_COORDS.lon);
+
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(vi.getTimerCount()).toBe(1);
+            expect(mockOwmApiService.getCurrentWeather).toHaveBeenCalledTimes(1);
+        });
+
+        it("shares one poll between users a few metres apart", async () => {
+            pollingService.subscribeUser("user-1", 52.52001, 13.40499);
+            pollingService.subscribeUser("user-2", 52.51999, 13.40001);
 
             await vi.advanceTimersByTimeAsync(0);
 

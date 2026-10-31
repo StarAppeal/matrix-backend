@@ -30,6 +30,9 @@ const testConfig: S3ClientConfig = {
     bucket: "test-bucket",
 };
 
+// sha256 of the "test-data" buffers used below
+const TEST_DATA_SHA256 = "a186000422feab857329c684e9fe91412b1a5db084100b37a98cfc95b62aa867";
+
 const MockS3Client = vi.mocked(S3Client);
 const mockSend = vi.fn();
 const mockGetSignedUrl = vi.mocked(getSignedUrl);
@@ -125,7 +128,8 @@ describe("S3Service", () => {
                 objectKey,
                 mockFile.originalname,
                 mockFile.mimetype,
-                mockFile.size
+                mockFile.size,
+                TEST_DATA_SHA256
             );
         });
 
@@ -243,7 +247,17 @@ describe("S3Service", () => {
             const isDuplicate = await s3Service.isFileDuplicate(mockFile as never, userId);
 
             expect(isDuplicate).toBe(true);
-            expect(mockFileService.isFileDuplicate).toHaveBeenCalledWith(mockFile.originalname, userId);
+            expect(mockFileService.isFileDuplicate).toHaveBeenCalledWith(TEST_DATA_SHA256, userId);
+        });
+
+        it("checks by content, so the same name with different content is not a duplicate", async () => {
+            const sameName = { originalname: "image.jpg", buffer: Buffer.from("other-data"), mimetype: "image/jpeg" };
+            mockFileService.isFileDuplicate.mockResolvedValue(false);
+
+            await s3Service.isFileDuplicate(sameName as never, "user-123");
+
+            expect(mockFileService.isFileDuplicate).not.toHaveBeenCalledWith(TEST_DATA_SHA256, "user-123");
+            expect(mockFileService.isFileDuplicate).toHaveBeenCalledWith(expect.stringMatching(/^[a-f0-9]{64}$/), "user-123");
         });
 
         it("should correctly identify non-duplicate files", async () => {
@@ -259,7 +273,7 @@ describe("S3Service", () => {
             const isDuplicate = await s3Service.isFileDuplicate(mockFile as never, userId);
 
             expect(isDuplicate).toBe(false);
-            expect(mockFileService.isFileDuplicate).toHaveBeenCalledWith(mockFile.originalname, userId);
+            expect(mockFileService.isFileDuplicate).toHaveBeenCalledWith(TEST_DATA_SHA256, userId);
         });
     });
 

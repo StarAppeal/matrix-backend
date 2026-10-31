@@ -2,28 +2,7 @@ import type { Request, Response, NextFunction } from "express";
 import net from "net";
 import { lookup } from "dns/promises";
 import { badRequest } from "../utils/responses";
-
-const isPrivateIp = (host: string): boolean => {
-    const ipVersion = net.isIP(host);
-    if (ipVersion === 4) {
-        const parts = host.split(".").map((part) => Number(part));
-        if (parts.length !== 4 || parts.some((part) => Number.isNaN(part))) return false;
-        if (parts[0] === 10) return true;
-        if (parts[0] === 127) return true;
-        if (parts[0] === 0) return true;
-        if (parts[0] === 169 && parts[1] === 254) return true;
-        if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
-        return parts[0] === 192 && parts[1] === 168;
-    }
-    if (ipVersion === 6) {
-        const normalized = host.toLowerCase();
-        if (normalized === "::1") return true;
-        if (normalized.startsWith("fc") || normalized.startsWith("fd")) return true;
-        if (normalized.startsWith("fe80")) return true;
-        return normalized.startsWith("::ffff:127.");
-    }
-    return false;
-};
+import { isPublicIp } from "../../utils/safeLookup";
 
 const getBlockedUrlReason = async (url: string): Promise<string | null> => {
     let parsed: URL;
@@ -37,14 +16,18 @@ const getBlockedUrlReason = async (url: string): Promise<string | null> => {
         return "Unsupported URL protocol";
     }
 
-    const host = parsed.hostname.toLowerCase();
+    // IPv6 literals keep their brackets in URL.hostname
+    const host = parsed.hostname.toLowerCase().replace(/^\[(.*)\]$/, "$1");
     if (host === "localhost") return "Localhost is not allowed";
-    if (isPrivateIp(host)) return "Private IPs are not allowed";
+    if (net.isIP(host)) return isPublicIp(host) ? null : "Private IPs are not allowed";
+
+    // Early, friendly rejection only: the image client re-checks every address it connects to
+    // (safeLookup), which is what actually stops DNS rebinding
 
     try {
         const resolved = await lookup(host, { all: true, verbatim: true });
         if (!resolved.length) return "Failed to resolve host";
-        if (resolved.some((entry) => isPrivateIp(entry.address))) {
+        if (resolved.some((entry) => !isPublicIp(entry.address))) {
             return "Private IPs are not allowed";
         }
     } catch {

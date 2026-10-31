@@ -2,12 +2,13 @@ import { describe, it, expect, vi, beforeEach, afterEach, type Mocked } from "vi
 import { Request, Response, NextFunction } from "express";
 
 import { authenticateJwt } from "../../../src/rest/middleware/authenticateJwt";
-import { createMockJwtAuthenticator } from "../../helpers/testSetup";
+import { createMockJwtAuthenticator, createMockUserService } from "../../helpers/testSetup";
 
 vi.mock("../../../src/utils/jwtAuthenticator");
 
 describe("authenticateJwt middleware", () => {
     let mockJwtInstance: ReturnType<typeof createMockJwtAuthenticator>;
+    let mockUserService: ReturnType<typeof createMockUserService>;
     let req: Mocked<Request>;
     let res: Mocked<Response>;
     let next: Mocked<NextFunction>;
@@ -17,9 +18,11 @@ describe("authenticateJwt middleware", () => {
         vi.clearAllMocks();
 
         mockJwtInstance = createMockJwtAuthenticator();
+        mockUserService = createMockUserService();
+        mockUserService.isActiveUser.mockResolvedValue(true);
 
-        // @ts-expect-error -- partial mock instead of a full JwtAuthenticator
-        _authenticateJwt = authenticateJwt(mockJwtInstance);
+        // @ts-expect-error -- partial mocks instead of a full JwtAuthenticator/UserService
+        _authenticateJwt = authenticateJwt(mockJwtInstance, mockUserService);
 
         req = { headers: {} } as Mocked<Request>;
         res = {
@@ -34,14 +37,15 @@ describe("authenticateJwt middleware", () => {
     });
 
     describe("Success Scenarios", () => {
-        it("should authenticate a valid token, set req.payload, and call next", () => {
+        it("should authenticate a valid token, set req.payload, and call next", async () => {
             const mockPayload = { uuid: "test-uuid-123" };
             req.headers.authorization = "Bearer valid-jwt-token";
             mockJwtInstance.verifyToken.mockReturnValue(mockPayload);
 
-            _authenticateJwt(req, res, next);
+            await _authenticateJwt(req, res, next);
 
             expect(mockJwtInstance.verifyToken).toHaveBeenCalledWith("valid-jwt-token");
+            expect(mockUserService.isActiveUser).toHaveBeenCalledWith("test-uuid-123");
             expect(req.payload).toEqual(mockPayload);
             expect(next).toHaveBeenCalledOnce();
             expect(res.status).not.toHaveBeenCalled();
@@ -73,11 +77,11 @@ describe("authenticateJwt middleware", () => {
             },
         ])(
             "should return 401 Unauthorized when there is $description",
-            ({ authHeader, errorMessage, callVerifyToken }) => {
+            async ({ authHeader, errorMessage, callVerifyToken }) => {
                 req.headers.authorization = authHeader;
                 mockJwtInstance.verifyToken.mockReturnValue(null);
 
-                _authenticateJwt(req, res, next);
+                await _authenticateJwt(req, res, next);
 
                 const expected = { ok: false, data: { details: undefined, message: errorMessage } };
 
@@ -91,5 +95,21 @@ describe("authenticateJwt middleware", () => {
                 expect(next).not.toHaveBeenCalled();
             }
         );
+
+        it("should return 401 for a valid token of a deleted user", async () => {
+            req.headers.authorization = "Bearer valid-jwt-token";
+            mockJwtInstance.verifyToken.mockReturnValue({ uuid: "deleted-uuid" });
+            mockUserService.isActiveUser.mockResolvedValue(false);
+
+            await _authenticateJwt(req, res, next);
+
+            expect(mockUserService.isActiveUser).toHaveBeenCalledWith("deleted-uuid");
+            expect(res.status).toHaveBeenCalledWith(401);
+            expect(res.send).toHaveBeenCalledWith({
+                ok: false,
+                data: { details: undefined, message: "Unauthorized: User no longer exists" },
+            });
+            expect(next).not.toHaveBeenCalled();
+        });
     });
 });

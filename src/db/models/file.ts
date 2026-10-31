@@ -7,6 +7,8 @@ export interface File {
     originalName: string;
     mimeType: string;
     size: number;
+    // SHA-256 of the content; missing on files uploaded before duplicate checks used it
+    sha256?: string;
     uploadedAt: Date;
 }
 
@@ -33,6 +35,9 @@ const fileSchema = new mongoose.Schema<File>(
             type: Number,
             required: true,
         },
+        sha256: {
+            type: String,
+        },
         uploadedAt: {
             type: Date,
             default: Date.now,
@@ -42,5 +47,6 @@ const fileSchema = new mongoose.Schema<File>(
 );
 
 fileSchema.index({ userId: 1 });
+fileSchema.index({ userId: 1, sha256: 1 });
 
 export const FileModel = mongoose.model<File>("File", fileSchema);

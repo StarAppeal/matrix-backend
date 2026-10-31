@@ -14,8 +14,8 @@ import { appEventBus, COMMAND_SEND_STATE } from "../utils/eventBus";
 
 const locationSchema = defineSchema({
     name: { required: true, validator: v.isString({ nonEmpty: true }) },
-    lat: { required: true, validator: v.isNumber() },
-    lon: { required: true, validator: v.isNumber() },
+    lat: { required: true, validator: v.isNumber({ min: -90, max: 90 }) },
+    lon: { required: true, validator: v.isNumber({ min: -180, max: 180 }) },
 });
 
 const lastFmUsernameSchema = defineSchema({

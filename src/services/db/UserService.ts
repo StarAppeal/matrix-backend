@@ -40,7 +40,7 @@ export class UserService {
     }
 
     public async updateUserByUUID(uuid: string, updates: Partial<IUser>): Promise<IUser | null> {
-        return await UserModel.findOneAndUpdate({ uuid: uuid }, { $set: updates }, { new: true }).exec();
+        return await UserModel.findOneAndUpdate({ uuid, ...active() }, { $set: updates }, { new: true }).exec();
     }
 
     public async getAllUsers(): Promise<IUser[]> {
@@ -57,6 +57,10 @@ export class UserService {
 
     public async getUserByUUID(uuid: string): Promise<IUser | null> {
         return await UserModel.findOne({ uuid, ...active() }).exec();
+    }
+
+    public async isActiveUser(uuid: string): Promise<boolean> {
+        return (await UserModel.exists({ uuid, ...active() })) !== null;
     }
 
     public async getUserAuthByUUID(uuid: string): Promise<IUser | null> {
@@ -105,7 +109,11 @@ export class UserService {
     }
 
     public async clearLastFmUsernameByUUID(uuid: string): Promise<IUser | null> {
-        return await UserModel.findOneAndUpdate({ uuid }, { $unset: { lastFmUsername: 1 } }, { new: true }).exec();
+        return await UserModel.findOneAndUpdate(
+            { uuid, ...active() },
+            { $unset: { lastFmUsername: 1 } },
+            { new: true }
+        ).exec();
     }
 
     public async softDeleteUser(id: string): Promise<IUser | null> {

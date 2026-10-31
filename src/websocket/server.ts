@@ -87,6 +87,16 @@ export class ExtendedWebSocketServer {
         });
     }
 
+    /** Closes every connection of a user, browser and device clients alike. */
+    public closeUserConnections(uuid: string, code: number, reason: string): void {
+        this.getConnectedClients().forEach((client) => {
+            if (client.payload?.uuid === uuid) {
+                logger.info(`Closing connection of user ${uuid}: ${reason}`);
+                client.close(code, reason);
+            }
+        });
+    }
+
     public getUser(uuid: string): IUser | undefined {
         return this._findClientByUUID(uuid)?.user;
     }

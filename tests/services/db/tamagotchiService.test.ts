@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { computeStatus, TamagotchiService } from "../../../src/services/db/tamagotchiService";
+import { computeStatus, simulateTicks, TamagotchiService } from "../../../src/services/db/tamagotchiService";
 import {
     AWAKE_DECAY_RATES,
     SLEEPING_DECAY_RATES,
@@ -25,6 +25,8 @@ describe("TamagotchiService", () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
+        // Animation timers of earlier tests would otherwise fire into this test's mocks
+        vi.clearAllTimers();
         vi.useFakeTimers();
         tamagotchiService = new TamagotchiService();
     });
@@ -83,9 +85,26 @@ describe("TamagotchiService", () => {
             expect(pet.save).toHaveBeenCalled();
         });
 
+        it("falls asleep offline instead of starving at the awake rate", async () => {
+            // Energy 5 lasts 50 awake ticks; the rest of the 5 hours is spent asleep
+            const fiveHoursAgo = new Date(Date.now() - 300 * TICK_INTERVAL_MS);
+            const mockPet = createMockPet({ lastCalculatedAt: fiveHoursAgo, energy: 5 });
+            vi.mocked(TamagotchiModel.findOne).mockResolvedValue(mockPet as any);
+
+            const pet = await tamagotchiService.getOrEvaluatePet("test-uuid");
+
+            expect(pet.status).toBe(TamagotchiState.SLEEPING);
+            expect(pet.hunger).toBeCloseTo(80 - 50 * AWAKE_DECAY_RATES.hunger - 250 * SLEEPING_DECAY_RATES.hunger);
+            expect(pet.energy).toBeCloseTo(250 * -SLEEPING_DECAY_RATES.energy);
+        });
+
         it("should apply missed ticks decay when asleep", async () => {
             const tenTicksAgo = new Date(Date.now() - 10 * TICK_INTERVAL_MS);
-            const mockPet = createMockPet({ lastCalculatedAt: tenTicksAgo, status: TamagotchiState.SLEEPING });
+            const mockPet = createMockPet({
+                lastCalculatedAt: tenTicksAgo,
+                status: TamagotchiState.SLEEPING,
+                energy: 50,
+            });
             vi.mocked(TamagotchiModel.findOne).mockResolvedValue(mockPet as any);
 
             const pet = await tamagotchiService.getOrEvaluatePet("test-uuid");
@@ -313,10 +332,14 @@ describe("TamagotchiService", () => {
             ]);
             expect(tamagotchiService.isBusy("test-uuid")).toBe(true);
 
+            expect(mockPet.save).toHaveBeenCalledTimes(1);
+
             await vi.advanceTimersByTimeAsync(4000);
 
             expect(tamagotchiService.isBusy("test-uuid")).toBe(false);
             expect(tamagotchiEmits(emitSpy).at(-1).payload.status).toBe(TamagotchiState.IDLE_HAPPY);
+            // The settled status is persisted, not only broadcast
+            expect(mockPet.save).toHaveBeenCalledTimes(2);
         });
 
         it("a second action restarts the 4 second animation timer", async () => {
@@ -415,6 +438,57 @@ describe("TamagotchiService", () => {
 
             expect(tamagotchiEmits(emitSpy)).toEqual([{ uuid: "test-uuid", payload: result }]);
         });
+    });
+});
+
+describe("simulateTicks", () => {
+    // What processTick does when it runs once per tick
+    const tickByTick = (pet: any, ticks: number) => {
+        for (let i = 0; i < ticks && pet.status !== TamagotchiState.DEAD; i++) {
+            const rates = pet.status === TamagotchiState.SLEEPING ? SLEEPING_DECAY_RATES : AWAKE_DECAY_RATES;
+            for (const stat of ["hunger", "happiness", "hygiene", "energy"] as const) {
+                // Rounded so float drift doesn't add a tick (5 - 50 * 0.1 summed up is not exactly 0)
+                const next = Math.min(100, Math.max(0, pet[stat] - (rates as any)[stat]));
+                pet[stat] = Math.round(next * 1e9) / 1e9;
+            }
+            pet.status = computeStatus(pet);
+            if (pet.status === TamagotchiState.AWAKING) pet.status = computeStatus(pet);
+        }
+        return pet;
+    };
+
+    it.each([
+        ["awake, low energy, 10 hours", { hunger: 80, happiness: 80, hygiene: 100, energy: 5 }, TamagotchiState.IDLE_HAPPY, 600],
+        ["asleep for 3 days", { hunger: 100, happiness: 100, hygiene: 100, energy: 0 }, TamagotchiState.SLEEPING, 3 * 1440],
+        ["awake for 2 weeks", { hunger: 100, happiness: 100, hygiene: 100, energy: 100 }, TamagotchiState.IDLE_HAPPY, 14 * 1440],
+        ["one tick", { hunger: 50, happiness: 50, hygiene: 50, energy: 50 }, TamagotchiState.IDLE_HAPPY, 1],
+    ])("matches tick-by-tick evaluation: %s", (_name, stats, status, ticks) => {
+        const expected = tickByTick({ ...stats, status }, ticks);
+        const actual: any = { ...stats, status };
+
+        simulateTicks(actual, ticks);
+
+        expect(actual.status).toBe(expected.status);
+        for (const stat of ["hunger", "happiness", "hygiene", "energy"]) {
+            expect(actual[stat]).toBeCloseTo(expected[stat], 6);
+        }
+    });
+
+    it("wakes up during a long sleep and continues at the awake rate", () => {
+        const pet: any = { hunger: 100, happiness: 100, hygiene: 100, energy: 0, status: TamagotchiState.SLEEPING };
+
+        simulateTicks(pet, 3 * 1440);
+
+        expect(pet.status).not.toBe(TamagotchiState.SLEEPING);
+        expect(pet.status).not.toBe(TamagotchiState.AWAKING);
+    });
+
+    it("leaves a dead pet untouched", () => {
+        const pet: any = { hunger: 0, happiness: 0, hygiene: 40, energy: 50, status: TamagotchiState.DEAD };
+
+        simulateTicks(pet, 1000);
+
+        expect(pet).toMatchObject({ hygiene: 40, energy: 50, status: TamagotchiState.DEAD });
     });
 });
 

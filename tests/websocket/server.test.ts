@@ -452,5 +452,18 @@ describe("ExtendedWebSocketServer", () => {
             expect(device.close).toHaveBeenCalledWith(4001, "unpaired");
             expect(other.close).not.toHaveBeenCalled();
         });
+
+        it("closes browser and device sockets of the given user only", () => {
+            const browser = makeClient("user-1");
+            const device = makeClient("user-1", "dev-1");
+            const other = makeClient("user-2", "dev-2");
+            mockWssInstance.clients.add(browser as any).add(device as any).add(other as any);
+
+            extendedWss.closeUserConnections("user-1", 4002, "User deleted");
+
+            expect(browser.close).toHaveBeenCalledWith(4002, "User deleted");
+            expect(device.close).toHaveBeenCalledWith(4002, "User deleted");
+            expect(other.close).not.toHaveBeenCalled();
+        });
     });
 });

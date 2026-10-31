@@ -5,6 +5,7 @@ import { asyncHandler } from "./middleware/asyncHandler";
 import { badRequest, created, forbidden, notFound, ok } from "./utils/responses";
 import { isKeyOwnedByUser } from "../utils/s3Keys";
 import { isS3NotFoundError } from "../utils/s3Errors";
+import { MAX_IMAGE_BYTES } from "../config/constants";
 
 export class RestStorage {
     constructor(private readonly s3Service: S3Service) {}
@@ -14,7 +15,7 @@ export class RestStorage {
 
         const upload = multer({
             storage: multer.memoryStorage(),
-            limits: { fileSize: 10 * 1024 * 1024 },
+            limits: { fileSize: MAX_IMAGE_BYTES },
         });
 
         router.post(

@@ -35,6 +35,7 @@ describe("RestAuth", () => {
         vi.clearAllMocks();
 
         mockUserService = createMockUserService();
+        mockUserService.isActiveUser.mockResolvedValue(true);
 
         mockPasswordUtils = vi.mocked(PasswordUtils);
         mockCrypto = vi.mocked(crypto);
@@ -327,6 +328,15 @@ describe("RestAuth", () => {
             await request(appWithCookies()).get("/auth/token").set("Cookie", "auth-token=cookie-token").expect(200);
 
             expect(mockJwtAuthenticator.verifyToken).toHaveBeenCalledWith("cookie-token");
+        });
+
+        it("returns 401 for a deleted user", async () => {
+            mockJwtAuthenticator.verifyToken.mockReturnValue({ uuid: "uuid-123", username: "testuser", id: "id-1" });
+            mockUserService.isActiveUser.mockResolvedValue(false);
+
+            await request(app).get("/auth/token").set("Authorization", "Bearer valid-token").expect(401);
+
+            expect(mockJwtAuthenticator.generateToken).not.toHaveBeenCalled();
         });
 
         it("returns 401 without a token", async () => {

@@ -54,7 +54,8 @@ describe("FileService", () => {
                 "object-key-123",
                 "test-file.txt",
                 "text/plain",
-                1024
+                1024,
+                "abc123"
             );
 
             expect(mockedFileModel).toHaveBeenCalledWith({
@@ -63,6 +64,7 @@ describe("FileService", () => {
                 originalName: "test-file.txt",
                 mimeType: "text/plain",
                 size: 1024,
+                sha256: "abc123",
                 uploadedAt: mockDate,
             });
 
@@ -119,14 +121,14 @@ describe("FileService", () => {
     });
 
     describe("isFileDuplicate", () => {
-        it("should return true if a file with the same name exists for the user", async () => {
+        it("should return true if a file with the same content exists for the user", async () => {
             mockedFileModel.countDocuments.mockResolvedValue(1);
 
-            const result = await fileService.isFileDuplicate("duplicate-file.txt", "user123");
+            const result = await fileService.isFileDuplicate("abc123", "user123");
 
             expect(mockedFileModel.countDocuments).toHaveBeenCalledWith({
                 userId: "user123",
-                originalName: "duplicate-file.txt",
+                sha256: "abc123",
             });
             expect(result).toBe(true);
         });
@@ -134,7 +136,7 @@ describe("FileService", () => {
         it("should return false if no duplicate file exists", async () => {
             mockedFileModel.countDocuments.mockResolvedValue(0);
 
-            const result = await fileService.isFileDuplicate("unique-file.txt", "user123");
+            const result = await fileService.isFileDuplicate("def456", "user123");
 
             expect(result).toBe(false);
         });
@@ -142,7 +144,7 @@ describe("FileService", () => {
         it("should return false if an error occurs", async () => {
             mockedFileModel.countDocuments.mockRejectedValue(new Error("Database error"));
 
-            const result = await fileService.isFileDuplicate("error-file.txt", "user123");
+            const result = await fileService.isFileDuplicate("abc123", "user123");
 
             expect(result).toBe(false);
             expect(logger.error).toHaveBeenCalledWith(expect.stringContaining("Error checking file duplicate"));

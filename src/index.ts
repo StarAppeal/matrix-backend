@@ -16,6 +16,8 @@ import { OwmApiService } from "./services/owmApiService";
 import { ImageServiceFactory } from "./services/imageService";
 import { CacheService } from "./services/cacheService";
 import { DeviceService } from "./services/db/deviceService";
+import { safeLookup } from "./utils/safeLookup";
+import { MAX_IMAGE_BYTES } from "./config/constants";
 
 async function bootstrap() {
     const runtimeConfig = loadRuntimeConfig();
@@ -26,9 +28,13 @@ async function bootstrap() {
     const s3Service = new S3Service(runtimeConfig.s3, fileService);
     const userService = new UserService();
 
+    // Fetches user-supplied URLs: only public addresses, and never more than the upload limit in memory
     const imageHttpClient = new HttpClient({
         timeout: 10000,
         maxRedirects: 0,
+        maxContentLength: MAX_IMAGE_BYTES,
+        maxBodyLength: MAX_IMAGE_BYTES,
+        lookup: safeLookup,
     });
 
     const cacheService = new CacheService();

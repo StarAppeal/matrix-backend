@@ -101,6 +101,12 @@ export class DeviceService {
         if (!device) return { status: "unknown" };
 
         if (device.userUuid) {
+            // A token is handed out until the device first connects with one; that keeps a lost poll
+            // response retryable. Afterwards a poll would rotate the token and kick the live connection.
+            const connectedSincePairing =
+                !!device.lastSeenAt && !!device.pairedAt && device.lastSeenAt >= device.pairedAt;
+            if (connectedSincePairing) return { status: "expired" };
+
             const token = DEVICE_TOKEN_PREFIX + randomBytes(32).toString("base64url");
             await DeviceModel.updateOne(
                 { _id: device._id, userUuid: device.userUuid },
@@ -148,7 +154,11 @@ export class DeviceService {
 
     public async unpair(userUuid: string, id: string): Promise<boolean> {
         if (!isValidObjectId(id)) return false;
-        const result = await DeviceModel.updateOne({ _id: id, userUuid }, { $unset: UNPAIR }).exec();
+        // The close of its websocket marks it offline too; this keeps the document right even if that never runs
+        const result = await DeviceModel.updateOne(
+            { _id: id, userUuid },
+            { $unset: UNPAIR, $set: { online: false } }
+        ).exec();
         return result.matchedCount > 0;
     }
 
