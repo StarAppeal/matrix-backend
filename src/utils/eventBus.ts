@@ -35,6 +35,8 @@ export interface SendStateCommand {
     oldState?: MatrixState;
     // Only this connection of the user, e.g. the initial state of a newly connected device.
     connectionId?: number;
+    // Frame to send after a switch to pixel mode instead of the stored one.
+    pixels?: Buffer;
 }
 
 export type AppEvents = {

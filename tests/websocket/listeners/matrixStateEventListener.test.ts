@@ -204,6 +204,20 @@ describe("MatrixStateEventListener", () => {
             );
         });
 
+        it("sends the frame from the command instead of the stored one", async () => {
+            const transient = Buffer.alloc(64 * 64 * 3, 9);
+
+            await eventBusListeners.get(COMMAND_SEND_STATE)!({
+                uuid: "user-1",
+                state: pixelState,
+                oldState: { global: { mode: "text" } },
+                pixels: transient,
+            });
+
+            expect(mockPixelService.getFrame).not.toHaveBeenCalled();
+            expect(mockWss.sendBinary).toHaveBeenCalledWith("user-1", toPixelBinaryFrame(transient), undefined);
+        });
+
         it("sends the frame on (re)connect to that connection only, when there is no old state", async () => {
             await eventBusListeners.get(COMMAND_SEND_STATE)!({ uuid: "user-1", state: pixelState, connectionId: 3 });
 
