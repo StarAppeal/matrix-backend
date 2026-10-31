@@ -49,6 +49,17 @@ describe("ApiKeyService", () => {
             expect(await service.create("u1", "one too many")).toEqual({ ok: false, error: "LIMIT_REACHED" });
             expect(ApiKeyModel.create).not.toHaveBeenCalled();
         });
+
+        it("undoes its own key if concurrent requests pushed the user over the limit", async () => {
+            vi.mocked(ApiKeyModel.countDocuments)
+                .mockReturnValueOnce(exec(MAX_API_KEYS_PER_USER - 1) as any)
+                .mockReturnValueOnce(exec(MAX_API_KEYS_PER_USER + 1) as any);
+            vi.mocked(ApiKeyModel.create).mockImplementation(async (doc: any) => ({ _id: "k1", ...doc }) as any);
+            vi.mocked(ApiKeyModel.deleteOne).mockReturnValue(exec({ deletedCount: 1 }) as any);
+
+            expect(await service.create("u1", "racing")).toEqual({ ok: false, error: "LIMIT_REACHED" });
+            expect(ApiKeyModel.deleteOne).toHaveBeenCalledWith({ _id: "k1" });
+        });
     });
 
     describe("findByToken", () => {

@@ -51,6 +51,12 @@ export class ApiKeyService {
             tokenHash: hashSecret(token),
             scopes: ["display:write"],
         });
+
+        // The check above is not atomic: concurrent requests can overshoot, so undo ours if they did
+        if ((await ApiKeyModel.countDocuments({ userUuid }).exec()) > MAX_API_KEYS_PER_USER) {
+            await ApiKeyModel.deleteOne({ _id: key._id }).exec();
+            return { ok: false, error: "LIMIT_REACHED" };
+        }
         return { ok: true, key: ApiKeyService.toPayload(key), token };
     }
 
