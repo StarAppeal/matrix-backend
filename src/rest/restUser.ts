@@ -151,7 +151,7 @@ export class RestUser {
                 const { currentPassword, password, passwordConfirmation } = bodyOf(req, passwordSchema);
 
                 if (password !== passwordConfirmation) {
-                    return badRequest(res, "Passwörter stimmen nicht überein", undefined, "PASSWORD_MISMATCH");
+                    return badRequest(res, "Passwords do not match", undefined, "PASSWORD_MISMATCH");
                 }
 
                 const passwordValidation = PasswordUtils.validatePassword(password);
@@ -173,7 +173,7 @@ export class RestUser {
                 if (!currentPasswordValid) {
                     return badRequest(
                         res,
-                        "Aktuelles Passwort ist falsch",
+                        "Current password is incorrect",
                         { field: "currentPassword", code: "INVALID_CURRENT_PASSWORD" },
                         "INVALID_CURRENT_PASSWORD"
                     );

@@ -38,7 +38,7 @@ export class PasswordUtils {
         if (password.length < minLength) {
             return {
                 valid: false,
-                message: `Passwort muss mindestens ${minLength} Zeichen lang sein.`,
+                message: `Password must be at least ${minLength} characters long.`,
                 code: "PASSWORD_TOO_SHORT",
             };
         }
@@ -46,7 +46,7 @@ export class PasswordUtils {
         if (Buffer.byteLength(password, "utf8") > MAX_PASSWORD_BYTES) {
             return {
                 valid: false,
-                message: `Passwort darf höchstens ${MAX_PASSWORD_BYTES} Bytes lang sein.`,
+                message: `Password must be at most ${MAX_PASSWORD_BYTES} bytes long.`,
                 code: "PASSWORD_TOO_LONG",
             };
         }
@@ -54,7 +54,7 @@ export class PasswordUtils {
         if (!hasUpperCase) {
             return {
                 valid: false,
-                message: "Passwort muss mindestens einen Großbuchstaben enthalten.",
+                message: "Password must contain at least one uppercase letter.",
                 code: "PASSWORD_NO_UPPERCASE",
             };
         }
@@ -62,7 +62,7 @@ export class PasswordUtils {
         if (!hasLowerCase) {
             return {
                 valid: false,
-                message: "Passwort muss mindestens einen Kleinbuchstaben enthalten.",
+                message: "Password must contain at least one lowercase letter.",
                 code: "PASSWORD_NO_LOWERCASE",
             };
         }
@@ -70,7 +70,7 @@ export class PasswordUtils {
         if (!hasNumber) {
             return {
                 valid: false,
-                message: "Passwort muss mindestens eine Zahl enthalten.",
+                message: "Password must contain at least one number.",
                 code: "PASSWORD_NO_NUMBER",
             };
         }
@@ -78,11 +78,11 @@ export class PasswordUtils {
         if (!hasSpecialChar) {
             return {
                 valid: false,
-                message: "Passwort muss mindestens ein Sonderzeichen enthalten.",
+                message: "Password must contain at least one special character.",
                 code: "PASSWORD_NO_SPECIAL_CHAR",
             };
         }
 
-        return { valid: true, message: "Passwort ist gültig." };
+        return { valid: true, message: "Password is valid." };
     }
 }

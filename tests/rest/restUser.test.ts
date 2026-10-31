@@ -485,7 +485,7 @@ describe("RestUser", () => {
 
             const response = await request(testEnv.app).put("/user/me/password").send(invalidData).expect(400);
 
-            expect(response.body.data.message).toBe("Passwörter stimmen nicht überein");
+            expect(response.body.data.message).toBe("Passwords do not match");
         });
 
         it("should return bad request for invalid password", async () => {
@@ -534,7 +534,7 @@ describe("RestUser", () => {
             const { PasswordUtils } = await import("../../src/utils/passwordUtils");
             vi.mocked(PasswordUtils.validatePassword).mockReturnValue({
                 valid: false,
-                message: "Passwort muss mindestens 8 Zeichen lang sein.",
+                message: "Password must be at least 8 characters long.",
                 code: "PASSWORD_TOO_SHORT",
             });
 
