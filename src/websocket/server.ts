@@ -22,8 +22,14 @@ import logger from "../utils/logger";
 const MAX_PAYLOAD_BYTES = 64 * 1024;
 const SHUTDOWN_CLIENT_GRACE_MS = 2000;
 
+// A user can have several devices connected at once. A device reconnecting replaces its own
+// older socket; connections without a device (user JWT, e.g. the desktop `local` binary) share one slot.
+const JWT_CLIENT_KEY = "";
+
+const clientKeyOf = (ws: ExtendedWebSocket) => ws.payload?.deviceId ?? JWT_CLIENT_KEY;
+
 export class ExtendedWebSocketServer {
-    private readonly uuidClientMap = new Map<string, ExtendedWebSocket>();
+    private readonly userClients = new Map<string, Map<string, ExtendedWebSocket>>();
 
     private readonly _wss: WebSocketServer;
     private readonly userService: UserService;
@@ -45,26 +51,27 @@ export class ExtendedWebSocketServer {
         this._setupConnectionHandling();
     }
 
-    public sendPayload(uuid: string, type: WebsocketOutboundType, payload: unknown): boolean {
-        const client = this._findClientByUUID(uuid);
-        if (client && client.readyState === WebSocket.OPEN) {
-            logger.debug(`Sending payload (${type}) to user ${uuid}`);
-            client.send(JSON.stringify({ type, payload }), { binary: false });
-            return true;
+    public sendPayload(uuid: string, type: WebsocketOutboundType, payload: unknown, connectionId?: number): boolean {
+        const clients = this._openClientsOf(uuid, connectionId);
+        if (clients.length === 0) {
+            logger.warn(`No open websocket connection for user ${uuid}. Cannot send payload.`);
+            return false;
         }
-        logger.warn(`Websocket connection for user ${uuid} is not open. Cannot send payload.`);
-        return false;
+        logger.debug(`Sending payload (${type}) to ${clients.length} connection(s) of user ${uuid}`);
+        const message = JSON.stringify({ type, payload });
+        clients.forEach((client) => client.send(message, { binary: false }));
+        return true;
     }
 
-    public sendBinary(uuid: string, buffer: Buffer): boolean {
-        const client = this._findClientByUUID(uuid);
-        if (client && client.readyState === WebSocket.OPEN) {
-            logger.info(`Sending binary frame to user ${uuid}`);
-            client.send(buffer, { binary: true });
-            return true;
+    public sendBinary(uuid: string, buffer: Buffer, connectionId?: number): boolean {
+        const clients = this._openClientsOf(uuid, connectionId);
+        if (clients.length === 0) {
+            logger.warn(`No open websocket connection for user ${uuid}. Cannot send binary.`);
+            return false;
         }
-        logger.warn(`Websocket connection for user ${uuid} is not open. Cannot send binary.`);
-        return false;
+        logger.info(`Sending binary frame to ${clients.length} connection(s) of user ${uuid}`);
+        clients.forEach((client) => client.send(buffer, { binary: true }));
+        return true;
     }
 
     public sendToDevice(deviceId: string, type: WebsocketOutboundType, payload: unknown): boolean {
@@ -97,15 +104,17 @@ export class ExtendedWebSocketServer {
     }
 
     public getUser(uuid: string): IUser | undefined {
-        return this._findClientByUUID(uuid)?.user;
+        const clients = this.userClients.get(uuid);
+        return clients?.values().next().value?.user;
     }
 
     public updateUserInMap(user: IUser): void {
-        const client = this._findClientByUUID(user.uuid);
-        if (client) {
+        const clients = this.userClients.get(user.uuid);
+        if (!clients) return;
+        clients.forEach((client) => {
             client.user = user;
-            logger.debug(`Updated user ${user.uuid} data on active socket connection`);
-        }
+        });
+        logger.debug(`Updated user ${user.uuid} data on ${clients.size} active socket connection(s)`);
     }
 
     public getConnectedClients(): Set<ExtendedWebSocket> {
@@ -137,13 +146,19 @@ export class ExtendedWebSocketServer {
 
     private _onNewClientReady(ws: ExtendedWebSocket): void {
         const uuid = ws.payload?.uuid;
+        const key = clientKeyOf(ws);
 
         if (uuid) {
-            const existingClient = this.uuidClientMap.get(uuid);
+            let clients = this.userClients.get(uuid);
+            if (!clients) {
+                clients = new Map();
+                this.userClients.set(uuid, clients);
+            }
+            const existingClient = clients.get(key);
 
             if (existingClient && existingClient.readyState === WebSocket.OPEN) {
                 // Setup finishes asynchronously, so an older connection can complete after a newer one.
-                if ((existingClient.connectionSeq ?? 0) > (ws.connectionSeq ?? 0)) {
+                if (existingClient.connectionSeq > ws.connectionSeq) {
                     logger.warn(
                         `Connection of user ${uuid} was superseded by a newer one while connecting. Closing it.`
                     );
@@ -151,11 +166,11 @@ export class ExtendedWebSocketServer {
                     return;
                 }
 
-                logger.warn(`User ${uuid} connected again. Closing old zombie connection.`);
+                logger.warn(`Client of user ${uuid} connected again. Closing old zombie connection.`);
                 existingClient.close(1000, "New connection established");
             }
 
-            this.uuidClientMap.set(uuid, ws);
+            clients.set(key, ws);
         }
 
         logger.info("WebSocket client connected and authenticated");
@@ -170,41 +185,59 @@ export class ExtendedWebSocketServer {
             const uuid = ws.payload?.uuid;
             if (!uuid) return;
 
-            const mappedClient = this.uuidClientMap.get(uuid);
+            // Subscriptions belong to the socket, so they are released even for a replaced one.
+            if (ws.user) {
+                appEventBus.emit(WEBSOCKET_CLIENT_DISCONNECTED, {
+                    uuid: ws.user.uuid,
+                    user: ws.user,
+                    connectionId: ws.connectionSeq,
+                });
+            }
+
+            const clients = this.userClients.get(uuid);
+            if (clients?.get(key) !== ws) {
+                logger.debug(`Ignored disconnect for zombie client of user ${uuid}`);
+                return;
+            }
+
+            clients.delete(key);
+            if (clients.size === 0) this.userClients.delete(uuid);
+
             const deviceId = ws.payload?.deviceId;
-            if (deviceId && (mappedClient === ws || mappedClient?.payload?.deviceId !== deviceId)) {
+            if (deviceId) {
                 appEventBus.emit(DEVICE_DISCONNECTED, { deviceId });
             }
 
-            if (mappedClient === ws) {
-                this.uuidClientMap.delete(uuid);
-
-                if (ws.user) {
-                    appEventBus.emit(WEBSOCKET_CLIENT_DISCONNECTED, { uuid: ws.user.uuid, user: ws.user });
-                }
-
-                logger.info("User disconnected");
-            } else {
-                logger.debug(`Ignored disconnect for zombie client of user ${uuid}`);
-            }
+            logger.info("Client disconnected");
         });
 
-        // send initial state and settings
-        appEventBus.emit(COMMAND_SEND_STATE, { uuid: ws.user.uuid, state: ws.user.lastState });
-        appEventBus.emit(COMMAND_SEND_SETTINGS, { uuid: ws.user.uuid });
+        // send initial state and settings to the new connection only
+        appEventBus.emit(COMMAND_SEND_STATE, {
+            uuid: ws.user.uuid,
+            state: ws.user.lastState,
+            connectionId: ws.connectionSeq,
+        });
+        appEventBus.emit(COMMAND_SEND_SETTINGS, { uuid: ws.user.uuid, connectionId: ws.connectionSeq });
 
         if (ws.payload?.deviceId) {
             appEventBus.emit(DEVICE_CONNECTED, { deviceId: ws.payload.deviceId });
         }
     }
 
-    private _findClientByUUID(uuid: string): ExtendedWebSocket | undefined {
-        return this.uuidClientMap.get(uuid);
+    private _openClientsOf(uuid: string, connectionId?: number): ExtendedWebSocket[] {
+        const clients = this.userClients.get(uuid);
+        if (!clients) return [];
+        return [...clients.values()].filter(
+            (client) =>
+                client.readyState === WebSocket.OPEN &&
+                (connectionId === undefined || client.connectionSeq === connectionId)
+        );
     }
 
     private _findClientByDeviceId(deviceId: string): ExtendedWebSocket | undefined {
-        for (const client of this.uuidClientMap.values()) {
-            if (client.payload?.deviceId === deviceId) return client;
+        for (const clients of this.userClients.values()) {
+            const client = clients.get(deviceId);
+            if (client) return client;
         }
         return undefined;
     }

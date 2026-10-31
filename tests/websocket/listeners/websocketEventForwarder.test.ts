@@ -70,10 +70,10 @@ describe("WebsocketEventForwarder", () => {
         const handler = eventBusListeners.get(COMMAND_SEND_SETTINGS);
         mockWss.getUser.mockReturnValue({ uuid: "user-1", timezone: "America/New_York" } as any);
 
-        handler!({ uuid: "user-1" });
+        handler!({ uuid: "user-1", connectionId: 7 });
 
         expect(mockWss.getUser).toHaveBeenCalledWith("user-1");
-        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "SETTINGS", { timezone: "America/New_York" });
+        expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "SETTINGS", { timezone: "America/New_York" }, 7);
     });
 
     it("should handle WEATHER_STATE_UPDATED_EVENT by sending to all subscribers", () => {

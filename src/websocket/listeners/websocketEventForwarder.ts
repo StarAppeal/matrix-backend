@@ -30,11 +30,11 @@ export class WebsocketEventForwarder implements Disposable {
             this.wss.updateUserInMap(user);
         });
 
-        this.subscriptions.on(COMMAND_SEND_SETTINGS, ({ uuid }) => {
+        this.subscriptions.on(COMMAND_SEND_SETTINGS, ({ uuid, connectionId }) => {
             logger.debug(`Received settings request for user ${uuid}`);
             const user = this.wss.getUser(uuid);
             if (user) {
-                this.wss.sendPayload(uuid, WebsocketOutboundType.SETTINGS, { timezone: user.timezone });
+                this.wss.sendPayload(uuid, WebsocketOutboundType.SETTINGS, { timezone: user.timezone }, connectionId);
             } else {
                 logger.warn(`Could not find client/user ${uuid} to send settings`);
             }

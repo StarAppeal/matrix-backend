@@ -19,6 +19,7 @@ export class SubscribeEvent extends CustomWebsocketEvent<string> {
             uuid: this.ws.user.uuid,
             topic,
             user: this.ws.user,
+            connectionId: this.ws.connectionSeq,
         });
     };
 }

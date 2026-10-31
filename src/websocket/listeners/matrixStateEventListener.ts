@@ -17,10 +17,10 @@ export class MatrixStateEventListener extends BaseEventListener<typeof COMMAND_S
         super(wss, COMMAND_SEND_STATE);
     }
 
-    protected async handleEvent({ uuid, state, oldState }: SendStateCommand): Promise<void> {
+    protected async handleEvent({ uuid, state, oldState, connectionId }: SendStateCommand): Promise<void> {
         logger.debug(`Received state update for user ${uuid}`);
 
-        const sent = this.wss.sendPayload(uuid, WebsocketOutboundType.STATE, state);
+        const sent = this.wss.sendPayload(uuid, WebsocketOutboundType.STATE, state, connectionId);
         if (!sent) return;
 
         if (state?.global?.mode === "image" && state.image?.s3_key) {
@@ -52,7 +52,7 @@ export class MatrixStateEventListener extends BaseEventListener<typeof COMMAND_S
                     fitMode
                 );
 
-                this.wss.sendBinary(uuid, binaryFrame);
+                this.wss.sendBinary(uuid, binaryFrame, connectionId);
             } catch (error) {
                 logger.error(`Failed to process and send S3 image for user ${uuid}:`, error);
             }

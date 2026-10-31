@@ -6,5 +6,5 @@ export interface ExtendedWebSocket extends WebSocket {
     payload: DecodedToken;
     isAlive: boolean;
     user: IUser;
-    connectionSeq?: number;
+    connectionSeq: number;
 }

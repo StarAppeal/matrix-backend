@@ -59,51 +59,76 @@ describe("PollingCoordinator", () => {
         expect(appEventBus.on).toHaveBeenCalledWith(WEBSOCKET_UNSUBSCRIBE_REQUEST, expect.any(Function));
     });
 
+    const subscribe = (topic: string, connectionId: number, user: any = {}) =>
+        eventBusListeners.get(WEBSOCKET_SUBSCRIBE_REQUEST)!({ uuid: "user-123", topic, user, connectionId });
+    const unsubscribe = (topic: string, connectionId: number, user: any = {}) =>
+        eventBusListeners.get(WEBSOCKET_UNSUBSCRIBE_REQUEST)!({ uuid: "user-123", topic, user, connectionId });
+    const disconnect = (connectionId: number, user: any = { uuid: "user-123" }) =>
+        eventBusListeners.get(WEBSOCKET_CLIENT_DISCONNECTED)!({ uuid: "user-123", user, connectionId });
+
     describe("WEBSOCKET_CLIENT_DISCONNECTED", () => {
-        it("should stop music and tamagotchi polling, and unsubscribe weather if location exists", () => {
-            const disconnectHandler = eventBusListeners.get(WEBSOCKET_CLIENT_DISCONNECTED);
-            expect(disconnectHandler).toBeDefined();
+        it("stops every topic the connection subscribed to", () => {
+            const user = { uuid: "user-123", location: { lat: 10.5, lon: 20.5 } };
+            subscribe("music", 1);
+            subscribe("tamagotchi", 1);
+            subscribe("clock", 1, user);
 
-            const mockUser = {
-                uuid: "user-123",
-                location: { lat: 10.5, lon: 20.5 },
-            };
-
-            disconnectHandler!({ uuid: "user-123", user: mockUser });
+            disconnect(1, user);
 
             expect(mockMusicService.stopPollingForUser).toHaveBeenCalledWith("user-123");
             expect(mockTamagotchiService.stopPollingForUser).toHaveBeenCalledWith("user-123");
             expect(mockWeatherService.unsubscribeUser).toHaveBeenCalledWith("user-123", 10.5, 20.5);
         });
 
-        it("should stop music and tamagotchi polling, but skip weather unsubscription if no location", () => {
-            const disconnectHandler = eventBusListeners.get(WEBSOCKET_CLIENT_DISCONNECTED);
-            disconnectHandler!({ uuid: "user-123", user: { uuid: "user-123" } });
+        it("skips weather unsubscription if the user has no location", () => {
+            subscribe("clock", 1);
+            disconnect(1);
 
-            expect(mockMusicService.stopPollingForUser).toHaveBeenCalledWith("user-123");
-            expect(mockTamagotchiService.stopPollingForUser).toHaveBeenCalledWith("user-123");
             expect(mockWeatherService.unsubscribeUser).not.toHaveBeenCalled();
+        });
+
+        it("leaves topics alone the connection never subscribed to", () => {
+            disconnect(1);
+
+            expect(mockMusicService.stopPollingForUser).not.toHaveBeenCalled();
+            expect(mockTamagotchiService.stopPollingForUser).not.toHaveBeenCalled();
+        });
+
+        it("keeps polling while another connection of the user still subscribes", () => {
+            subscribe("music", 1);
+            subscribe("music", 2);
+
+            disconnect(1);
+            expect(mockMusicService.stopPollingForUser).not.toHaveBeenCalled();
+
+            disconnect(2);
+            expect(mockMusicService.stopPollingForUser).toHaveBeenCalledWith("user-123");
         });
     });
 
     describe("WEBSOCKET_SUBSCRIBE_REQUEST", () => {
         it("subscribes to weather for a location on the equator and prime meridian", () => {
             const handler = eventBusListeners.get(WEBSOCKET_SUBSCRIBE_REQUEST);
-            handler!({ uuid: "user-123", topic: "clock", user: { location: { name: "Null Island", lat: 0, lon: 0 } } });
+            handler!({
+                uuid: "user-123",
+                topic: "clock",
+                user: { location: { name: "Null Island", lat: 0, lon: 0 } },
+                connectionId: 1,
+            });
 
             expect(mockWeatherService.subscribeUser).toHaveBeenCalledWith("user-123", 0, 0);
         });
 
         it("does not subscribe to weather when coordinates are missing", () => {
             const handler = eventBusListeners.get(WEBSOCKET_SUBSCRIBE_REQUEST);
-            handler!({ uuid: "user-123", topic: "clock", user: { location: { name: "Nowhere" } } });
+            handler!({ uuid: "user-123", topic: "clock", user: { location: { name: "Nowhere" } }, connectionId: 1 });
 
             expect(mockWeatherService.subscribeUser).not.toHaveBeenCalled();
         });
 
         it("emits an empty weather update when coordinates are missing", () => {
             const handler = eventBusListeners.get(WEBSOCKET_SUBSCRIBE_REQUEST);
-            handler!({ uuid: "user-123", topic: "clock", user: { location: { name: "Nowhere" } } });
+            handler!({ uuid: "user-123", topic: "clock", user: { location: { name: "Nowhere" } }, connectionId: 1 });
 
             expect(appEventBus.emit).toHaveBeenCalledWith(WEATHER_STATE_UPDATED_EVENT, {
                 weatherData: null,
@@ -113,7 +138,7 @@ describe("PollingCoordinator", () => {
 
         it("should start music polling when topic is music", () => {
             const handler = eventBusListeners.get(WEBSOCKET_SUBSCRIBE_REQUEST);
-            handler!({ uuid: "user-123", topic: "music", user: {} });
+            handler!({ uuid: "user-123", topic: "music", user: {}, connectionId: 1 });
 
             expect(mockMusicService.startPollingForUser).toHaveBeenCalledWith("user-123");
             expect(mockWeatherService.subscribeUser).not.toHaveBeenCalled();
@@ -121,7 +146,7 @@ describe("PollingCoordinator", () => {
 
         it("should start tamagotchi polling when topic is tamagotchi", () => {
             const handler = eventBusListeners.get(WEBSOCKET_SUBSCRIBE_REQUEST);
-            handler!({ uuid: "user-123", topic: "tamagotchi", user: {} });
+            handler!({ uuid: "user-123", topic: "tamagotchi", user: {}, connectionId: 1 });
 
             expect(mockTamagotchiService.startPollingForUser).toHaveBeenCalledWith("user-123");
         });
@@ -129,7 +154,7 @@ describe("PollingCoordinator", () => {
         it("should subscribe to weather when topic is clock and location is present", () => {
             const handler = eventBusListeners.get(WEBSOCKET_SUBSCRIBE_REQUEST);
             const user = { location: { lat: 1, lon: 2 } };
-            handler!({ uuid: "user-123", topic: "clock", user });
+            handler!({ uuid: "user-123", topic: "clock", user, connectionId: 1 });
 
             expect(mockWeatherService.subscribeUser).toHaveBeenCalledWith("user-123", 1, 2);
         });
@@ -137,25 +162,58 @@ describe("PollingCoordinator", () => {
 
     describe("WEBSOCKET_UNSUBSCRIBE_REQUEST", () => {
         it("should stop music polling when topic is music", () => {
-            const handler = eventBusListeners.get(WEBSOCKET_UNSUBSCRIBE_REQUEST);
-            handler!({ uuid: "user-123", topic: "music", user: {} });
+            subscribe("music", 1);
+            unsubscribe("music", 1);
 
             expect(mockMusicService.stopPollingForUser).toHaveBeenCalledWith("user-123");
         });
 
         it("should stop tamagotchi polling when topic is tamagotchi", () => {
-            const handler = eventBusListeners.get(WEBSOCKET_UNSUBSCRIBE_REQUEST);
-            handler!({ uuid: "user-123", topic: "tamagotchi", user: {} });
+            subscribe("tamagotchi", 1);
+            unsubscribe("tamagotchi", 1);
 
             expect(mockTamagotchiService.stopPollingForUser).toHaveBeenCalledWith("user-123");
         });
 
         it("should unsubscribe weather when topic is clock and location is present", () => {
-            const handler = eventBusListeners.get(WEBSOCKET_UNSUBSCRIBE_REQUEST);
             const user = { location: { lat: 1, lon: 2 } };
-            handler!({ uuid: "user-123", topic: "clock", user });
+            subscribe("clock", 1, user);
+            unsubscribe("clock", 1, user);
 
             expect(mockWeatherService.unsubscribeUser).toHaveBeenCalledWith("user-123", 1, 2);
+        });
+
+        it("ignores an unsubscribe without a matching subscribe", () => {
+            unsubscribe("music", 1);
+
+            expect(mockMusicService.stopPollingForUser).not.toHaveBeenCalled();
+        });
+
+        it("stops only after the last connection of the user unsubscribed", () => {
+            subscribe("music", 1);
+            subscribe("music", 2);
+
+            unsubscribe("music", 1);
+            expect(mockMusicService.stopPollingForUser).not.toHaveBeenCalled();
+
+            unsubscribe("music", 2);
+            expect(mockMusicService.stopPollingForUser).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    describe("several connections", () => {
+        it("starts the service again for a further connection so it resends the current state", () => {
+            subscribe("music", 1);
+            subscribe("music", 2);
+
+            expect(mockMusicService.startPollingForUser).toHaveBeenCalledTimes(2);
+        });
+
+        it("does not start again when the same connection subscribes twice", () => {
+            subscribe("music", 1);
+            subscribe("music", 1);
+
+            expect(mockMusicService.startPollingForUser).toHaveBeenCalledTimes(1);
         });
     });
 });
