@@ -11,7 +11,6 @@ const createSchema = defineSchema({
 
 const idParams = validateParams({ id: { required: true, validator: v.isObjectId() } });
 
-/** Developer API keys of the logged-in user, mounted under `/api/api-keys`. */
 export class RestApiKeys {
     constructor(private readonly apiKeyService: ApiKeyService) {}
 

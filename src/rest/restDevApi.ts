@@ -2,7 +2,7 @@ import express, { Request } from "express";
 import { asyncHandler } from "./middleware/asyncHandler";
 import { requireApiScope } from "./middleware/authenticateApiKey";
 import { apiKeyLimiter } from "./middleware/rateLimit";
-import { bodyOf, defineSchema, queryOf, v, validateBody, validateQuery, Validator } from "./middleware/validate";
+import { bodyOf, defineSchema, queryOf, v, validateBody, validateQuery } from "./middleware/validate";
 import { accepted, badRequest, notFound, ok } from "./utils/responses";
 import { imageToPixels, PixelService } from "../services/db/pixelService";
 import { DeviceService } from "../services/db/deviceService";
@@ -13,7 +13,6 @@ import { MATRIX_HEIGHT, MATRIX_WIDTH, PIXEL_FRAME_BYTES } from "../config/consta
 import logger from "../utils/logger";
 
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
-const HEX_COLOR = /^#?[0-9a-f]{6}$/i;
 const MAX_TEXT_LENGTH = 1000;
 const PIXEL_COUNT = MATRIX_WIDTH * MATRIX_HEIGHT;
 
@@ -21,8 +20,7 @@ const imageQuerySchema = defineSchema({
     fit: { validator: v.isEnum(IMAGE_FIT_MODES) },
 });
 
-const isHexColor: Validator<string> = (value) =>
-    typeof value === "string" && HEX_COLOR.test(value) ? true : 'must be a "#rrggbb" color';
+const isHexColor = v.isHexColor();
 
 // Unset fields keep the values the user last had in the app
 const textBodySchema = defineSchema({
@@ -52,15 +50,15 @@ function parsePixels(body: unknown): Buffer | string {
     const frame = Buffer.alloc(PIXEL_FRAME_BYTES);
     for (let i = 0; i < PIXEL_COUNT; i++) {
         const color = pixels[i];
-        if (typeof color !== "string" || !HEX_COLOR.test(color)) {
-            return `pixels[${i}] must be a "#rrggbb" color`;
+        const valid = isHexColor(color);
+        if (valid !== true) {
+            return `pixels[${i}] ${valid}`;
         }
         frame.writeUIntBE(parseInt(color.replace("#", ""), 16), i * 3, 3);
     }
     return frame;
 }
 
-/** The public developer API, mounted under `/api/v1` behind `authenticateApiKey`. */
 export class RestDevApi {
     constructor(
         private readonly pixelService: PixelService,
