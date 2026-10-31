@@ -422,6 +422,25 @@ describe("ExtendedWebSocketServer", () => {
             expect(appEventBus.emit).not.toHaveBeenCalledWith(DEVICE_DISCONNECTED, expect.anything());
         });
 
+        it("replaces a JWT connection with a newer one without device events, next to a device", () => {
+            const device = makeClient("user-1", "dev-1");
+            const oldJwt = makeClient("user-1");
+            const newJwt = makeClient("user-1");
+            connectionHandler(device, {});
+            connectionHandler(oldJwt, {});
+            connectionHandler(newJwt, {});
+            vi.mocked(appEventBus.emit).mockClear();
+
+            disconnectCallbacks[1]();
+
+            expect(oldJwt.close).toHaveBeenCalledWith(1000, "New connection established");
+            expect(device.close).not.toHaveBeenCalled();
+            expect(appEventBus.emit).not.toHaveBeenCalledWith(DEVICE_DISCONNECTED, expect.anything());
+            expect(extendedWss.sendPayload("user-1", WebsocketOutboundType.STATE, {})).toBe(true);
+            expect(newJwt.send).toHaveBeenCalled();
+            expect(device.send).toHaveBeenCalled();
+        });
+
         it("keeps the device online when its own reconnect replaced the old socket", () => {
             connectionHandler(makeClient("user-1", "dev-1"), {});
             connectionHandler(makeClient("user-1", "dev-1"), {});

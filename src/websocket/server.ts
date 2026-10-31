@@ -24,9 +24,12 @@ const SHUTDOWN_CLIENT_GRACE_MS = 2000;
 
 // A user can have several devices connected at once. A device reconnecting replaces its own
 // older socket; connections without a device (user JWT, e.g. the desktop `local` binary) share one slot.
+// Browsers don't connect here (the preview talks to the sidecar), so that slot only holds dev tools.
 const JWT_CLIENT_KEY = "";
 
 const clientKeyOf = (ws: ExtendedWebSocket) => ws.payload?.deviceId ?? JWT_CLIENT_KEY;
+
+const describeDevice = (ws: ExtendedWebSocket) => (ws.payload?.deviceId ? ` (device ${ws.payload.deviceId})` : "");
 
 export class ExtendedWebSocketServer {
     private readonly userClients = new Map<string, Map<string, ExtendedWebSocket>>();
@@ -160,13 +163,15 @@ export class ExtendedWebSocketServer {
                 // Setup finishes asynchronously, so an older connection can complete after a newer one.
                 if (existingClient.connectionSeq > ws.connectionSeq) {
                     logger.warn(
-                        `Connection of user ${uuid} was superseded by a newer one while connecting. Closing it.`
+                        `Connection of user ${uuid}${describeDevice(ws)} was superseded by a newer one while connecting. Closing it.`
                     );
                     ws.close(1000, "Superseded by newer connection");
                     return;
                 }
 
-                logger.warn(`Client of user ${uuid} connected again. Closing old zombie connection.`);
+                logger.warn(
+                    `Client of user ${uuid}${describeDevice(ws)} connected again. Closing old zombie connection.`
+                );
                 existingClient.close(1000, "New connection established");
             }
 
@@ -208,7 +213,7 @@ export class ExtendedWebSocketServer {
                 appEventBus.emit(DEVICE_DISCONNECTED, { deviceId });
             }
 
-            logger.info("Client disconnected");
+            logger.info(`Client of user ${uuid}${describeDevice(ws)} disconnected`);
         });
 
         // send initial state and settings to the new connection only
