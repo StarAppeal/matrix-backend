@@ -1,11 +1,12 @@
 import { createHash, randomBytes, randomInt } from "crypto";
 import { isValidObjectId } from "mongoose";
-import { DeviceAction, DeviceModel, IDevice } from "../../db/models/device";
+import { DeviceAction, DeviceKind, DeviceModel, IDevice } from "../../db/models/device";
 
 export const DEVICE_TOKEN_PREFIX = "dev_";
 export const PAIRING_CODE_TTL_MS = 10 * 60 * 1000;
 export const DEVICE_ACTION_TTL_MS = 2 * 60 * 1000;
 export const MAX_DEVICES_PER_USER = 10;
+export const VIRTUAL_DEVICE_NAME = "Virtuelle Matrix";
 
 // No 0/O/1/I, so codes read off the matrix can't be mistyped.
 const PAIRING_CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -25,8 +26,11 @@ export type PairWithCodeResult =
     | { status: "invalid_code" }
     | { status: "limit_reached" };
 
+export type CreateVirtualResult = { status: "created" | "existing"; device: IDevice } | { status: "limit_reached" };
+
 export interface DevicePayload {
     id: string;
+    kind: DeviceKind;
     name: string;
     hardwareId?: string;
     online: boolean;
@@ -51,15 +55,18 @@ export const formatPairingCode = (code: string) => `${code.slice(0, 3)}-${code.s
 
 export const normalizePairingCode = (input: string) => input.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
-const isDuplicatePairingCode = (error: unknown) => {
+const isDuplicateKey = (error: unknown, key: string) => {
     const mongoError = error as { code?: number; keyPattern?: Record<string, unknown> };
-    return mongoError?.code === 11000 && !!mongoError.keyPattern?.pairingCode;
+    return mongoError?.code === 11000 && !!mongoError.keyPattern?.[key];
 };
+
+const generateDeviceToken = () => DEVICE_TOKEN_PREFIX + randomBytes(32).toString("base64url");
 
 export class DeviceService {
     public static toPayload(device: IDevice): DevicePayload {
         return {
             id: device.id,
+            kind: device.kind,
             name: device.name,
             hardwareId: device.hardwareId,
             online: device.online,
@@ -96,7 +103,7 @@ export class DeviceService {
                 ).exec();
                 return { code: formatPairingCode(code), expiresIn: PAIRING_CODE_TTL_MS / 1000 };
             } catch (error) {
-                if (!isDuplicatePairingCode(error)) throw error;
+                if (!isDuplicateKey(error, "pairingCode")) throw error;
             }
         }
         throw new Error("Could not allocate a unique pairing code");
@@ -111,7 +118,7 @@ export class DeviceService {
                 !!device.lastConnectedAt && !!device.pairedAt && device.lastConnectedAt >= device.pairedAt;
             if (connectedSincePairing) return { status: "expired" };
 
-            const token = DEVICE_TOKEN_PREFIX + randomBytes(32).toString("base64url");
+            const token = generateDeviceToken();
             await DeviceModel.updateOne(
                 { _id: device._id, userUuid: device.userUuid },
                 { $set: { tokenHash: hashSecret(token) } }
@@ -143,6 +150,42 @@ export class DeviceService {
         return device ? { status: "paired", device } : { status: "invalid_code" };
     }
 
+    public async createVirtual(userUuid: string, name = VIRTUAL_DEVICE_NAME): Promise<CreateVirtualResult> {
+        const existing = await DeviceModel.findOne({ userUuid, kind: "virtual" }).exec();
+        if (existing) return { status: "existing", device: existing };
+
+        const pairedCount = await DeviceModel.countDocuments({ userUuid }).exec();
+        if (pairedCount >= MAX_DEVICES_PER_USER) return { status: "limit_reached" };
+
+        try {
+            const device = await DeviceModel.create({
+                kind: "virtual",
+                // Virtual devices never pair, but secretHash is required and unique.
+                secretHash: hashSecret(randomBytes(32).toString("base64url")),
+                userUuid,
+                name,
+                pairedAt: new Date(),
+            });
+            return { status: "created", device };
+        } catch (error) {
+            if (!isDuplicateKey(error, "kind")) throw error;
+            const device = await DeviceModel.findOne({ userUuid, kind: "virtual" }).exec();
+            if (!device) throw error;
+            return { status: "existing", device };
+        }
+    }
+
+    /** Rotates the token, which closes the connection of a running session (see deviceWatch). */
+    public async startVirtualSession(userUuid: string, id: string): Promise<string | null> {
+        if (!isValidObjectId(id)) return null;
+        const token = generateDeviceToken();
+        const result = await DeviceModel.updateOne(
+            { _id: id, userUuid, kind: "virtual" },
+            { $set: { tokenHash: hashSecret(token) } }
+        ).exec();
+        return result.matchedCount > 0 ? token : null;
+    }
+
     public async findByToken(token: string): Promise<IDevice | null> {
         if (!token.startsWith(DEVICE_TOKEN_PREFIX)) return null;
         return await DeviceModel.findOne({ tokenHash: hashSecret(token), userUuid: { $ne: null } }).exec();
@@ -157,10 +200,14 @@ export class DeviceService {
         return await DeviceModel.findOneAndUpdate({ _id: id, userUuid }, { $set: { name } }, { new: true }).exec();
     }
 
+    /** Virtual devices are deleted instead, an unpaired one could never be claimed again. */
     public async unpair(userUuid: string, id: string): Promise<boolean> {
         if (!isValidObjectId(id)) return false;
+        const deleted = await DeviceModel.deleteOne({ _id: id, userUuid, kind: "virtual" }).exec();
+        if (deleted.deletedCount > 0) return true;
+
         const result = await DeviceModel.updateOne(
-            { _id: id, userUuid },
+            { _id: id, userUuid, kind: { $ne: "virtual" } },
             { $unset: UNPAIR, $set: { online: false } }
         ).exec();
         return result.matchedCount > 0;
@@ -168,7 +215,7 @@ export class DeviceService {
 
     public async requestAction(userUuid: string, id: string, action: DeviceAction): Promise<DeviceActionResult> {
         if (!isValidObjectId(id)) return "not_found";
-        const device = await DeviceModel.findOne({ _id: id, userUuid }).exec();
+        const device = await DeviceModel.findOne({ _id: id, userUuid, kind: { $ne: "virtual" } }).exec();
         if (!device) return "not_found";
         // Queued actions expire quickly
         if (!device.online) return "offline";

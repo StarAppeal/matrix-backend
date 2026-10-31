@@ -1,12 +1,16 @@
 import express from "express";
 import { asyncHandler } from "./middleware/asyncHandler";
 import { bodyOf, defineSchema, v, validateBody, validateParams } from "./middleware/validate";
-import { conflict, notFound, ok } from "./utils/responses";
+import { conflict, created, notFound, ok } from "./utils/responses";
 import { DeviceService, MAX_DEVICES_PER_USER } from "../services/db/deviceService";
 import { pairingCodeLimiter } from "./middleware/rateLimit";
 
 const pairSchema = defineSchema({
     code: { required: true, validator: v.isString({ nonEmpty: true, max: 16 }) },
+    name: { validator: v.isString({ nonEmpty: true, max: 40 }) },
+});
+
+const createVirtualSchema = defineSchema({
     name: { validator: v.isString({ nonEmpty: true, max: 40 }) },
 });
 
@@ -45,6 +49,33 @@ export class RestDevices {
                     return conflict(res, `At most ${MAX_DEVICES_PER_USER} devices can be paired`);
                 }
                 return ok(res, DeviceService.toPayload(result.device));
+            })
+        );
+
+        router.post(
+            "/virtual",
+            validateBody(createVirtualSchema),
+            asyncHandler(async (req, res) => {
+                // The body is optional, Express 5 leaves req.body undefined without one.
+                const name = bodyOf(req, createVirtualSchema)?.name?.trim();
+                const result = await this.deviceService.createVirtual(req.payload.uuid, name);
+                if (result.status === "limit_reached") {
+                    return conflict(res, `At most ${MAX_DEVICES_PER_USER} devices can be paired`);
+                }
+                const payload = DeviceService.toPayload(result.device);
+                return result.status === "created" ? created(res, payload) : ok(res, payload);
+            })
+        );
+
+        router.post(
+            "/:id/session",
+            idParams,
+            asyncHandler(async (req, res) => {
+                const token = await this.deviceService.startVirtualSession(req.payload.uuid, req.params.id);
+                if (!token) {
+                    return notFound(res, "Virtual device not found");
+                }
+                return ok(res, { token });
             })
         );
 
