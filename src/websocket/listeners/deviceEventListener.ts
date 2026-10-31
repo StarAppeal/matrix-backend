@@ -43,8 +43,13 @@ export class DeviceEventListener implements Disposable {
             this._run(`mark device ${deviceId} offline`, () => this.deviceService.markOffline(deviceId));
         });
 
-        this.subscriptions.on(DEVICE_CREDENTIALS_CHANGED, ({ deviceId }) => {
-            this.wss.closeDeviceConnections(deviceId, DEVICE_UNPAIRED_CLOSE_CODE, "Device credentials changed");
+        this.subscriptions.on(DEVICE_CREDENTIALS_CHANGED, ({ deviceId, tokenHash }) => {
+            this.wss.closeDeviceConnections(
+                deviceId,
+                DEVICE_UNPAIRED_CLOSE_CODE,
+                "Device credentials changed",
+                tokenHash
+            );
         });
 
         this.subscriptions.on(DEVICE_ACTION_REQUESTED, ({ deviceId, action, expiresAt }) => {

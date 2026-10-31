@@ -53,7 +53,7 @@ export type AppEvents = {
     [WEBSOCKET_UNSUBSCRIBE_REQUEST]: [request: SubscriptionRequest];
     [DEVICE_CONNECTED]: [event: { deviceId: string }];
     [DEVICE_DISCONNECTED]: [event: { deviceId: string }];
-    [DEVICE_CREDENTIALS_CHANGED]: [event: { deviceId: string }];
+    [DEVICE_CREDENTIALS_CHANGED]: [event: { deviceId: string; tokenHash?: string }];
     [DEVICE_ACTION_REQUESTED]: [event: { deviceId: string; action: DeviceAction; expiresAt: Date }];
 };
 

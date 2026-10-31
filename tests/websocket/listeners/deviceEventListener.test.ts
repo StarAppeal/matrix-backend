@@ -96,12 +96,13 @@ describe("DeviceEventListener", () => {
     });
 
     it("closes the device socket when its credentials change", () => {
-        emit("device:credentials_changed", { deviceId: "dev-1" });
+        emit("device:credentials_changed", { deviceId: "dev-1", tokenHash: "hash" });
 
         expect(wss.closeDeviceConnections).toHaveBeenCalledWith(
             "dev-1",
             DEVICE_UNPAIRED_CLOSE_CODE,
-            expect.any(String)
+            expect.any(String),
+            "hash"
         );
     });
 });

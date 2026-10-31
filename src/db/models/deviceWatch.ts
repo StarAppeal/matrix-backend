@@ -20,7 +20,11 @@ export function watchDeviceChanges(): { close: () => Promise<void> } {
                 const removedKeys = change.updateDescription?.removedFields || [];
 
                 if (updatedKeys.includes("tokenHash") || removedKeys.includes("tokenHash")) {
-                    appEventBus.emit(DEVICE_CREDENTIALS_CHANGED, { deviceId });
+                    const tokenHash = change.updateDescription?.updatedFields?.tokenHash;
+                    appEventBus.emit(DEVICE_CREDENTIALS_CHANGED, {
+                        deviceId,
+                        tokenHash: typeof tokenHash === "string" ? tokenHash : undefined,
+                    });
                 }
 
                 const pending = change.fullDocument?.pendingAction;
