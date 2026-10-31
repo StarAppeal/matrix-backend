@@ -38,6 +38,14 @@ export const previewLimiter = rateLimit({
     handler: onLimitReached,
 });
 
+export const pixelLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 60,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: onLimitReached,
+});
+
 export const devicePairingLimiter = rateLimit({
     windowMs: 60_000,
     limit: 60,

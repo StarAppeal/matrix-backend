@@ -7,5 +7,6 @@ export const SHORT_LIVED_TOKEN_TTL_MS = 10 * 1000;
 
 export const MATRIX_WIDTH = 64;
 export const MATRIX_HEIGHT = 64;
+export const PIXEL_FRAME_BYTES = MATRIX_WIDTH * MATRIX_HEIGHT * 3;
 
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;

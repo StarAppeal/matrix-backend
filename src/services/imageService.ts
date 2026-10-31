@@ -6,11 +6,13 @@ import { ipLiteralOf, isPublicIp } from "../utils/safeLookup";
 export enum TargetMode {
     ImageMode = 0x01,
     MusicMode = 0x02,
+    PixelMode = 0x03,
 }
 
 export enum PayloadType {
     COMPRESSED_IMAGE = 0x01,
     COMPRESSED_GIF = 0x02,
+    RAW_RGB = 0x03,
 }
 
 export type ImageFitMode = "contain" | "cover" | "fill";

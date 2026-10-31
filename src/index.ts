@@ -16,6 +16,7 @@ import { OwmApiService } from "./services/owmApiService";
 import { ImageServiceFactory } from "./services/imageService";
 import { CacheService } from "./services/cacheService";
 import { DeviceService } from "./services/db/deviceService";
+import { PixelService } from "./services/db/pixelService";
 import { safeLookup } from "./utils/safeLookup";
 import { MAX_IMAGE_BYTES } from "./config/constants";
 
@@ -73,6 +74,7 @@ async function bootstrap() {
             owmApiService,
             imageServiceFactory,
             deviceService: new DeviceService(),
+            pixelService: new PixelService(userService),
         }
     );
 

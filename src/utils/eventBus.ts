@@ -9,6 +9,7 @@ export const USER_UPDATED_EVENT = "user:updated";
 export const MUSIC_STATE_UPDATED_EVENT = "music:updated";
 export const WEATHER_STATE_UPDATED_EVENT = "weather:updated";
 export const TAMAGOTCHI_STATE_UPDATED_EVENT = "tamagotchi:updated";
+export const PIXEL_FRAME_UPDATED_EVENT = "pixel:updated";
 export const COMMAND_SEND_STATE = "command:send_state";
 export const COMMAND_SEND_SETTINGS = "command:send_settings";
 
@@ -38,6 +39,7 @@ export type AppEvents = {
     [MUSIC_STATE_UPDATED_EVENT]: [event: { uuid: string; state: MusicState }];
     [WEATHER_STATE_UPDATED_EVENT]: [event: { weatherData: CurrentWeather | null; subscribers: string[] }];
     [TAMAGOTCHI_STATE_UPDATED_EVENT]: [event: { uuid: string; payload: TamagotchiPayload }];
+    [PIXEL_FRAME_UPDATED_EVENT]: [event: { uuid: string; pixels: Buffer }];
     [COMMAND_SEND_STATE]: [command: SendStateCommand];
     [COMMAND_SEND_SETTINGS]: [command: { uuid: string }];
     [WEBSOCKET_CLIENT_DISCONNECTED]: [event: { uuid: string; user: IUser }];
