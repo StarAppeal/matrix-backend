@@ -60,12 +60,22 @@ describe("watchDeviceChanges", () => {
         streams[0].emit("change", update({ tokenHash: "new" }));
 
         expect(appEventBus.emit).toHaveBeenCalledTimes(2);
-        expect(appEventBus.emit).toHaveBeenCalledWith(DEVICE_CREDENTIALS_CHANGED, { deviceId: "dev-1" });
+        expect(appEventBus.emit).toHaveBeenCalledWith(DEVICE_CREDENTIALS_CHANGED, {
+            deviceId: "dev-1",
+            tokenHash: undefined,
+        });
+        expect(appEventBus.emit).toHaveBeenCalledWith(DEVICE_CREDENTIALS_CHANGED, {
+            deviceId: "dev-1",
+            tokenHash: "new",
+        });
     });
 
     it("reports deleted devices as credential changes", () => {
         streams[0].emit("change", { operationType: "delete", documentKey: { _id: "dev-1" } });
-        expect(appEventBus.emit).toHaveBeenCalledWith(DEVICE_CREDENTIALS_CHANGED, { deviceId: "dev-1" });
+        expect(appEventBus.emit).toHaveBeenCalledWith(DEVICE_CREDENTIALS_CHANGED, {
+            deviceId: "dev-1",
+            tokenHash: undefined,
+        });
     });
 
     it("forwards newly requested actions", () => {

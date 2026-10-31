@@ -381,9 +381,9 @@ describe("ExtendedWebSocketServer", () => {
         let connectionHandler: (ws: any, req: any) => void;
         let disconnectCallbacks: (() => void)[];
 
-        const makeClient = (uuid: string, deviceId?: string) => ({
+        const makeClient = (uuid: string, deviceId?: string, deviceTokenHash?: string) => ({
             readyState: WebSocket.OPEN,
-            payload: { uuid, deviceId },
+            payload: { uuid, deviceId, deviceTokenHash },
             user: { uuid, lastState: undefined },
             send: vi.fn(),
             close: vi.fn(),
@@ -535,6 +535,17 @@ describe("ExtendedWebSocketServer", () => {
 
             expect(device.close).toHaveBeenCalledWith(4001, "unpaired");
             expect(other.close).not.toHaveBeenCalled();
+        });
+
+        it("keeps the socket that already uses the current token", () => {
+            const old = makeClient("user-1", "dev-1", "old-hash");
+            const fresh = makeClient("user-1", "dev-1", "new-hash");
+            mockWssInstance.clients.add(old as any).add(fresh as any);
+
+            extendedWss.closeDeviceConnections("dev-1", 4001, "rotated", "new-hash");
+
+            expect(old.close).toHaveBeenCalledWith(4001, "rotated");
+            expect(fresh.close).not.toHaveBeenCalled();
         });
 
         it("closes browser and device sockets of the given user only", () => {

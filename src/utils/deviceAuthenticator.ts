@@ -20,6 +20,6 @@ export class DeviceAuthenticator {
         const user = await this.userService.getUserByUUID(device.userUuid);
         if (!user) return null;
 
-        return { ...toTokenPayload(user), deviceId: device.id };
+        return { ...toTokenPayload(user), deviceId: device.id, deviceTokenHash: device.tokenHash };
     }
 }

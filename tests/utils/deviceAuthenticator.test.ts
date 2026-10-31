@@ -24,7 +24,7 @@ describe("DeviceAuthenticator", () => {
     });
 
     it("resolves a paired device to its user's payload plus the device id", async () => {
-        deviceService.findByToken.mockResolvedValue({ id: "dev-1", userUuid: "user-uuid" });
+        deviceService.findByToken.mockResolvedValue({ id: "dev-1", userUuid: "user-uuid", tokenHash: "hash" });
         userService.getUserByUUID.mockResolvedValue({ uuid: "user-uuid", id: "user-id", name: "alice" });
 
         await expect(authenticator.verifyToken("dev_abc")).resolves.toEqual({
@@ -32,6 +32,7 @@ describe("DeviceAuthenticator", () => {
             id: "user-id",
             username: "alice",
             deviceId: "dev-1",
+            deviceTokenHash: "hash",
         });
     });
 

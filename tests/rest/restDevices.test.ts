@@ -16,6 +16,8 @@ describe("RestDevices", () => {
     let deviceService: {
         listForUser: ReturnType<typeof vi.fn>;
         pairWithCode: ReturnType<typeof vi.fn>;
+        createVirtual: ReturnType<typeof vi.fn>;
+        startVirtualSession: ReturnType<typeof vi.fn>;
         rename: ReturnType<typeof vi.fn>;
         unpair: ReturnType<typeof vi.fn>;
         requestAction: ReturnType<typeof vi.fn>;
@@ -26,6 +28,8 @@ describe("RestDevices", () => {
         deviceService = {
             listForUser: vi.fn(),
             pairWithCode: vi.fn(),
+            createVirtual: vi.fn(),
+            startVirtualSession: vi.fn(),
             rename: vi.fn(),
             unpair: vi.fn(),
             requestAction: vi.fn(),
@@ -77,6 +81,60 @@ describe("RestDevices", () => {
         it("requires a code", async () => {
             await request(app).post("/devices").send({}).expect(400);
             expect(deviceService.pairWithCode).not.toHaveBeenCalled();
+        });
+    });
+
+    describe("POST /virtual", () => {
+        const virtualDevice = { ...device, kind: "virtual", name: "Virtuelle Matrix" };
+
+        it("creates the virtual device with 201", async () => {
+            deviceService.createVirtual.mockResolvedValue({ status: "created", device: virtualDevice });
+
+            const response = await request(app).post("/devices/virtual").expect(201);
+
+            expect(deviceService.createVirtual).toHaveBeenCalledWith("test-user-uuid", undefined);
+            expect(response.body.data).toEqual(expect.objectContaining({ id: DEVICE_ID, kind: "virtual" }));
+            expect(JSON.stringify(response.body)).not.toMatch(/secretHash|tokenHash/);
+        });
+
+        it("returns the existing virtual device with 200", async () => {
+            deviceService.createVirtual.mockResolvedValue({ status: "existing", device: virtualDevice });
+
+            const response = await request(app).post("/devices/virtual").send({ name: " Desk " }).expect(200);
+
+            expect(deviceService.createVirtual).toHaveBeenCalledWith("test-user-uuid", "Desk");
+            expect(response.body.data.id).toBe(DEVICE_ID);
+        });
+
+        it("answers 409 once the device limit is reached", async () => {
+            deviceService.createVirtual.mockResolvedValue({ status: "limit_reached" });
+            await request(app).post("/devices/virtual").expect(409);
+        });
+
+        it("rejects invalid names", async () => {
+            await request(app).post("/devices/virtual").send({ name: "" }).expect(400);
+            expect(deviceService.createVirtual).not.toHaveBeenCalled();
+        });
+    });
+
+    describe("POST /:id/session", () => {
+        it("returns a fresh device token for the user's virtual device", async () => {
+            deviceService.startVirtualSession.mockResolvedValue("dev_abc");
+
+            const response = await request(app).post(`/devices/${DEVICE_ID}/session`).expect(200);
+
+            expect(deviceService.startVirtualSession).toHaveBeenCalledWith("test-user-uuid", DEVICE_ID);
+            expect(response.body.data).toEqual({ token: "dev_abc" });
+        });
+
+        it("answers hardware and foreign devices with 404", async () => {
+            deviceService.startVirtualSession.mockResolvedValue(null);
+            await request(app).post(`/devices/${DEVICE_ID}/session`).expect(404);
+        });
+
+        it("rejects invalid ids", async () => {
+            await request(app).post("/devices/nope/session").expect(400);
+            expect(deviceService.startVirtualSession).not.toHaveBeenCalled();
         });
     });
 
