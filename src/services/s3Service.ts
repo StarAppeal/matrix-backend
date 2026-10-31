@@ -11,7 +11,6 @@ import { createHash, randomUUID } from "crypto";
 import logger from "../utils/logger";
 import { toKeySegment, userKeyPrefix } from "../utils/s3Keys";
 
-// Duplicates are detected by content: names like "image.jpg" repeat on phones for different photos
 const contentHash = (file: Express.Multer.File) => createHash("sha256").update(file.buffer).digest("hex");
 
 export interface S3ClientConfig {

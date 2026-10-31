@@ -28,7 +28,6 @@ async function bootstrap() {
     const s3Service = new S3Service(runtimeConfig.s3, fileService);
     const userService = new UserService();
 
-    // Fetches user-supplied URLs: only public addresses, and never more than the upload limit in memory
     const imageHttpClient = new HttpClient({
         timeout: 10000,
         maxRedirects: 0,

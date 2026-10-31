@@ -46,15 +46,9 @@ export function computeStatus(pet: Pick<ITamagotchi, Stat | "status">): Tamagotc
 
 type SimulatedPet = Pick<ITamagotchi, Stat | "status">;
 
-// Float division can land just above an integer (5 / 0.1 = 50.000000000000004)
 const ticksUntil = (distance: number, ratePerTick: number) =>
     ratePerTick > 0 ? Math.max(1, Math.ceil(distance / ratePerTick - 1e-9)) : Infinity;
 
-/**
- * Applies `ticks` decay ticks the way processTick would one by one: the rates follow the status, and
- * the status is re-evaluated whenever it can change (falling asleep, waking up, dying). Runs in
- * segments between those changes, so weeks of absence cost a few dozen iterations, not one per tick.
- */
 export function simulateTicks(pet: SimulatedPet, ticks: number): void {
     let remaining = ticks;
     while (remaining > 0 && pet.status !== TamagotchiState.DEAD) {

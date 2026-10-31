@@ -101,10 +101,8 @@ export class DeviceService {
         if (!device) return { status: "unknown" };
 
         if (device.userUuid) {
-            // A token is handed out until the device first connects with one; that keeps a lost poll
-            // response retryable. Afterwards a poll would rotate the token and kick the live connection.
             const connectedSincePairing =
-                !!device.lastSeenAt && !!device.pairedAt && device.lastSeenAt >= device.pairedAt;
+                !!device.lastConnectedAt && !!device.pairedAt && device.lastConnectedAt >= device.pairedAt;
             if (connectedSincePairing) return { status: "expired" };
 
             const token = DEVICE_TOKEN_PREFIX + randomBytes(32).toString("base64url");
@@ -154,7 +152,6 @@ export class DeviceService {
 
     public async unpair(userUuid: string, id: string): Promise<boolean> {
         if (!isValidObjectId(id)) return false;
-        // The close of its websocket marks it offline too; this keeps the document right even if that never runs
         const result = await DeviceModel.updateOne(
             { _id: id, userUuid },
             { $unset: UNPAIR, $set: { online: false } }
@@ -166,7 +163,7 @@ export class DeviceService {
         if (!isValidObjectId(id)) return "not_found";
         const device = await DeviceModel.findOne({ _id: id, userUuid }).exec();
         if (!device) return "not_found";
-        // Queued actions expire quickly; an offline device must not wipe its WiFi days later.
+        // Queued actions expire quickly
         if (!device.online) return "offline";
 
         await DeviceModel.updateOne(
@@ -181,9 +178,10 @@ export class DeviceService {
     }
 
     public async markOnline(id: string): Promise<IDevice | null> {
+        const now = new Date();
         return await DeviceModel.findByIdAndUpdate(
             id,
-            { $set: { online: true, lastSeenAt: new Date() } },
+            { $set: { online: true, lastSeenAt: now, lastConnectedAt: now } },
             { new: true }
         ).exec();
     }

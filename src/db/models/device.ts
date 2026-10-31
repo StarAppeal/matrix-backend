@@ -19,6 +19,7 @@ export interface IDevice extends Document {
     pairingExpiresAt?: Date;
     online: boolean;
     lastSeenAt?: Date;
+    lastConnectedAt?: Date;
     firmwareVersion?: string;
     pendingAction?: PendingDeviceAction;
     createdAt: Date;
@@ -45,6 +46,7 @@ const deviceSchema = new Schema(
         pairingExpiresAt: { type: Date },
         online: { type: Boolean, default: false },
         lastSeenAt: { type: Date },
+        lastConnectedAt: { type: Date },
         firmwareVersion: { type: String },
         pendingAction: { type: pendingActionSchema, default: undefined },
     },

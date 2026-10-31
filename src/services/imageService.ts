@@ -1,6 +1,7 @@
 import sharp from "sharp";
 import { HttpClient } from "../utils/httpClient";
 import { CacheService } from "./cacheService";
+import { ipLiteralOf, isPublicIp } from "../utils/safeLookup";
 
 export enum TargetMode {
     ImageMode = 0x01,
@@ -86,6 +87,11 @@ export class ImageServiceFactory {
     }
 
     async fromUrl(url: string): Promise<ImageService> {
+        const ip = ipLiteralOf(new URL(url));
+        if (ip && !isPublicIp(ip)) {
+            throw new Error(`Refusing to connect to ${ip}: non-public address`);
+        }
+
         const arrayBuffer = await this.httpClient.get<ArrayBuffer>(url, {
             responseType: "arraybuffer",
         });

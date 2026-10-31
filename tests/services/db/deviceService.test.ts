@@ -135,7 +135,23 @@ describe("DeviceService", () => {
         it("issues a token again while the device has not connected yet (lost response)", async () => {
             const pairedAt = new Date(Date.now() - 60_000);
             vi.mocked(DeviceModel.findOne).mockReturnValue(
-                exec({ _id: DEVICE_ID, userUuid: "user-1", pairedAt, lastSeenAt: new Date(pairedAt.getTime() - 1) }) as any
+                exec({ _id: DEVICE_ID, userUuid: "user-1", pairedAt, lastConnectedAt: new Date(pairedAt.getTime() - 1) }) as any
+            );
+            vi.mocked(DeviceModel.updateOne).mockReturnValue(exec({ matchedCount: 1 }) as any);
+
+            await expect(service.pollPairing(SECRET)).resolves.toMatchObject({ status: "paired" });
+        });
+
+        it("issues a token when only the late close of a connection from before the pairing was seen", async () => {
+            const pairedAt = new Date(Date.now() - 10_000);
+            vi.mocked(DeviceModel.findOne).mockReturnValue(
+                exec({
+                    _id: DEVICE_ID,
+                    userUuid: "user-1",
+                    pairedAt,
+                    lastSeenAt: new Date(),
+                    lastConnectedAt: new Date(pairedAt.getTime() - 60_000),
+                }) as any
             );
             vi.mocked(DeviceModel.updateOne).mockReturnValue(exec({ matchedCount: 1 }) as any);
 
@@ -145,7 +161,7 @@ describe("DeviceService", () => {
         it("does not rotate the token once the device has connected with it", async () => {
             const pairedAt = new Date(Date.now() - 60_000);
             vi.mocked(DeviceModel.findOne).mockReturnValue(
-                exec({ _id: DEVICE_ID, userUuid: "user-1", pairedAt, lastSeenAt: new Date() }) as any
+                exec({ _id: DEVICE_ID, userUuid: "user-1", pairedAt, lastConnectedAt: new Date() }) as any
             );
 
             await expect(service.pollPairing(SECRET)).resolves.toEqual({ status: "expired" });
@@ -250,6 +266,30 @@ describe("DeviceService", () => {
         it("returns false when nothing matched", async () => {
             vi.mocked(DeviceModel.updateOne).mockReturnValue(exec({ matchedCount: 0 }) as any);
             await expect(service.unpair("user-2", DEVICE_ID)).resolves.toBe(false);
+        });
+    });
+
+    describe("connection state", () => {
+        it("records the connect time when a device comes online", async () => {
+            vi.mocked(DeviceModel.findByIdAndUpdate).mockReturnValue(exec({ _id: DEVICE_ID }) as any);
+
+            await service.markOnline(DEVICE_ID);
+
+            const [, update] = vi.mocked(DeviceModel.findByIdAndUpdate).mock.calls[0] as any[];
+            expect(update.$set).toEqual({
+                online: true,
+                lastSeenAt: expect.any(Date),
+                lastConnectedAt: expect.any(Date),
+            });
+        });
+
+        it("leaves the connect time alone when a device goes offline", async () => {
+            vi.mocked(DeviceModel.updateOne).mockReturnValue(exec({ matchedCount: 1 }) as any);
+
+            await service.markOffline(DEVICE_ID);
+
+            const [, update] = vi.mocked(DeviceModel.updateOne).mock.calls[0] as any[];
+            expect(update.$set).toEqual({ online: false, lastSeenAt: expect.any(Date) });
         });
     });
 

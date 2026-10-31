@@ -5,7 +5,7 @@ vi.mock("dns/promises", () => ({
 }));
 
 import { lookup } from "dns/promises";
-import { isPublicIp, safeLookup } from "../../src/utils/safeLookup";
+import { ipLiteralOf, isPublicIp, safeLookup } from "../../src/utils/safeLookup";
 
 const mockLookup = vi.mocked(lookup);
 
@@ -37,6 +37,24 @@ describe("isPublicIp", () => {
     it("rejects anything that is not an IP", () => {
         expect(isPublicIp("example.com")).toBe(false);
         expect(isPublicIp("")).toBe(false);
+    });
+});
+
+describe("ipLiteralOf", () => {
+    it("returns the address of IPv4 and IPv6 literals", () => {
+        expect(ipLiteralOf(new URL("http://127.0.0.1:8080/x"))).toBe("127.0.0.1");
+        expect(ipLiteralOf(new URL("http://[::1]/x"))).toBe("::1");
+        expect(ipLiteralOf(new URL("http://[::ffff:10.0.0.1]/"))).toBe("::ffff:a00:1");
+    });
+
+    it("sees through the numeric IPv4 forms URL normalizes", () => {
+        expect(ipLiteralOf(new URL("http://2130706433/"))).toBe("127.0.0.1");
+        expect(ipLiteralOf(new URL("http://0x7f.1/"))).toBe("127.0.0.1");
+    });
+
+    it("returns null for host names", () => {
+        expect(ipLiteralOf(new URL("https://example.com/"))).toBeNull();
+        expect(ipLiteralOf(new URL("http://localhost/"))).toBeNull();
     });
 });
 

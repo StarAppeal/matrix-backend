@@ -12,7 +12,9 @@ vi.mock("sharp", () => ({
 }));
 
 import sharp from "sharp";
-import { ImageService, PayloadType, TargetMode } from "../../src/services/imageService";
+import { ImageService, ImageServiceFactory, PayloadType, TargetMode } from "../../src/services/imageService";
+import type { HttpClient } from "../../src/utils/httpClient";
+import type { CacheService } from "../../src/services/cacheService";
 
 const mockSharp = vi.mocked(sharp);
 
@@ -58,5 +60,33 @@ describe("ImageService", () => {
 
         const instance = mockSharp.mock.results[0].value;
         expect(instance.toBuffer).toHaveBeenCalledOnce();
+    });
+});
+
+describe("ImageServiceFactory.fromUrl", () => {
+    const httpClient = { get: vi.fn() };
+    const factory = new ImageServiceFactory(httpClient as unknown as HttpClient, {} as CacheService);
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        httpClient.get.mockResolvedValue(new Uint8Array([1, 2, 3]).buffer);
+    });
+
+    it("refuses non-public IP literals without a request", async () => {
+        for (const url of [
+            "http://127.0.0.1:3000/",
+            "http://[::1]/",
+            "http://169.254.169.254/latest",
+            "http://2130706433/",
+        ]) {
+            await expect(factory.fromUrl(url), url).rejects.toThrow(/non-public/);
+        }
+        expect(httpClient.get).not.toHaveBeenCalled();
+    });
+
+    it("fetches public IP literals and host names", async () => {
+        await expect(factory.fromUrl("http://1.1.1.1/a.png")).resolves.toBeInstanceOf(ImageService);
+        await expect(factory.fromUrl("https://example.com/a.png")).resolves.toBeInstanceOf(ImageService);
+        expect(httpClient.get).toHaveBeenCalledTimes(2);
     });
 });

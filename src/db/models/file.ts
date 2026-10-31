@@ -7,7 +7,6 @@ export interface File {
     originalName: string;
     mimeType: string;
     size: number;
-    // SHA-256 of the content; missing on files uploaded before duplicate checks used it
     sha256?: string;
     uploadedAt: Date;
 }
