@@ -231,6 +231,25 @@ describe("Server Class Integration Tests", () => {
             expect(response.headers["access-control-allow-credentials"]).toBe("true");
         });
 
+        it("should allow any origin without credentials on the developer API", async () => {
+            const response = await request(app)
+                .options("/api/v1/display")
+                .set("Origin", "https://someone-elses-site.example")
+                .expect(204);
+
+            expect(response.headers["access-control-allow-origin"]).toBe("*");
+            expect(response.headers["access-control-allow-credentials"]).toBeUndefined();
+        });
+
+        it("should treat the developer API path case-insensitively, like the router", async () => {
+            const response = await request(app)
+                .options("/API/v1/display")
+                .set("Origin", "https://someone-elses-site.example")
+                .expect(204);
+
+            expect(response.headers["access-control-allow-origin"]).toBe("*");
+        });
+
         it("should apply security headers to responses", async () => {
             const response = await request(app).get("/api/healthz").expect(200);
             expect(response.headers["x-frame-options"]).toBe("DENY");
@@ -261,6 +280,14 @@ describe("Server Class Integration Tests", () => {
         it("should serve the device API without user authentication", async () => {
             const response = await request(app).post("/api/device/pairing/poll").send({}).expect(400);
             expect(response.body.data.message).toBe("Validation failed");
+        });
+
+        it("should not accept the session cookie on the developer API", async () => {
+            const response = await request(app)
+                .get("/api/v1/display")
+                .set("Cookie", "auth-token=a-valid-looking-jwt")
+                .expect(401);
+            expect(response.body.data.message).toBe("Unauthorized: No API key provided");
         });
 
         it("should return a 404 for an unknown route", async () => {

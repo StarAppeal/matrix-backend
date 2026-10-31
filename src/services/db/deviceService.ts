@@ -152,6 +152,10 @@ export class DeviceService {
         return await DeviceModel.find({ userUuid }).sort({ pairedAt: -1 }).exec();
     }
 
+    public async hasOnlineDevice(userUuid: string): Promise<boolean> {
+        return (await DeviceModel.exists({ userUuid, online: true }).exec()) !== null;
+    }
+
     public async rename(userUuid: string, id: string, name: string): Promise<IDevice | null> {
         if (!isValidObjectId(id)) return null;
         return await DeviceModel.findOneAndUpdate({ _id: id, userUuid }, { $set: { name } }, { new: true }).exec();

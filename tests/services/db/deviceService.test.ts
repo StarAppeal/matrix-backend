@@ -17,6 +17,7 @@ vi.mock("../../../src/db/models/device", () => ({
         findByIdAndUpdate: vi.fn(),
         countDocuments: vi.fn(),
         find: vi.fn(),
+        exists: vi.fn(),
         updateOne: vi.fn(),
         updateMany: vi.fn(),
     },
@@ -317,5 +318,20 @@ describe("DeviceService", () => {
 
         expect(payload).toEqual(expect.objectContaining({ id: DEVICE_ID, name: "LED Matrix", online: true }));
         expect(JSON.stringify(payload)).not.toMatch(/secretHash|tokenHash|pairingCode/);
+    });
+
+    describe("hasOnlineDevice", () => {
+        it("is true if any paired device of the user is online", async () => {
+            vi.mocked(DeviceModel.exists).mockReturnValue(exec({ _id: "d1" }) as any);
+
+            expect(await service.hasOnlineDevice("u1")).toBe(true);
+            expect(DeviceModel.exists).toHaveBeenCalledWith({ userUuid: "u1", online: true });
+        });
+
+        it("is false if none is", async () => {
+            vi.mocked(DeviceModel.exists).mockReturnValue(exec(null) as any);
+
+            expect(await service.hasOnlineDevice("u1")).toBe(false);
+        });
     });
 });
