@@ -11,8 +11,8 @@ export function verifyClient(
     request: IncomingMessage,
     jwtAuthenticator: JwtAuthenticator,
     callback: VerifyCallback,
-    deviceAuthenticator?: DeviceAuthenticator,
-    isSessionCurrent?: (payload: DecodedToken) => Promise<boolean>
+    isSessionCurrent: (payload: DecodedToken) => Promise<boolean>,
+    deviceAuthenticator?: DeviceAuthenticator
 ) {
     let tokenStr: string | undefined;
 
@@ -44,12 +44,6 @@ export function verifyClient(
 
     if (!decodedPayload) {
         return reject(request, callback);
-    }
-
-    if (!isSessionCurrent) {
-        (request as ExtendedIncomingMessage).payload = decodedPayload;
-        callback(true);
-        return;
     }
 
     isSessionCurrent(decodedPayload)

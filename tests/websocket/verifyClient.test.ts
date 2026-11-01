@@ -17,8 +17,9 @@ vi.mock("../../src/utils/logger", () => ({
 }));
 
 describe("verifyClient", () => {
-    const payload = { id: "user-1", username: "hi", uuid: "1234" };
+    const payload = { id: "user-1", username: "hi", uuid: "1234", tokenVersion: 0 };
     const cb = vi.fn();
+    const sessionCurrent = async () => true;
 
     let mockJwtAuthenticator: Mocked<JwtAuthenticator>;
 
@@ -35,14 +36,14 @@ describe("verifyClient", () => {
         mockJwtAuthenticator = createMockJwtAuthenticator() as any;
     });
 
-    it("accepts connections with valid token and sets payload", () => {
+    it("accepts connections with valid token and sets payload", async () => {
         const req = makeReq("Bearer valid.jwt");
         mockJwtAuthenticator.verifyToken.mockReturnValue(payload);
 
-        verifyClient(req, mockJwtAuthenticator, cb);
+        verifyClient(req, mockJwtAuthenticator, cb, sessionCurrent);
 
         expect(mockJwtAuthenticator.verifyToken).toHaveBeenCalledWith("valid.jwt");
-        expect(cb).toHaveBeenCalledWith(true);
+        await vi.waitFor(() => expect(cb).toHaveBeenCalledWith(true));
         expect((req as any).payload).toEqual(payload);
     });
 
@@ -50,7 +51,7 @@ describe("verifyClient", () => {
         const req = makeReq(undefined);
         mockJwtAuthenticator.verifyToken.mockReturnValue(null);
 
-        verifyClient(req, mockJwtAuthenticator, cb);
+        verifyClient(req, mockJwtAuthenticator, cb, sessionCurrent);
 
         expect(cb).toHaveBeenCalledWith(false, 401, "Unauthorized");
         expect(logger.warn).toHaveBeenCalled();
@@ -60,7 +61,7 @@ describe("verifyClient", () => {
         const req = makeReq("Bearer bad.jwt");
         mockJwtAuthenticator.verifyToken.mockReturnValue(null);
 
-        verifyClient(req, mockJwtAuthenticator, cb);
+        verifyClient(req, mockJwtAuthenticator, cb, sessionCurrent);
 
         expect(mockJwtAuthenticator.verifyToken).toHaveBeenCalledWith("bad.jwt");
         expect(cb).toHaveBeenCalledWith(false, 401, "Unauthorized");
@@ -71,7 +72,7 @@ describe("verifyClient", () => {
         (req as any).url = "/api/ws?token=valid.jwt";
         mockJwtAuthenticator.verifyToken.mockReturnValue(payload);
 
-        verifyClient(req, mockJwtAuthenticator, cb);
+        verifyClient(req, mockJwtAuthenticator, cb, sessionCurrent);
 
         expect(cb).toHaveBeenCalledWith(false, 401, "Unauthorized");
     });
@@ -79,7 +80,7 @@ describe("verifyClient", () => {
     it("rejects a JWT whose session was revoked", async () => {
         mockJwtAuthenticator.verifyToken.mockReturnValue(payload);
 
-        verifyClient(makeReq("Bearer old.jwt"), mockJwtAuthenticator, cb, undefined, async () => false);
+        verifyClient(makeReq("Bearer old.jwt"), mockJwtAuthenticator, cb, async () => false);
 
         await vi.waitFor(() => expect(cb).toHaveBeenCalledWith(false, 401, "Unauthorized"));
     });
@@ -87,20 +88,20 @@ describe("verifyClient", () => {
     it("accepts a JWT whose session is current", async () => {
         mockJwtAuthenticator.verifyToken.mockReturnValue(payload);
 
-        verifyClient(makeReq("Bearer ok.jwt"), mockJwtAuthenticator, cb, undefined, async () => true);
+        verifyClient(makeReq("Bearer ok.jwt"), mockJwtAuthenticator, cb, sessionCurrent);
 
         await vi.waitFor(() => expect(cb).toHaveBeenCalledWith(true));
     });
 
-    it("extracts token correctly after 'Bearer ' prefix", () => {
+    it("extracts token correctly after 'Bearer ' prefix", async () => {
         const expectedToken = "   fancy.token.with.spaces  ";
         const req = makeReq(`Bearer ${expectedToken}`);
         mockJwtAuthenticator.verifyToken.mockReturnValue(payload);
 
-        verifyClient(req, mockJwtAuthenticator, cb);
+        verifyClient(req, mockJwtAuthenticator, cb, sessionCurrent);
 
         expect(mockJwtAuthenticator.verifyToken).toHaveBeenCalledWith(expectedToken);
-        expect(cb).toHaveBeenCalledWith(true);
+        await vi.waitFor(() => expect(cb).toHaveBeenCalledWith(true));
     });
     describe("device tokens", () => {
         const devicePayload = { ...payload, deviceId: "dev-1" };
@@ -111,7 +112,13 @@ describe("verifyClient", () => {
         });
 
         const verify = (req: IncomingMessage) =>
-            verifyClient(req, mockJwtAuthenticator, cb, deviceAuthenticator as unknown as DeviceAuthenticator);
+            verifyClient(
+                req,
+                mockJwtAuthenticator,
+                cb,
+                sessionCurrent,
+                deviceAuthenticator as unknown as DeviceAuthenticator
+            );
 
         it("accepts a valid device token and sets the resolved payload", async () => {
             const req = makeReq("Bearer dev_abc");
@@ -141,12 +148,12 @@ describe("verifyClient", () => {
             await vi.waitFor(() => expect(cb).toHaveBeenCalledWith(false, 503, "Service Unavailable"));
         });
 
-        it("still verifies JWTs synchronously", () => {
+        it("still verifies JWTs through the JWT authenticator", async () => {
             mockJwtAuthenticator.verifyToken.mockReturnValue(payload);
 
             verify(makeReq("Bearer valid.jwt"));
 
-            expect(cb).toHaveBeenCalledWith(true);
+            await vi.waitFor(() => expect(cb).toHaveBeenCalledWith(true));
             expect(deviceAuthenticator.verifyToken).not.toHaveBeenCalled();
         });
     });

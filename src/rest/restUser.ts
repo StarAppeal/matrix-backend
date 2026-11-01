@@ -12,7 +12,9 @@ import { LastFmApiService } from "../services/lastFmApiService";
 import { OwmApiService } from "../services/owmApiService";
 import { appEventBus, COMMAND_SEND_STATE } from "../utils/eventBus";
 import { JwtAuthenticator } from "../utils/jwtAuthenticator";
-import { AUTH_COOKIE_NAME, DAY_IN_MS } from "../config/constants";
+import { DAY_IN_MS } from "../config/constants";
+import { toTokenPayload } from "../utils/tokenPayload";
+import { setAuthCookie } from "./utils/authCookie";
 
 const locationSchema = defineSchema({
     name: { required: true, validator: v.isString({ nonEmpty: true }) },
@@ -189,26 +191,13 @@ export class RestUser {
                 const newPassword = await PasswordUtils.hashPassword(password);
 
                 // Other devices are logged out; this one gets a fresh token with the remaining lifetime
-                const tokenVersion = await this.userService.changePassword(req.payload.uuid, newPassword);
-                if (tokenVersion === null) {
+                const updatedUser = await this.userService.changePassword(req.payload.uuid, newPassword);
+                if (!updatedUser) {
                     return notFound(res, "User not found");
                 }
                 const remainingMs = req.payload.exp ? Math.max(req.payload.exp * 1000 - Date.now(), 0) : DAY_IN_MS;
-                const token = this.jwtAuthenticator.generateToken(
-                    {
-                        uuid: req.payload.uuid,
-                        username: req.payload.username,
-                        id: req.payload.id,
-                        tokenVersion,
-                    },
-                    remainingMs
-                );
-                res.cookie(AUTH_COOKIE_NAME, token, {
-                    httpOnly: true,
-                    secure: process.env.NODE_ENV === "production",
-                    sameSite: "lax",
-                    maxAge: remainingMs,
-                });
+                const token = this.jwtAuthenticator.generateToken(toTokenPayload(updatedUser), remainingMs);
+                setAuthCookie(res, token, remainingMs);
                 return ok(res, { message: "Password changed successfully", token });
             })
         );

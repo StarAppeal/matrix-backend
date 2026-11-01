@@ -49,8 +49,12 @@ export class ExtendedWebSocketServer {
             server,
             maxPayload: MAX_PAYLOAD_BYTES,
             verifyClient: (info, callback) =>
-                verifyClient(info.req, jwtAuthenticator, callback, deviceAuthenticator, (payload) =>
-                    this.userService.isActiveUser(payload.uuid, payload.tokenVersion ?? 0)
+                verifyClient(
+                    info.req,
+                    jwtAuthenticator,
+                    callback,
+                    (payload) => this.userService.isActiveUser(payload.uuid, payload.tokenVersion),
+                    deviceAuthenticator
                 ),
         });
 
@@ -115,7 +119,7 @@ export class ExtendedWebSocketServer {
         this.getConnectedClients().forEach((client) => {
             const payload = client.payload;
             if (payload?.uuid !== uuid || payload.deviceId) return;
-            if ((payload.tokenVersion ?? 0) === tokenVersion) return;
+            if (payload.tokenVersion === tokenVersion) return;
             logger.info(`Closing connection of user ${uuid}: ${reason}`);
             client.close(code, reason);
         });

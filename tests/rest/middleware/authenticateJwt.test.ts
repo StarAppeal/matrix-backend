@@ -38,7 +38,7 @@ describe("authenticateJwt middleware", () => {
 
     describe("Success Scenarios", () => {
         it("should authenticate a valid token, set req.payload, and call next", async () => {
-            const mockPayload = { uuid: "test-uuid-123" };
+            const mockPayload = { uuid: "test-uuid-123", tokenVersion: 0 };
             req.headers.authorization = "Bearer valid-jwt-token";
             mockJwtInstance.verifyToken.mockReturnValue(mockPayload);
 
@@ -98,7 +98,7 @@ describe("authenticateJwt middleware", () => {
 
         it("should return 401 for a valid token of a deleted user", async () => {
             req.headers.authorization = "Bearer valid-jwt-token";
-            mockJwtInstance.verifyToken.mockReturnValue({ uuid: "deleted-uuid" });
+            mockJwtInstance.verifyToken.mockReturnValue({ uuid: "deleted-uuid", tokenVersion: 0 });
             mockUserService.isActiveUser.mockResolvedValue(false);
 
             await _authenticateJwt(req, res, next);

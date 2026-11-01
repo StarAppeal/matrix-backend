@@ -38,7 +38,7 @@ export function authenticateJwt(jwtAuthenticator: JwtAuthenticator, userService:
         }
 
         // Tokens outlive an account deletion or password change (up to 30 days with "stay logged in")
-        if (!(await userService.isActiveUser(decodedToken.uuid, decodedToken.tokenVersion ?? 0))) {
+        if (!(await userService.isActiveUser(decodedToken.uuid, decodedToken.tokenVersion))) {
             return unauthorized(res, "Unauthorized: Session is no longer valid");
         }
 

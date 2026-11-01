@@ -196,8 +196,9 @@ export class RestAdmin {
                 const tempPassword = generateRandomPassword();
                 const hashedPassword = await PasswordUtils.hashPassword(tempPassword);
 
-                await this.userService.updateUserById(req.params.id, { password: hashedPassword });
-                await this.userService.revokeSessions(existing.uuid);
+                if (!(await this.userService.changePassword(existing.uuid, hashedPassword))) {
+                    return notFound(res, "User not found");
+                }
                 audit(req, "reset-password", req.params.id);
 
                 return ok(res, { tempPassword });

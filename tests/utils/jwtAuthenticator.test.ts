@@ -46,7 +46,13 @@ describe("JwtAuthenticator", () => {
 
         const res = auth.verifyToken("valid.jwt.token");
         expect(jwt.verify).toHaveBeenCalledWith("valid.jwt.token", secret, { algorithms: ["HS256"] });
-        expect(res).toEqual(payload);
+        expect(res).toEqual({ ...payload, tokenVersion: 0 });
+    });
+
+    it("verifyToken keeps the token version of the token", () => {
+        (jwt.verify as any).mockReturnValue({ username: "alice", id: "1", uuid: "u-1", tokenVersion: 3 });
+
+        expect(auth.verifyToken("valid.jwt.token")?.tokenVersion).toBe(3);
     });
 
     it("verifyToken returns null when verify throws error", () => {

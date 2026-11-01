@@ -54,16 +54,13 @@ export class CacheService {
 
     async getOrSet<T>(key: string, ttlMs: number, computeFn: () => Promise<T>): Promise<T> {
         const cached = this.cache.get(key);
-        if (cached) {
-            if (Date.now() < cached.expiresAt) {
-                // Re-insert so the Map order stays least recently used first
-                this.cache.delete(key);
-                this.cache.set(key, cached);
-                return cached.value as T;
-            } else {
-                this.remove(key);
-            }
+        if (cached && Date.now() < cached.expiresAt) {
+            // Re-insert so the Map order stays least recently used first
+            this.cache.delete(key);
+            this.cache.set(key, cached);
+            return cached.value as T;
         }
+        this.remove(key);
 
         const existingPromise = this.inFlight.get(key);
         if (existingPromise) {

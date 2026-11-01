@@ -22,7 +22,7 @@ describe("isAdmin middleware", () => {
         mockedUserService = createMockUserService();
 
         req = {
-            payload: { uuid, username: "username", id: "" },
+            payload: { uuid, username: "username", id: "", tokenVersion: 0 },
         };
 
         res = {
