@@ -1,4 +1,5 @@
-import { createHash, randomBytes, randomInt } from "crypto";
+import { randomBytes, randomInt } from "crypto";
+import { sha256Hex } from "../../utils/hash";
 import { isValidObjectId } from "mongoose";
 import { DeviceAction, DeviceKind, DeviceModel, IDevice } from "../../db/models/device";
 
@@ -41,8 +42,6 @@ export interface DevicePayload {
 
 const UNPAIR = { userUuid: "", tokenHash: "", pairedAt: "", pendingAction: "" };
 
-export const hashSecret = (value: string) => createHash("sha256").update(value).digest("hex");
-
 export function generatePairingCode(): string {
     let code = "";
     for (let i = 0; i < PAIRING_CODE_LENGTH; i++) {
@@ -80,7 +79,7 @@ export class DeviceService {
         secret: string,
         info: { hardwareId?: string; firmwareVersion?: string } = {}
     ): Promise<{ code: string; expiresIn: number }> {
-        const secretHash = hashSecret(secret);
+        const secretHash = sha256Hex(secret);
         const details = {
             ...(info.hardwareId !== undefined && { hardwareId: info.hardwareId }),
             ...(info.firmwareVersion !== undefined && { firmwareVersion: info.firmwareVersion }),
@@ -110,7 +109,7 @@ export class DeviceService {
     }
 
     public async pollPairing(secret: string): Promise<PairingPollResult> {
-        const device = await DeviceModel.findOne({ secretHash: hashSecret(secret) }).exec();
+        const device = await DeviceModel.findOne({ secretHash: sha256Hex(secret) }).exec();
         if (!device) return { status: "unknown" };
 
         if (device.userUuid) {
@@ -121,7 +120,7 @@ export class DeviceService {
             const token = generateDeviceToken();
             await DeviceModel.updateOne(
                 { _id: device._id, userUuid: device.userUuid },
-                { $set: { tokenHash: hashSecret(token) } }
+                { $set: { tokenHash: sha256Hex(token) } }
             ).exec();
             return { status: "paired", token };
         }
@@ -161,7 +160,7 @@ export class DeviceService {
             const device = await DeviceModel.create({
                 kind: "virtual",
                 // Virtual devices never pair, but secretHash is required and unique.
-                secretHash: hashSecret(randomBytes(32).toString("base64url")),
+                secretHash: sha256Hex(randomBytes(32).toString("base64url")),
                 userUuid,
                 name,
                 pairedAt: new Date(),
@@ -181,14 +180,14 @@ export class DeviceService {
         const token = generateDeviceToken();
         const result = await DeviceModel.updateOne(
             { _id: id, userUuid, kind: "virtual" },
-            { $set: { tokenHash: hashSecret(token) } }
+            { $set: { tokenHash: sha256Hex(token) } }
         ).exec();
         return result.matchedCount > 0 ? token : null;
     }
 
     public async findByToken(token: string): Promise<IDevice | null> {
         if (!token.startsWith(DEVICE_TOKEN_PREFIX)) return null;
-        return await DeviceModel.findOne({ tokenHash: hashSecret(token), userUuid: { $ne: null } }).exec();
+        return await DeviceModel.findOne({ tokenHash: sha256Hex(token), userUuid: { $ne: null } }).exec();
     }
 
     public async listForUser(userUuid: string): Promise<IDevice[]> {

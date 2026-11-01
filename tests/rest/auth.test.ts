@@ -35,7 +35,7 @@ describe("RestAuth", () => {
         vi.clearAllMocks();
 
         mockUserService = createMockUserService();
-        mockUserService.isActiveUser.mockResolvedValue(true);
+        mockUserService.getActiveTokenVersion.mockResolvedValue(0);
 
         mockPasswordUtils = vi.mocked(PasswordUtils);
         mockCrypto = vi.mocked(crypto);
@@ -299,7 +299,12 @@ describe("RestAuth", () => {
 
     describe("GET /token", () => {
         it("issues a 10 second token from the verified payload", async () => {
-            mockJwtAuthenticator.verifyToken.mockReturnValue({ uuid: "uuid-123", username: "testuser", id: "id-1" });
+            mockJwtAuthenticator.verifyToken.mockReturnValue({
+                uuid: "uuid-123",
+                username: "testuser",
+                id: "id-1",
+                tokenVersion: 0,
+            });
             mockJwtAuthenticator.generateToken.mockReturnValue("short-lived-token");
 
             const response = await request(app)
@@ -310,7 +315,7 @@ describe("RestAuth", () => {
             expect(response.body).toEqual({ ok: true, data: { token: "short-lived-token" } });
             expect(mockJwtAuthenticator.verifyToken).toHaveBeenCalledWith("valid-token");
             expect(mockJwtAuthenticator.generateToken).toHaveBeenCalledWith(
-                { uuid: "uuid-123", username: "testuser", id: "id-1", tokenVersion: undefined },
+                { uuid: "uuid-123", username: "testuser", id: "id-1", tokenVersion: 0 },
                 10 * 1000
             );
         });
@@ -324,7 +329,12 @@ describe("RestAuth", () => {
         };
 
         it("reads the token from the auth-token cookie", async () => {
-            mockJwtAuthenticator.verifyToken.mockReturnValue({ uuid: "uuid-123", username: "testuser", id: "id-1" });
+            mockJwtAuthenticator.verifyToken.mockReturnValue({
+                uuid: "uuid-123",
+                username: "testuser",
+                id: "id-1",
+                tokenVersion: 0,
+            });
             mockJwtAuthenticator.generateToken.mockReturnValue("short-lived-token");
 
             await request(appWithCookies()).get("/auth/token").set("Cookie", "auth-token=cookie-token").expect(200);
@@ -333,8 +343,13 @@ describe("RestAuth", () => {
         });
 
         it("returns 401 for a deleted user", async () => {
-            mockJwtAuthenticator.verifyToken.mockReturnValue({ uuid: "uuid-123", username: "testuser", id: "id-1" });
-            mockUserService.isActiveUser.mockResolvedValue(false);
+            mockJwtAuthenticator.verifyToken.mockReturnValue({
+                uuid: "uuid-123",
+                username: "testuser",
+                id: "id-1",
+                tokenVersion: 0,
+            });
+            mockUserService.getActiveTokenVersion.mockResolvedValue(null);
 
             await request(app).get("/auth/token").set("Authorization", "Bearer valid-token").expect(401);
 

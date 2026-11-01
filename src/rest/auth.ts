@@ -9,6 +9,7 @@ import { createAccount } from "../services/accountService";
 import { toTokenPayload } from "../utils/tokenPayload";
 import { authenticateJwt } from "./middleware/authenticateJwt";
 import { extractTokenFromCookie } from "./middleware/extractTokenFromCookie";
+import { setAuthCookie } from "./utils/authCookie";
 import {
     AUTH_COOKIE_NAME,
     DAY_IN_MS,
@@ -95,12 +96,7 @@ export class RestAuth {
 
                 const jwtToken = this.jwtAuthenticator.generateToken(toTokenPayload(user), tokenAgeMs);
 
-                res.cookie(AUTH_COOKIE_NAME, jwtToken, {
-                    httpOnly: true,
-                    secure: process.env.NODE_ENV === "production",
-                    sameSite: "lax",
-                    maxAge: tokenAgeMs,
-                });
+                setAuthCookie(res, jwtToken, tokenAgeMs);
 
                 return ok(res, { token: jwtToken });
             })

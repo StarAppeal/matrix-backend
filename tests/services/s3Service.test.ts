@@ -10,6 +10,8 @@ vi.mock("sharp", () => ({
     })),
 }));
 
+vi.mock("../../src/utils/imageType", () => ({ detectImageMime: vi.fn() }));
+
 vi.mock("@aws-sdk/client-s3", async (importOriginal) => {
     const originalModule = await importOriginal<typeof import("@aws-sdk/client-s3")>();
     return {
@@ -22,6 +24,7 @@ import { S3Service, S3ClientConfig } from "../../src/services/s3Service";
 import { S3Client, PutObjectCommand, DeleteObjectCommand, HeadBucketCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { File } from "../../src/db/models/file";
+import { detectImageMime } from "../../src/utils/imageType";
 
 const testConfig: S3ClientConfig = {
     endpoint: "http://test-minio",
@@ -36,6 +39,7 @@ const TEST_DATA_SHA256 = "a186000422feab857329c684e9fe91412b1a5db084100b37a98cfc
 const MockS3Client = vi.mocked(S3Client);
 const mockSend = vi.fn();
 const mockGetSignedUrl = vi.mocked(getSignedUrl);
+const mockDetectImageMime = vi.mocked(detectImageMime);
 const mockFileService = {
     createFileRecord: vi.fn(),
     getFilesByUserId: vi.fn(),
@@ -97,57 +101,78 @@ describe("S3Service", () => {
         });
     });
 
-    describe("uploadFile", () => {
-        it("should upload a file and return the correct object key", async () => {
-            const mockFile = {
-                originalname: "test-image.jpg",
-                buffer: Buffer.from("test-data"),
-                mimetype: "image/jpeg",
-                size: 1024,
-            };
+    describe("uploadImage", () => {
+        const userId = "user-123";
+        const mockFile = {
+            originalname: "test-image.jpg",
+            buffer: Buffer.from("test-data"),
+            mimetype: "text/html",
+            size: 1024,
+        };
 
-            const userId = "user-123";
+        beforeEach(() => {
+            mockFileService.isFileDuplicate.mockResolvedValue(false);
+            mockDetectImageMime.mockResolvedValue("image/png");
             mockSend.mockResolvedValue({});
             mockFileService.createFileRecord.mockResolvedValue({});
+        });
 
-            const objectKey = await s3Service.uploadFile(mockFile as never, userId);
+        it("uploads with the detected type and returns the object key", async () => {
+            const result = await s3Service.uploadImage(mockFile as never, userId);
 
+            expect(result.ok).toBe(true);
+            const objectKey = result.ok ? result.objectKey : "";
             expect(objectKey).toMatch(/^user-user-123\/[a-f0-9-]+_test-image\.jpg$/);
 
             expect(mockSend).toHaveBeenCalledTimes(1);
-            expect(mockSend).toHaveBeenNthCalledWith(1, expect.any(PutObjectCommand));
-
             const sentCommand = (mockSend.mock.calls[0][0] as PutObjectCommand).input;
-
             expect(sentCommand.Bucket).toBe("test-bucket");
             expect(sentCommand.Key).toBe(objectKey);
             expect(sentCommand.Body).toBe(mockFile.buffer);
+            // The client-supplied type is ignored
+            expect(sentCommand.ContentType).toBe("image/png");
 
             expect(mockFileService.createFileRecord).toHaveBeenCalledWith(
                 userId,
                 objectKey,
                 mockFile.originalname,
-                mockFile.mimetype,
+                "image/png",
                 mockFile.size,
                 TEST_DATA_SHA256
             );
         });
 
-        it("should not let the original file name add path segments to the object key", async () => {
-            mockSend.mockResolvedValue({});
-            mockFileService.createFileRecord.mockResolvedValue({});
+        it("checks duplicates by content hash and stores nothing for a duplicate", async () => {
+            mockFileService.isFileDuplicate.mockResolvedValue(true);
 
-            const objectKey = await s3Service.uploadFile(
-                {
-                    originalname: "../../user-other/x\\y.jpg",
-                    buffer: Buffer.from(""),
-                    mimetype: "image/jpeg",
-                    size: 1,
-                } as never,
-                "user-123"
+            await expect(s3Service.uploadImage(mockFile as never, userId)).resolves.toEqual({
+                ok: false,
+                reason: "duplicate",
+            });
+
+            expect(mockFileService.isFileDuplicate).toHaveBeenCalledWith(TEST_DATA_SHA256, userId);
+            expect(mockSend).not.toHaveBeenCalled();
+        });
+
+        it("rejects content that is not an allowed image", async () => {
+            mockDetectImageMime.mockResolvedValue(null);
+
+            await expect(s3Service.uploadImage(mockFile as never, userId)).resolves.toEqual({
+                ok: false,
+                reason: "unsupported-type",
+            });
+
+            expect(mockSend).not.toHaveBeenCalled();
+            expect(mockFileService.createFileRecord).not.toHaveBeenCalled();
+        });
+
+        it("should not let the original file name add path segments to the object key", async () => {
+            const result = await s3Service.uploadImage(
+                { ...mockFile, originalname: "../../user-other/x\\y.jpg" } as never,
+                userId
             );
 
-            expect(objectKey).toMatch(/^user-user-123\/[a-f0-9-]+_\.\._\.\._user-other_x_y\.jpg$/);
+            expect(result.ok && result.objectKey).toMatch(/^user-user-123\/[a-f0-9-]+_\.\._\.\._user-other_x_y\.jpg$/);
         });
     });
 
@@ -230,53 +255,6 @@ describe("S3Service", () => {
             await expect(s3Service.deleteFile(objectKey)).rejects.toThrow("Access Denied");
 
             expect(mockFileService.deleteFileRecord).not.toHaveBeenCalled();
-        });
-    });
-
-    describe("isFileDuplicate", () => {
-        it("should use FileService to check for duplicate files", async () => {
-            const userId = "user-123";
-            const mockFile = {
-                originalname: "duplicate-image.jpg",
-                buffer: Buffer.from("test-data"),
-                mimetype: "image/jpeg",
-            };
-
-            mockFileService.isFileDuplicate.mockResolvedValue(true);
-
-            const isDuplicate = await s3Service.isFileDuplicate(mockFile as never, userId);
-
-            expect(isDuplicate).toBe(true);
-            expect(mockFileService.isFileDuplicate).toHaveBeenCalledWith(TEST_DATA_SHA256, userId);
-        });
-
-        it("checks by content, so the same name with different content is not a duplicate", async () => {
-            const sameName = { originalname: "image.jpg", buffer: Buffer.from("other-data"), mimetype: "image/jpeg" };
-            mockFileService.isFileDuplicate.mockResolvedValue(false);
-
-            await s3Service.isFileDuplicate(sameName as never, "user-123");
-
-            expect(mockFileService.isFileDuplicate).not.toHaveBeenCalledWith(TEST_DATA_SHA256, "user-123");
-            expect(mockFileService.isFileDuplicate).toHaveBeenCalledWith(
-                expect.stringMatching(/^[a-f0-9]{64}$/),
-                "user-123"
-            );
-        });
-
-        it("should correctly identify non-duplicate files", async () => {
-            const userId = "user-123";
-            const mockFile = {
-                originalname: "new-image.jpg",
-                buffer: Buffer.from("test-data"),
-                mimetype: "image/jpeg",
-            };
-
-            mockFileService.isFileDuplicate.mockResolvedValue(false);
-
-            const isDuplicate = await s3Service.isFileDuplicate(mockFile as never, userId);
-
-            expect(isDuplicate).toBe(false);
-            expect(mockFileService.isFileDuplicate).toHaveBeenCalledWith(TEST_DATA_SHA256, userId);
         });
     });
 

@@ -39,8 +39,7 @@ export const createMockUserService = () => ({
     getUserAuthByUUID: vi.fn(),
     updateUserByUUID: vi.fn(),
     clearLastFmUsernameByUUID: vi.fn(),
-    isActiveUser: vi.fn(),
-    revokeSessions: vi.fn(),
+    getActiveTokenVersion: vi.fn(),
     changePassword: vi.fn(),
     setMatrixModeByUUID: vi.fn(),
 });
@@ -80,9 +79,8 @@ export const createMockMusicPollingService = () => ({
 
 export const createMockS3Service = () => ({
     ensureBucketExists: vi.fn(),
-    uploadFile: vi.fn(),
+    uploadImage: vi.fn(),
     listFilesForUser: vi.fn(),
     deleteFile: vi.fn(),
     getSignedDownloadUrl: vi.fn(),
-    isFileDuplicate: vi.fn(),
 });

@@ -6,6 +6,11 @@ import { TamagotchiState } from "../../src/db/models/tamagotchi";
 import { PasswordUtils } from "../../src/utils/passwordUtils";
 import { UsernameTakenError } from "../../src/services/db/errors";
 
+// The audit log writes after the response is sent, when the real logger may already be closed
+vi.mock("../../src/utils/logger", () => ({
+    default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+}));
+
 vi.mock("../../src/rest/middleware/isAdmin", () => ({
     isAdmin: vi.fn().mockReturnValue((_req: any, _res: any, next: any) => next()),
 }));
@@ -38,6 +43,10 @@ describe("RestAdmin Tamagotchi Routes", () => {
 
         app = express();
         app.use(express.json());
+        app.use((req, _res, next) => {
+            req.payload = { uuid: "admin-uuid", username: "admin", id: "admin-id", tokenVersion: 0 };
+            next();
+        });
         app.use("/api/admin", restAdmin.createRouter());
     });
 
@@ -97,7 +106,7 @@ describe("RestAdmin User Routes", () => {
             existsUserByName: vi.fn().mockResolvedValue(false),
             createUser: vi.fn(),
             getUserById: vi.fn(),
-            revokeSessions: vi.fn(),
+            changePassword: vi.fn(),
             updateUserById: vi.fn(),
             softDeleteUser: vi.fn(),
             restoreUser: vi.fn(),
@@ -114,7 +123,7 @@ describe("RestAdmin User Routes", () => {
         app = express();
         app.use(express.json());
         app.use((req, _res, next) => {
-            req.payload = { uuid: "admin-uuid", username: "admin", id: "admin-id" };
+            req.payload = { uuid: "admin-uuid", username: "admin", id: "admin-id", tokenVersion: 0 };
             next();
         });
         app.use("/api/admin", restAdmin.createRouter());
@@ -271,13 +280,14 @@ describe("RestAdmin User Routes", () => {
     describe("POST /users/:id/reset-password", () => {
         it("stores the hashed temp password and returns the plain one", async () => {
             mockUserService.getUserById.mockResolvedValue({ name: "u", uuid: "uuid-1" });
+            mockUserService.changePassword.mockResolvedValue({ name: "u", uuid: "uuid-1" });
 
             const response = await request(app).post(`/api/admin/users/${validId}/reset-password`).expect(200);
 
             expect(response.body.data.tempPassword).toHaveLength(12);
             expect(mockPasswordUtils.hashPassword).toHaveBeenCalledWith(response.body.data.tempPassword);
-            expect(mockUserService.updateUserById).toHaveBeenCalledWith(validId, { password: "hashed" });
-            expect(mockUserService.revokeSessions).toHaveBeenCalledWith("uuid-1");
+            // One write sets the password and revokes the existing sessions
+            expect(mockUserService.changePassword).toHaveBeenCalledWith("uuid-1", "hashed");
         });
     });
 

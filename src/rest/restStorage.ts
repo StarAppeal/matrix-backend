@@ -3,7 +3,6 @@ import multer from "multer";
 import express from "express";
 import { asyncHandler } from "./middleware/asyncHandler";
 import { badRequest, created, forbidden, notFound, ok } from "./utils/responses";
-import { detectImageMime } from "../utils/imageType";
 import { isKeyOwnedByUser } from "../utils/s3Keys";
 import { isS3NotFoundError } from "../utils/s3Errors";
 import { MAX_IMAGE_BYTES } from "../config/constants";
@@ -27,23 +26,17 @@ export class RestStorage {
                     return badRequest(res, "No file provided.");
                 }
 
-                // The client-supplied type is never trusted; it ends up in Content-Type of presigned downloads
-                const mimeType = await detectImageMime(req.file.buffer);
-                if (!mimeType) {
-                    return badRequest(res, "Unsupported file type. Allowed: PNG, JPEG, GIF, WebP.");
-                }
-                req.file.mimetype = mimeType;
-
-                const userId = req.payload.uuid;
-
-                const isDuplicate = await this.s3Service.isFileDuplicate(req.file, userId);
-                if (isDuplicate) {
-                    return badRequest(res, "File was already uploaded.");
+                const result = await this.s3Service.uploadImage(req.file, req.payload.uuid);
+                if (!result.ok) {
+                    return badRequest(
+                        res,
+                        result.reason === "duplicate"
+                            ? "File was already uploaded."
+                            : "Unsupported file type. Allowed: PNG, JPEG, GIF, WebP."
+                    );
                 }
 
-                const objectKey = await this.s3Service.uploadFile(req.file, userId);
-
-                return created(res, { message: "File uploaded successfully", objectKey });
+                return created(res, { message: "File uploaded successfully", objectKey: result.objectKey });
             })
         );
 

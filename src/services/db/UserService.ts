@@ -43,14 +43,13 @@ export class UserService {
         return await UserModel.findOneAndUpdate({ uuid, ...active() }, { $set: updates }, { new: true }).exec();
     }
 
-    /** Sets the password and revokes all issued tokens in one write. Returns the new token version. */
-    public async changePassword(uuid: string, passwordHash: string): Promise<number | null> {
-        const user = await UserModel.findOneAndUpdate(
+    /** Sets the password and revokes all issued tokens in one write. */
+    public async changePassword(uuid: string, passwordHash: string): Promise<IUser | null> {
+        return await UserModel.findOneAndUpdate(
             { uuid, ...active() },
             { $set: { password: passwordHash }, $inc: { tokenVersion: 1 } },
             { new: true }
         ).exec();
-        return user ? (user.tokenVersion ?? 0) : null;
     }
 
     public async setMatrixModeByUUID(uuid: string, mode: MatrixMode): Promise<IUser | null> {
@@ -86,26 +85,13 @@ export class UserService {
         return await UserModel.findOne({ uuid, ...active() }).exec();
     }
 
-    /** With `tokenVersion`, only a token issued for the user's current credentials counts as active. */
-    public async isActiveUser(uuid: string, tokenVersion?: number): Promise<boolean> {
-        if (tokenVersion === undefined) {
-            return (await UserModel.exists({ uuid, ...active() })) !== null;
-        }
+    /** The current token version of an active user; null if the user doesn't exist or is deleted. */
+    public async getActiveTokenVersion(uuid: string): Promise<number | null> {
         const user = await UserModel.findOne({ uuid, ...active() })
             .select("tokenVersion")
             .lean<{ tokenVersion?: number }>()
             .exec();
-        return user !== null && (user.tokenVersion ?? 0) === tokenVersion;
-    }
-
-    /** Invalidates every token issued so far, e.g. after a password change. Returns the new version. */
-    public async revokeSessions(uuid: string): Promise<number> {
-        const user = await UserModel.findOneAndUpdate(
-            { uuid, ...active() },
-            { $inc: { tokenVersion: 1 } },
-            { new: true }
-        ).exec();
-        return user?.tokenVersion ?? 0;
+        return user ? (user.tokenVersion ?? 0) : null;
     }
 
     public async getUserAuthByUUID(uuid: string): Promise<IUser | null> {

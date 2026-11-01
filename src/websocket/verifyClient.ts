@@ -3,6 +3,7 @@ import { ExtendedIncomingMessage } from "../interfaces/extendedIncomingMessage";
 import { JwtAuthenticator } from "../utils/jwtAuthenticator";
 import { DeviceAuthenticator } from "../utils/deviceAuthenticator";
 import { DecodedToken } from "../interfaces/decodedToken";
+import { extractBearerToken } from "../utils/bearerToken";
 import logger from "../utils/logger";
 
 type VerifyCallback = (res: boolean, code?: number, message?: string) => void;
@@ -11,16 +12,10 @@ export function verifyClient(
     request: IncomingMessage,
     jwtAuthenticator: JwtAuthenticator,
     callback: VerifyCallback,
-    deviceAuthenticator?: DeviceAuthenticator,
-    isSessionCurrent?: (payload: DecodedToken) => Promise<boolean>
+    isSessionCurrent: (payload: DecodedToken) => Promise<boolean>,
+    deviceAuthenticator?: DeviceAuthenticator
 ) {
-    let tokenStr: string | undefined;
-
-    const authHeader = request.headers["authorization"];
-    if (authHeader && authHeader.startsWith("Bearer ")) {
-        tokenStr = authHeader.slice("Bearer ".length);
-    }
-
+    const tokenStr = extractBearerToken(request.headers["authorization"]);
     if (!tokenStr) {
         return reject(request, callback);
     }
@@ -44,12 +39,6 @@ export function verifyClient(
 
     if (!decodedPayload) {
         return reject(request, callback);
-    }
-
-    if (!isSessionCurrent) {
-        (request as ExtendedIncomingMessage).payload = decodedPayload;
-        callback(true);
-        return;
     }
 
     isSessionCurrent(decodedPayload)

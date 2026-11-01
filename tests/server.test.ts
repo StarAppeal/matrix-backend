@@ -19,7 +19,7 @@ import {
 
 const mockS3Service = {
     ensureBucketExists: vi.fn().mockResolvedValue(undefined),
-    uploadFile: vi.fn(),
+    uploadImage: vi.fn(),
     getSignedDownloadUrl: vi.fn(),
 } as any;
 

@@ -7,13 +7,13 @@ import { UserService } from "../../../src/services/db/UserService";
 
 describe("authenticateApiKey middleware", () => {
     let apiKeyService: { findByToken: ReturnType<typeof vi.fn>; touch: ReturnType<typeof vi.fn> };
-    let userService: { isActiveUser: ReturnType<typeof vi.fn> };
+    let userService: { getActiveTokenVersion: ReturnType<typeof vi.fn> };
     let app: express.Express;
     const key = { _id: "k1", userUuid: "u1", scopes: ["display:write"] };
 
     beforeEach(() => {
         apiKeyService = { findByToken: vi.fn(), touch: vi.fn().mockResolvedValue(undefined) };
-        userService = { isActiveUser: vi.fn().mockResolvedValue(true) };
+        userService = { getActiveTokenVersion: vi.fn().mockResolvedValue(0) };
         app = express();
         app.use(authenticateApiKey(apiKeyService as unknown as ApiKeyService, userService as unknown as UserService));
         app.get("/read", (req, res) => res.send({ user: req.apiKey?.userUuid }));
@@ -54,7 +54,7 @@ describe("authenticateApiKey middleware", () => {
 
     it("rejects keys of deleted users", async () => {
         apiKeyService.findByToken.mockResolvedValue(key);
-        userService.isActiveUser.mockResolvedValue(false);
+        userService.getActiveTokenVersion.mockResolvedValue(null);
 
         await request(app).get("/read").set("Authorization", "Bearer lmx_abc").expect(401);
     });

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { API_KEY_PREFIX, ApiKeyService, MAX_API_KEYS_PER_USER } from "../../../src/services/db/apiKeyService";
-import { hashSecret } from "../../../src/services/db/deviceService";
+import { sha256Hex } from "../../../src/utils/hash";
 import { ApiKeyModel } from "../../../src/db/models/apiKey";
 
 vi.mock("../../../src/db/models/apiKey", () => ({
@@ -37,7 +37,7 @@ describe("ApiKeyService", () => {
             expect(result.token).toMatch(new RegExp(`^${API_KEY_PREFIX}[A-Za-z0-9_-]{43}$`));
             const stored = vi.mocked(ApiKeyModel.create).mock.calls[0][0] as any;
             expect(stored).toMatchObject({ userUuid: "u1", name: "Home Assistant", scopes: ["display:write"] });
-            expect(stored.tokenHash).toBe(hashSecret(result.token));
+            expect(stored.tokenHash).toBe(sha256Hex(result.token));
             expect(JSON.stringify(stored)).not.toContain(result.token);
             expect(result.token.startsWith(result.key.prefix)).toBe(true);
             expect(result.key).not.toHaveProperty("tokenHash");
@@ -68,7 +68,7 @@ describe("ApiKeyService", () => {
             vi.mocked(ApiKeyModel.findOne).mockReturnValue(exec(key) as any);
 
             expect(await service.findByToken("lmx_abc")).toBe(key);
-            expect(ApiKeyModel.findOne).toHaveBeenCalledWith({ tokenHash: hashSecret("lmx_abc") });
+            expect(ApiKeyModel.findOne).toHaveBeenCalledWith({ tokenHash: sha256Hex("lmx_abc") });
         });
 
         it("ignores tokens without the key prefix, like device tokens", async () => {
@@ -90,7 +90,10 @@ describe("ApiKeyService", () => {
 
             await service.touch({ _id: "k1", lastUsedAt: new Date(Date.now() - 5 * 60_000) } as any);
 
-            expect(ApiKeyModel.updateOne).toHaveBeenCalledWith({ _id: "k1" }, { $set: { lastUsedAt: expect.any(Date) } });
+            expect(ApiKeyModel.updateOne).toHaveBeenCalledWith(
+                { _id: "k1" },
+                { $set: { lastUsedAt: expect.any(Date) } }
+            );
         });
 
         it("skips the write within a minute of the last one", async () => {

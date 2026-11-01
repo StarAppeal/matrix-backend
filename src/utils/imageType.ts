@@ -1,6 +1,6 @@
 import sharp from "sharp";
 
-const MIME_BY_FORMAT: Record<string, string> = {
+const MIME_BY_FORMAT: Partial<Record<string, string>> = {
     png: "image/png",
     jpeg: "image/jpeg",
     gif: "image/gif",
@@ -11,7 +11,7 @@ const MIME_BY_FORMAT: Record<string, string> = {
 export async function detectImageMime(buffer: Buffer): Promise<string | null> {
     try {
         const { format } = await sharp(buffer).metadata();
-        return (format && MIME_BY_FORMAT[format]) ?? null;
+        return (format && MIME_BY_FORMAT[format]) || null;
     } catch {
         return null;
     }

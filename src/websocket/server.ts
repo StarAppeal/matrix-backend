@@ -2,6 +2,7 @@ import { Server } from "http";
 import { Server as WebSocketServer, WebSocket } from "ws";
 import { verifyClient } from "./verifyClient";
 import { ExtendedWebSocket } from "../interfaces/extendedWebsocket";
+import { DecodedToken } from "../interfaces/decodedToken";
 import { WebsocketServerEventHandler } from "./websocketServerEventHandler";
 import { WebsocketEventHandler } from "./websocketEventHandler";
 import {
@@ -49,8 +50,13 @@ export class ExtendedWebSocketServer {
             server,
             maxPayload: MAX_PAYLOAD_BYTES,
             verifyClient: (info, callback) =>
-                verifyClient(info.req, jwtAuthenticator, callback, deviceAuthenticator, (payload) =>
-                    this.userService.isActiveUser(payload.uuid, payload.tokenVersion ?? 0)
+                verifyClient(
+                    info.req,
+                    jwtAuthenticator,
+                    callback,
+                    async (payload) =>
+                        (await this.userService.getActiveTokenVersion(payload.uuid)) === payload.tokenVersion,
+                    deviceAuthenticator
                 ),
         });
 
@@ -93,30 +99,33 @@ export class ExtendedWebSocketServer {
 
     /** Connections that already use `currentTokenHash` stay open, so a freshly rotated token isn't kicked. */
     public closeDeviceConnections(deviceId: string, code: number, reason: string, currentTokenHash?: string): void {
-        this.getConnectedClients().forEach((client) => {
-            if (client.payload?.deviceId !== deviceId) return;
-            if (currentTokenHash && client.payload.deviceTokenHash === currentTokenHash) return;
-            logger.info(`Closing connection of device ${deviceId}: ${reason}`);
-            client.close(code, reason);
-        });
+        this._closeWhere(
+            (payload) =>
+                payload.deviceId === deviceId && !(currentTokenHash && payload.deviceTokenHash === currentTokenHash),
+            `device ${deviceId}`,
+            code,
+            reason
+        );
     }
 
     public closeUserConnections(uuid: string, code: number, reason: string): void {
-        this.getConnectedClients().forEach((client) => {
-            if (client.payload?.uuid === uuid) {
-                logger.info(`Closing connection of user ${uuid}: ${reason}`);
-                client.close(code, reason);
-            }
-        });
+        this._closeWhere((payload) => payload.uuid === uuid, `user ${uuid}`, code, reason);
     }
 
     /** Closes user (not device) connections whose token predates the user's current `tokenVersion`. */
     public closeStaleUserConnections(uuid: string, tokenVersion: number, code: number, reason: string): void {
+        this._closeWhere(
+            (payload) => payload.uuid === uuid && !payload.deviceId && payload.tokenVersion !== tokenVersion,
+            `user ${uuid}`,
+            code,
+            reason
+        );
+    }
+
+    private _closeWhere(shouldClose: (payload: DecodedToken) => boolean, owner: string, code: number, reason: string) {
         this.getConnectedClients().forEach((client) => {
-            const payload = client.payload;
-            if (payload?.uuid !== uuid || payload.deviceId) return;
-            if ((payload.tokenVersion ?? 0) === tokenVersion) return;
-            logger.info(`Closing connection of user ${uuid}: ${reason}`);
+            if (!client.payload || !shouldClose(client.payload)) return;
+            logger.info(`Closing connection of ${owner}: ${reason}`);
             client.close(code, reason);
         });
     }

@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
 import sharp from "sharp";
 import { HttpClient } from "../utils/httpClient";
+import { sha256Hex } from "../utils/hash";
 import { CacheService } from "./cacheService";
 import { ipLiteralOf, isPublicIp } from "../utils/safeLookup";
 
@@ -70,7 +70,7 @@ export class ImageService {
 
         if (this.cacheKey && this.cacheService && this.ttl !== undefined) {
             const key = `${this.cacheKey}:${targetMode}:${width}:${height}:${fitMode}`;
-            return this.cacheService.getOrSet(key, this.ttl, computeFn);
+            return this.cacheService.getOrSet(key, this.ttl, computeFn, (frame) => frame.length);
         }
 
         return computeFn();
@@ -101,7 +101,7 @@ export class ImageServiceFactory {
 
         // Keyed by content, so query-string variants of the same image share one entry
         const buffer = Buffer.from(arrayBuffer);
-        const cacheKey = `sha256:${createHash("sha256").update(buffer).digest("hex")}`;
+        const cacheKey = `sha256:${sha256Hex(buffer)}`;
         return new ImageService(buffer, cacheKey, this.cacheService, this.ttl);
     }
 }

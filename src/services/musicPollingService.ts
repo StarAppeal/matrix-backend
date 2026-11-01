@@ -8,9 +8,8 @@ import { IUserPollingService } from "./IUserPollingService";
 
 export class MusicPollingService implements IUserPollingService {
     private readonly userStateCache = new Map<string, MusicState>();
-    private readonly activePolls = new Map<string, NodeJS.Timeout | null>();
-    // One token per start; a poll still awaiting Last.fm after stop/start belongs to a stale run and must end
-    private readonly runs = new Map<string, object>();
+    // One run per start; a poll still awaiting Last.fm after stop/start belongs to a stale run and must end
+    private readonly activePolls = new Map<string, { timeoutId: NodeJS.Timeout | null }>();
 
     constructor(
         private readonly userService: UserService,
@@ -30,9 +29,8 @@ export class MusicPollingService implements IUserPollingService {
         // Invalidate cache on new subscription so the current track is immediately emitted
         this.userStateCache.delete(uuid);
 
-        const run = {};
-        this.runs.set(uuid, run);
-        const isCurrent = () => this.runs.get(uuid) === run;
+        const run: { timeoutId: NodeJS.Timeout | null } = { timeoutId: null };
+        const isCurrent = () => this.activePolls.get(uuid) === run;
 
         const poll = async () => {
             if (!isCurrent()) return;
@@ -44,24 +42,22 @@ export class MusicPollingService implements IUserPollingService {
             }
 
             if (isCurrent()) {
-                const timeoutId = setTimeout(poll, 4000);
-                this.activePolls.set(uuid, timeoutId);
+                run.timeoutId = setTimeout(poll, 4000);
             }
         };
 
-        this.activePolls.set(uuid, null);
+        this.activePolls.set(uuid, run);
         poll();
     }
 
     public stopPollingForUser(uuid: string): void {
-        if (this.activePolls.has(uuid)) {
+        const run = this.activePolls.get(uuid);
+        if (run) {
             logger.info(`Stopping Music polling service for user ${uuid}`);
-            const timeoutId = this.activePolls.get(uuid);
-            if (timeoutId !== null && timeoutId !== undefined) {
-                clearTimeout(timeoutId);
+            if (run.timeoutId !== null) {
+                clearTimeout(run.timeoutId);
             }
             this.activePolls.delete(uuid);
-            this.runs.delete(uuid);
             this.userStateCache.delete(uuid);
         }
     }
@@ -72,7 +68,7 @@ export class MusicPollingService implements IUserPollingService {
         }
     }
 
-    private async _pollUser(uuid: string, isCurrent: () => boolean = () => this.activePolls.has(uuid)): Promise<void> {
+    private async _pollUser(uuid: string, isCurrent: () => boolean): Promise<void> {
         const user = await this.userService.getUserByUUID(uuid);
         if (!isCurrent()) return;
 

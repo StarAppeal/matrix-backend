@@ -130,20 +130,21 @@ describe("CacheService limits", () => {
         expect(compute).toHaveBeenCalledTimes(4);
     });
 
-    it("evicts by total buffer size and skips values larger than the limit", async () => {
+    it("evicts by the reported total size and skips values larger than the limit", async () => {
         const cache = new CacheService(0, { maxBytes: 10 });
         const compute = (size: number) => vi.fn().mockResolvedValue(Buffer.alloc(size));
 
         const a = compute(6);
         const b = compute(6);
-        await cache.getOrSet("a", 1000, a);
-        await cache.getOrSet("b", 1000, b); // 12 > 10, a is evicted
-        await cache.getOrSet("a", 1000, a);
+        const bytes = (value: Buffer) => value.length;
+        await cache.getOrSet("a", 1000, a, bytes);
+        await cache.getOrSet("b", 1000, b, bytes); // 12 > 10, a is evicted
+        await cache.getOrSet("a", 1000, a, bytes);
         expect(a).toHaveBeenCalledTimes(2);
 
         const big = compute(11);
-        await cache.getOrSet("big", 1000, big);
-        await cache.getOrSet("big", 1000, big);
+        await cache.getOrSet("big", 1000, big, bytes);
+        await cache.getOrSet("big", 1000, big, bytes);
         expect(big).toHaveBeenCalledTimes(2);
     });
 });

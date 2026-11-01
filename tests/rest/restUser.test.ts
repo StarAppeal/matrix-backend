@@ -432,7 +432,7 @@ describe("RestUser", () => {
             vi.mocked(PasswordUtils.comparePassword).mockResolvedValue(true);
             mockedUserService.getUserAuthByUUID.mockResolvedValue(mockUser);
             vi.mocked(PasswordUtils.hashPassword).mockResolvedValue("new-hashed-password");
-            mockedUserService.changePassword.mockResolvedValue(1);
+            mockedUserService.changePassword.mockResolvedValue({ ...mockUser, tokenVersion: 1 });
 
             const response = await request(testEnv.app).put("/user/me/password").send(validPasswordData).expect(200);
 

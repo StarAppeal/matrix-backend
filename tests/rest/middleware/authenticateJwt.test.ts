@@ -19,7 +19,7 @@ describe("authenticateJwt middleware", () => {
 
         mockJwtInstance = createMockJwtAuthenticator();
         mockUserService = createMockUserService();
-        mockUserService.isActiveUser.mockResolvedValue(true);
+        mockUserService.getActiveTokenVersion.mockResolvedValue(0);
 
         // @ts-expect-error -- partial mocks instead of a full JwtAuthenticator/UserService
         _authenticateJwt = authenticateJwt(mockJwtInstance, mockUserService);
@@ -38,14 +38,14 @@ describe("authenticateJwt middleware", () => {
 
     describe("Success Scenarios", () => {
         it("should authenticate a valid token, set req.payload, and call next", async () => {
-            const mockPayload = { uuid: "test-uuid-123" };
+            const mockPayload = { uuid: "test-uuid-123", tokenVersion: 0 };
             req.headers.authorization = "Bearer valid-jwt-token";
             mockJwtInstance.verifyToken.mockReturnValue(mockPayload);
 
             await _authenticateJwt(req, res, next);
 
             expect(mockJwtInstance.verifyToken).toHaveBeenCalledWith("valid-jwt-token");
-            expect(mockUserService.isActiveUser).toHaveBeenCalledWith("test-uuid-123", 0);
+            expect(mockUserService.getActiveTokenVersion).toHaveBeenCalledWith("test-uuid-123");
             expect(req.payload).toEqual(mockPayload);
             expect(next).toHaveBeenCalledOnce();
             expect(res.status).not.toHaveBeenCalled();
@@ -67,7 +67,7 @@ describe("authenticateJwt middleware", () => {
             {
                 description: "header with only 'Bearer '",
                 authHeader: "Bearer ",
-                errorMessage: "Unauthorized: Token is missing",
+                errorMessage: "Unauthorized: Token must be a Bearer token",
             },
             {
                 description: "an invalid/expired token",
@@ -98,17 +98,28 @@ describe("authenticateJwt middleware", () => {
 
         it("should return 401 for a valid token of a deleted user", async () => {
             req.headers.authorization = "Bearer valid-jwt-token";
-            mockJwtInstance.verifyToken.mockReturnValue({ uuid: "deleted-uuid" });
-            mockUserService.isActiveUser.mockResolvedValue(false);
+            mockJwtInstance.verifyToken.mockReturnValue({ uuid: "deleted-uuid", tokenVersion: 0 });
+            mockUserService.getActiveTokenVersion.mockResolvedValue(null);
 
             await _authenticateJwt(req, res, next);
 
-            expect(mockUserService.isActiveUser).toHaveBeenCalledWith("deleted-uuid", 0);
+            expect(mockUserService.getActiveTokenVersion).toHaveBeenCalledWith("deleted-uuid");
             expect(res.status).toHaveBeenCalledWith(401);
             expect(res.send).toHaveBeenCalledWith({
                 ok: false,
                 data: { details: undefined, message: "Unauthorized: Session is no longer valid" },
             });
+            expect(next).not.toHaveBeenCalled();
+        });
+
+        it("should return 401 for a token issued before the last password change", async () => {
+            req.headers.authorization = "Bearer old-jwt-token";
+            mockJwtInstance.verifyToken.mockReturnValue({ uuid: "test-uuid-123", tokenVersion: 1 });
+            mockUserService.getActiveTokenVersion.mockResolvedValue(2);
+
+            await _authenticateJwt(req, res, next);
+
+            expect(res.status).toHaveBeenCalledWith(401);
             expect(next).not.toHaveBeenCalled();
         });
     });
