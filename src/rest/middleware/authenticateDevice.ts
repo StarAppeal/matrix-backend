@@ -1,13 +1,11 @@
 import { Request, Response, NextFunction } from "express";
 import { unauthorized } from "../utils/responses";
 import { DeviceService } from "../../services/db/deviceService";
-
-const BEARER_PREFIX = "Bearer ";
+import { extractBearerToken } from "../../utils/bearerToken";
 
 export function authenticateDevice(deviceService: DeviceService) {
     return (req: Request, res: Response, next: NextFunction) => {
-        const authHeader = req.headers["authorization"];
-        const token = authHeader?.startsWith(BEARER_PREFIX) ? authHeader.slice(BEARER_PREFIX.length) : undefined;
+        const token = extractBearerToken(req.headers["authorization"]);
 
         if (!token) {
             return unauthorized(res, "Unauthorized: No device token provided");

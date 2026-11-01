@@ -1,6 +1,6 @@
 import { randomBytes } from "crypto";
 import { ApiKeyModel, ApiScope, IApiKey } from "../../db/models/apiKey";
-import { hashSecret } from "./deviceService";
+import { sha256Hex } from "../../utils/hash";
 
 // Not "dev_": that is the device token prefix, and verifyClient would treat the key as one
 export const API_KEY_PREFIX = "lmx_";
@@ -48,7 +48,7 @@ export class ApiKeyService {
             userUuid,
             name,
             prefix: token.slice(0, DISPLAY_PREFIX_LENGTH),
-            tokenHash: hashSecret(token),
+            tokenHash: sha256Hex(token),
             scopes: ["display:write"],
         });
 
@@ -67,7 +67,7 @@ export class ApiKeyService {
 
     public async findByToken(token: string): Promise<IApiKey | null> {
         if (!token.startsWith(API_KEY_PREFIX)) return null;
-        return await ApiKeyModel.findOne({ tokenHash: hashSecret(token) }).exec();
+        return await ApiKeyModel.findOne({ tokenHash: sha256Hex(token) }).exec();
     }
 
     /** Throttled, so a busy key doesn't cost a write per request. */

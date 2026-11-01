@@ -210,18 +210,31 @@ describe("UserService", () => {
         });
     });
 
-    describe("isActiveUser", () => {
-        it("is true when a non-deleted user with the uuid exists", async () => {
-            mockedUserModel.exists.mockResolvedValue({ _id: "id" } as any);
+    describe("getActiveTokenVersion", () => {
+        const mockLeanQuery = (value: unknown) => {
+            const exec = vi.fn().mockResolvedValue(value);
+            const lean = vi.fn().mockReturnValue({ exec });
+            const select = vi.fn().mockReturnValue({ lean });
+            return { select };
+        };
 
-            await expect(userService.isActiveUser("uuid-123")).resolves.toBe(true);
-            expect(mockedUserModel.exists).toHaveBeenCalledWith({ uuid: "uuid-123", isDeleted: { $ne: true } });
+        it("returns the token version of a non-deleted user", async () => {
+            mockedUserModel.findOne.mockReturnValue(mockLeanQuery({ tokenVersion: 3 }) as any);
+
+            await expect(userService.getActiveTokenVersion("uuid-123")).resolves.toBe(3);
+            expect(mockedUserModel.findOne).toHaveBeenCalledWith({ uuid: "uuid-123", isDeleted: { $ne: true } });
         });
 
-        it("is false for deleted or unknown users", async () => {
-            mockedUserModel.exists.mockResolvedValue(null);
+        it("treats users without a stored version as version 0", async () => {
+            mockedUserModel.findOne.mockReturnValue(mockLeanQuery({}) as any);
 
-            await expect(userService.isActiveUser("uuid-123")).resolves.toBe(false);
+            await expect(userService.getActiveTokenVersion("uuid-123")).resolves.toBe(0);
+        });
+
+        it("is null for deleted or unknown users", async () => {
+            mockedUserModel.findOne.mockReturnValue(mockLeanQuery(null) as any);
+
+            await expect(userService.getActiveTokenVersion("uuid-123")).resolves.toBeNull();
         });
     });
 

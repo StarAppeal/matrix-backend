@@ -2,9 +2,8 @@ import { Request, Response, NextFunction } from "express";
 import { unauthorized } from "../utils/responses";
 import { JwtAuthenticator } from "../../utils/jwtAuthenticator";
 import { UserService } from "../../services/db/UserService";
+import { extractBearerToken } from "../../utils/bearerToken";
 import logger from "../../utils/logger";
-
-const BEARER_PREFIX = "Bearer ";
 
 export function authenticateJwt(jwtAuthenticator: JwtAuthenticator, userService: UserService) {
     return async (req: Request, res: Response, next: NextFunction) => {
@@ -14,14 +13,9 @@ export function authenticateJwt(jwtAuthenticator: JwtAuthenticator, userService:
             return unauthorized(res, "Unauthorized: No Authorization header provided");
         }
 
-        if (!authHeader.startsWith(BEARER_PREFIX)) {
-            return unauthorized(res, "Unauthorized: Token must be a Bearer token");
-        }
-
-        const token = authHeader.slice(BEARER_PREFIX.length);
-
+        const token = extractBearerToken(authHeader);
         if (!token) {
-            return unauthorized(res, "Unauthorized: Token is missing");
+            return unauthorized(res, "Unauthorized: Token must be a Bearer token");
         }
 
         let decodedToken;
@@ -38,7 +32,7 @@ export function authenticateJwt(jwtAuthenticator: JwtAuthenticator, userService:
         }
 
         // Tokens outlive an account deletion or password change (up to 30 days with "stay logged in")
-        if (!(await userService.isActiveUser(decodedToken.uuid, decodedToken.tokenVersion))) {
+        if ((await userService.getActiveTokenVersion(decodedToken.uuid)) !== decodedToken.tokenVersion) {
             return unauthorized(res, "Unauthorized: Session is no longer valid");
         }
 

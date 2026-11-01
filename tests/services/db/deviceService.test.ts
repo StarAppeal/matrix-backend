@@ -4,12 +4,12 @@ import {
     DeviceService,
     formatPairingCode,
     generatePairingCode,
-    hashSecret,
     MAX_DEVICES_PER_USER,
     normalizePairingCode,
     VIRTUAL_DEVICE_NAME,
 } from "../../../src/services/db/deviceService";
 import { DeviceModel } from "../../../src/db/models/device";
+import { sha256Hex } from "../../../src/utils/hash";
 
 vi.mock("../../../src/db/models/device", () => ({
     DeviceModel: {
@@ -62,7 +62,7 @@ describe("DeviceService", () => {
             expect(result.code).toMatch(/^[2-9A-HJ-NP-Z]{3}-[2-9A-HJ-NP-Z]{3}$/);
             expect(result.expiresIn).toBe(600);
             const [filter, update, options] = vi.mocked(DeviceModel.findOneAndUpdate).mock.calls[0] as any[];
-            expect(filter).toEqual({ secretHash: hashSecret(SECRET) });
+            expect(filter).toEqual({ secretHash: sha256Hex(SECRET) });
             expect(update.$set).toMatchObject({ hardwareId: "AABBCC", firmwareVersion: "1.0.0" });
             expect(Object.keys(update.$unset)).toEqual(
                 expect.arrayContaining(["userUuid", "tokenHash", "pendingAction"])
@@ -134,7 +134,7 @@ describe("DeviceService", () => {
             expect(token.startsWith(DEVICE_TOKEN_PREFIX)).toBe(true);
             expect(DeviceModel.updateOne).toHaveBeenCalledWith(
                 { _id: DEVICE_ID, userUuid: "user-1" },
-                { $set: { tokenHash: hashSecret(token) } }
+                { $set: { tokenHash: sha256Hex(token) } }
             );
         });
 
@@ -286,7 +286,7 @@ describe("DeviceService", () => {
             expect(token?.startsWith(DEVICE_TOKEN_PREFIX)).toBe(true);
             expect(DeviceModel.updateOne).toHaveBeenCalledWith(
                 { _id: DEVICE_ID, userUuid: "user-1", kind: "virtual" },
-                { $set: { tokenHash: hashSecret(token!) } }
+                { $set: { tokenHash: sha256Hex(token!) } }
             );
         });
 
@@ -308,7 +308,7 @@ describe("DeviceService", () => {
             await service.findByToken("dev_abc");
 
             expect(DeviceModel.findOne).toHaveBeenCalledWith({
-                tokenHash: hashSecret("dev_abc"),
+                tokenHash: sha256Hex("dev_abc"),
                 userUuid: { $ne: null },
             });
         });

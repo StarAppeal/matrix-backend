@@ -1,23 +1,14 @@
-import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import request from "supertest";
 import express from "express";
 import { RestStorage } from "../../src/rest/restStorage";
 import { S3Service } from "../../src/services/s3Service";
 
-import sharp from "sharp";
 import { createMockS3Service, createTestApp } from "../helpers/testSetup";
 
 vi.mock("../../src/services/s3Service");
 
 describe("RestStorage", () => {
-    let png: Buffer;
-
-    beforeAll(async () => {
-        png = await sharp({ create: { width: 2, height: 2, channels: 3, background: "#f00" } })
-            .png()
-            .toBuffer();
-    });
-
     let app: express.Application;
     let mockS3Service: any;
 
@@ -42,82 +33,49 @@ describe("RestStorage", () => {
     });
 
     describe("POST /upload", () => {
+        const image = Buffer.from("image-bytes");
+
         it("should upload a file and return a 201 Created response", async () => {
-            mockS3Service.isFileDuplicate.mockResolvedValue(false);
-
             const objectKey = `user-${requestingUserUUID}/generated-uuid.jpg`;
-            mockS3Service.uploadFile.mockResolvedValue(objectKey);
+            mockS3Service.uploadImage.mockResolvedValue({ ok: true, objectKey });
 
-            const response = await request(app).post("/storage/upload").attach("image", png, "test.jpg").expect(201);
+            const response = await request(app).post("/storage/upload").attach("image", image, "test.jpg").expect(201);
 
             expect(response.body.data).toEqual({
                 message: "File uploaded successfully",
                 objectKey: objectKey,
             });
-
-            expect(mockS3Service.isFileDuplicate).toHaveBeenCalledOnce();
-            expect(mockS3Service.isFileDuplicate).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    originalname: "test.jpg",
-                }),
-                requestingUserUUID
-            );
-
-            expect(mockS3Service.uploadFile).toHaveBeenCalledOnce();
-            expect(mockS3Service.uploadFile).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    originalname: "test.jpg",
-                }),
-                requestingUserUUID
-            );
-        });
-
-        it("stores the detected type instead of the client-supplied one", async () => {
-            mockS3Service.isFileDuplicate.mockResolvedValue(false);
-            mockS3Service.uploadFile.mockResolvedValue("key");
-
-            await request(app)
-                .post("/storage/upload")
-                .attach("image", png, { filename: "x.html", contentType: "text/html" })
-                .expect(201);
-
-            expect(mockS3Service.uploadFile).toHaveBeenCalledWith(
-                expect.objectContaining({ mimetype: "image/png" }),
+            expect(mockS3Service.uploadImage).toHaveBeenCalledOnce();
+            expect(mockS3Service.uploadImage).toHaveBeenCalledWith(
+                expect.objectContaining({ originalname: "test.jpg" }),
                 requestingUserUUID
             );
         });
 
         it("rejects files that are not raster images", async () => {
-            const response = await request(app)
-                .post("/storage/upload")
-                .attach("image", Buffer.from("<script>alert(1)</script>"), {
-                    filename: "x.png",
-                    contentType: "image/png",
-                })
-                .expect(400);
+            mockS3Service.uploadImage.mockResolvedValue({ ok: false, reason: "unsupported-type" });
+
+            const response = await request(app).post("/storage/upload").attach("image", image, "x.png").expect(400);
 
             expect(response.body.data.message).toContain("Unsupported file type");
-            expect(mockS3Service.uploadFile).not.toHaveBeenCalled();
         });
 
         it("should return a 400 Bad Request if no file is provided", async () => {
             const response = await request(app).post("/storage/upload").expect(400);
 
             expect(response.body.data.message).toBe("No file provided.");
-            expect(mockS3Service.uploadFile).not.toHaveBeenCalled();
+            expect(mockS3Service.uploadImage).not.toHaveBeenCalled();
         });
 
         it("should return a 400 Bad Request if the file is a duplicate", async () => {
-            mockS3Service.isFileDuplicate.mockResolvedValue(true);
+            mockS3Service.uploadImage.mockResolvedValue({ ok: false, reason: "duplicate" });
 
             const response = await request(app)
                 .post("/storage/upload")
-                .attach("image", png, "duplicate.jpg")
+                .attach("image", image, "duplicate.jpg")
                 .expect(400);
 
             expect(response.body.data.message).toBe("File was already uploaded.");
-            expect(mockS3Service.isFileDuplicate).toHaveBeenCalledOnce();
-            expect(mockS3Service.uploadFile).not.toHaveBeenCalled();
         });
     });
 

@@ -3,15 +3,12 @@ import { forbidden, unauthorized } from "../utils/responses";
 import { ApiKeyService } from "../../services/db/apiKeyService";
 import { UserService } from "../../services/db/UserService";
 import { ApiScope } from "../../db/models/apiKey";
+import { extractBearerToken } from "../../utils/bearerToken";
 import logger from "../../utils/logger";
-
-// The auth scheme is case-insensitive (RFC 7235)
-const BEARER_PATTERN = /^Bearer +(\S+)$/i;
 
 export function authenticateApiKey(apiKeyService: ApiKeyService, userService: UserService) {
     return async (req: Request, res: Response, next: NextFunction) => {
-        const authHeader = req.headers["authorization"];
-        const token = authHeader?.match(BEARER_PATTERN)?.[1];
+        const token = extractBearerToken(req.headers["authorization"]);
 
         if (!token) {
             return unauthorized(res, "Unauthorized: No API key provided");
@@ -22,7 +19,7 @@ export function authenticateApiKey(apiKeyService: ApiKeyService, userService: Us
             if (!key) {
                 return unauthorized(res, "Unauthorized: Invalid API key");
             }
-            if (!(await userService.isActiveUser(key.userUuid))) {
+            if ((await userService.getActiveTokenVersion(key.userUuid)) === null) {
                 return unauthorized(res, "Unauthorized: User no longer exists");
             }
 

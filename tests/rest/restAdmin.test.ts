@@ -6,6 +6,11 @@ import { TamagotchiState } from "../../src/db/models/tamagotchi";
 import { PasswordUtils } from "../../src/utils/passwordUtils";
 import { UsernameTakenError } from "../../src/services/db/errors";
 
+// The audit log writes after the response is sent, when the real logger may already be closed
+vi.mock("../../src/utils/logger", () => ({
+    default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+}));
+
 vi.mock("../../src/rest/middleware/isAdmin", () => ({
     isAdmin: vi.fn().mockReturnValue((_req: any, _res: any, next: any) => next()),
 }));
@@ -38,6 +43,10 @@ describe("RestAdmin Tamagotchi Routes", () => {
 
         app = express();
         app.use(express.json());
+        app.use((req, _res, next) => {
+            req.payload = { uuid: "admin-uuid", username: "admin", id: "admin-id", tokenVersion: 0 };
+            next();
+        });
         app.use("/api/admin", restAdmin.createRouter());
     });
 

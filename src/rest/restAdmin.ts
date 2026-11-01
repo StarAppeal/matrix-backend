@@ -12,13 +12,8 @@ import { createAccount } from "../services/accountService";
 import { IUser } from "../db/models/user";
 import { toTokenPayload } from "../utils/tokenPayload";
 import { TamagotchiService } from "../services/db/tamagotchiService";
-import logger from "../utils/logger";
+import { auditLog } from "./middleware/auditLog";
 import { MAX_USERNAME_LENGTH, MONTH_IN_MS } from "../config/constants";
-
-/** Who did what to whom; for the actions that grant access to or remove an account. */
-function audit(req: express.Request, action: string, targetId: string): void {
-    logger.info(`AUDIT admin=${req.payload.uuid} (${req.payload.username}) action=${action} target=${targetId}`);
-}
 
 function generateRandomPassword(length = 12): string {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$%&";
@@ -68,6 +63,7 @@ export class RestAdmin {
 
         //TODO: evaluate if its better to have it in server.ts
         router.use(isAdmin(this.userService));
+        router.use(auditLog);
 
         router.get(
             "/stats",
@@ -199,7 +195,6 @@ export class RestAdmin {
                 if (!(await this.userService.changePassword(existing.uuid, hashedPassword))) {
                     return notFound(res, "User not found");
                 }
-                audit(req, "reset-password", req.params.id);
 
                 return ok(res, { tempPassword });
             })
@@ -213,7 +208,6 @@ export class RestAdmin {
                 if (!user) return notFound(res, "User not found");
 
                 const token = this.jwtAuthenticator.generateToken(toTokenPayload(user), MONTH_IN_MS);
-                audit(req, "issue-token", req.params.id);
 
                 return ok(res, { token });
             })
@@ -227,7 +221,6 @@ export class RestAdmin {
                 if (!existing) return notFound(res, "User not found");
 
                 const user = await this.userService.softDeleteUser(req.params.id);
-                audit(req, "delete-user", req.params.id);
                 return ok(res, { user });
             })
         );
@@ -238,7 +231,6 @@ export class RestAdmin {
             asyncHandler(async (req, res) => {
                 const user = await this.userService.restoreUser(req.params.id);
                 if (!user) return notFound(res, "User not found");
-                audit(req, "restore-user", req.params.id);
                 return ok(res, { user });
             })
         );

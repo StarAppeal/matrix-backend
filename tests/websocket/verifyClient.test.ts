@@ -93,9 +93,9 @@ describe("verifyClient", () => {
         await vi.waitFor(() => expect(cb).toHaveBeenCalledWith(true));
     });
 
-    it("extracts token correctly after 'Bearer ' prefix", async () => {
-        const expectedToken = "   fancy.token.with.spaces  ";
-        const req = makeReq(`Bearer ${expectedToken}`);
+    it("extracts the token after a case-insensitive 'Bearer' scheme", async () => {
+        const expectedToken = "fancy.token";
+        const req = makeReq(`bearer   ${expectedToken}`);
         mockJwtAuthenticator.verifyToken.mockReturnValue(payload);
 
         verifyClient(req, mockJwtAuthenticator, cb, sessionCurrent);

@@ -7,11 +7,13 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { FileService } from "./db/fileService";
-import { createHash, randomUUID } from "crypto";
+import { randomUUID } from "crypto";
 import logger from "../utils/logger";
 import { toKeySegment, userKeyPrefix } from "../utils/s3Keys";
+import { sha256Hex } from "../utils/hash";
+import { detectImageMime } from "../utils/imageType";
 
-const contentHash = (file: Express.Multer.File) => createHash("sha256").update(file.buffer).digest("hex");
+export type UploadResult = { ok: true; objectKey: string } | { ok: false; reason: "duplicate" | "unsupported-type" };
 
 export interface S3ClientConfig {
     endpoint: string;
@@ -62,29 +64,33 @@ export class S3Service {
         }
     }
 
-    async uploadFile(file: Express.Multer.File, userId: string): Promise<string> {
-        const uuid = randomUUID();
-        const objectKey = `${userKeyPrefix(userId)}${uuid}_${toKeySegment(file.originalname)}`;
+    /** Stores an image unless the user already has the same content or it isn't an allowed raster image. */
+    async uploadImage(file: Express.Multer.File, userId: string): Promise<UploadResult> {
+        const contentHash = sha256Hex(file.buffer);
+        if (await this.fileService.isFileDuplicate(contentHash, userId)) {
+            return { ok: false, reason: "duplicate" };
+        }
 
-        const command = new PutObjectCommand({
-            Bucket: this.bucketName,
-            Key: objectKey,
-            Body: file.buffer,
-            ContentType: file.mimetype,
-        });
+        // The client-supplied type is never trusted; it ends up in Content-Type of presigned downloads
+        const mimeType = await detectImageMime(file.buffer);
+        if (!mimeType) {
+            return { ok: false, reason: "unsupported-type" };
+        }
 
-        await this.client.send(command);
+        const objectKey = `${userKeyPrefix(userId)}${randomUUID()}_${toKeySegment(file.originalname)}`;
 
-        await this.fileService.createFileRecord(
-            userId,
-            objectKey,
-            file.originalname,
-            file.mimetype,
-            file.size,
-            contentHash(file)
+        await this.client.send(
+            new PutObjectCommand({
+                Bucket: this.bucketName,
+                Key: objectKey,
+                Body: file.buffer,
+                ContentType: mimeType,
+            })
         );
 
-        return objectKey;
+        await this.fileService.createFileRecord(userId, objectKey, file.originalname, mimeType, file.size, contentHash);
+
+        return { ok: true, objectKey };
     }
 
     async listFilesForUser(
@@ -99,10 +105,6 @@ export class S3Service {
             mimeType: file.mimeType,
             size: file.size,
         }));
-    }
-
-    async isFileDuplicate(file: Express.Multer.File, userId: string): Promise<boolean> {
-        return await this.fileService.isFileDuplicate(contentHash(file), userId);
     }
 
     async deleteFile(objectKey: string): Promise<void> {

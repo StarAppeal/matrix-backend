@@ -3,11 +3,9 @@ const DEFAULT_MAX_BYTES = 64 * 1024 * 1024;
 
 export interface CacheLimits {
     maxEntries?: number;
-    /** Counted for Buffer values only; other values count as 0. */
+    /** Total of the sizes that `getOrSet` callers report via `sizeOf`; entries without one count as 0. */
     maxBytes?: number;
 }
-
-const sizeOf = (value: unknown): number => (Buffer.isBuffer(value) ? value.length : 0);
 
 export class CacheService {
     private cache = new Map<string, { value: unknown; expiresAt: number; size: number }>();
@@ -52,7 +50,12 @@ export class CacheService {
         }
     }
 
-    async getOrSet<T>(key: string, ttlMs: number, computeFn: () => Promise<T>): Promise<T> {
+    async getOrSet<T>(
+        key: string,
+        ttlMs: number,
+        computeFn: () => Promise<T>,
+        sizeOf?: (value: T) => number
+    ): Promise<T> {
         const cached = this.cache.get(key);
         if (cached && Date.now() < cached.expiresAt) {
             // Re-insert so the Map order stays least recently used first
@@ -69,7 +72,7 @@ export class CacheService {
 
         const promise = computeFn()
             .then((result) => {
-                const size = sizeOf(result);
+                const size = sizeOf?.(result) ?? 0;
                 this.remove(key);
                 if (size <= this.maxBytes) {
                     this.cache.set(key, { value: result, expiresAt: Date.now() + ttlMs, size });
