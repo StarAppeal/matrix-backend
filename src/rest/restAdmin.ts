@@ -12,7 +12,13 @@ import { createAccount } from "../services/accountService";
 import { IUser } from "../db/models/user";
 import { toTokenPayload } from "../utils/tokenPayload";
 import { TamagotchiService } from "../services/db/tamagotchiService";
+import logger from "../utils/logger";
 import { MAX_USERNAME_LENGTH, MONTH_IN_MS } from "../config/constants";
+
+/** Who did what to whom; for the actions that grant access to or remove an account. */
+function audit(req: express.Request, action: string, targetId: string): void {
+    logger.info(`AUDIT admin=${req.payload.uuid} (${req.payload.username}) action=${action} target=${targetId}`);
+}
 
 function generateRandomPassword(length = 12): string {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$%&";
@@ -28,7 +34,6 @@ const createUserSchema = defineSchema({
     location: { required: true, validator: v.isLocation() },
     isAdmin: { required: false, validator: v.isBoolean() },
     isVisible: { required: false, validator: v.isBoolean() },
-    canBeModified: { required: false, validator: v.isBoolean() },
 });
 
 const updateUserSchema = defineSchema({
@@ -41,7 +46,6 @@ const updateUserSchema = defineSchema({
 const updateConfigSchema = defineSchema({
     isAdmin: { required: false, validator: v.isBoolean() },
     isVisible: { required: false, validator: v.isBoolean() },
-    canBeModified: { required: false, validator: v.isBoolean() },
 });
 
 const updateStatsSchema = defineSchema({
@@ -104,7 +108,6 @@ export class RestAdmin {
                     location,
                     isAdmin: admin,
                     isVisible,
-                    canBeModified,
                 } = bodyOf(req, createUserSchema);
 
                 const result = await createAccount(this.userService, {
@@ -115,7 +118,6 @@ export class RestAdmin {
                     config: {
                         isAdmin: admin ?? false,
                         isVisible: isVisible ?? false,
-                        canBeModified: canBeModified ?? false,
                     },
                 });
 
@@ -172,12 +174,11 @@ export class RestAdmin {
                 const existing = await this.userService.getUserById(req.params.id);
                 if (!existing) return notFound(res, "User not found");
 
-                const { isAdmin: admin, isVisible, canBeModified } = bodyOf(req, updateConfigSchema);
+                const { isAdmin: admin, isVisible } = bodyOf(req, updateConfigSchema);
 
                 const config = {
                     isAdmin: admin ?? existing.config.isAdmin,
                     isVisible: isVisible ?? existing.config.isVisible,
-                    canBeModified: canBeModified ?? existing.config.canBeModified,
                 };
 
                 const user = await this.userService.updateUserById(req.params.id, { config });
@@ -196,6 +197,8 @@ export class RestAdmin {
                 const hashedPassword = await PasswordUtils.hashPassword(tempPassword);
 
                 await this.userService.updateUserById(req.params.id, { password: hashedPassword });
+                await this.userService.revokeSessions(existing.uuid);
+                audit(req, "reset-password", req.params.id);
 
                 return ok(res, { tempPassword });
             })
@@ -209,6 +212,7 @@ export class RestAdmin {
                 if (!user) return notFound(res, "User not found");
 
                 const token = this.jwtAuthenticator.generateToken(toTokenPayload(user), MONTH_IN_MS);
+                audit(req, "issue-token", req.params.id);
 
                 return ok(res, { token });
             })
@@ -222,6 +226,7 @@ export class RestAdmin {
                 if (!existing) return notFound(res, "User not found");
 
                 const user = await this.userService.softDeleteUser(req.params.id);
+                audit(req, "delete-user", req.params.id);
                 return ok(res, { user });
             })
         );
@@ -232,6 +237,7 @@ export class RestAdmin {
             asyncHandler(async (req, res) => {
                 const user = await this.userService.restoreUser(req.params.id);
                 if (!user) return notFound(res, "User not found");
+                audit(req, "restore-user", req.params.id);
                 return ok(res, { user });
             })
         );

@@ -43,6 +43,16 @@ export class UserService {
         return await UserModel.findOneAndUpdate({ uuid, ...active() }, { $set: updates }, { new: true }).exec();
     }
 
+    /** Sets the password and revokes all issued tokens in one write. Returns the new token version. */
+    public async changePassword(uuid: string, passwordHash: string): Promise<number | null> {
+        const user = await UserModel.findOneAndUpdate(
+            { uuid, ...active() },
+            { $set: { password: passwordHash }, $inc: { tokenVersion: 1 } },
+            { new: true }
+        ).exec();
+        return user ? (user.tokenVersion ?? 0) : null;
+    }
+
     public async setMatrixModeByUUID(uuid: string, mode: MatrixMode): Promise<IUser | null> {
         return await UserModel.findOneAndUpdate(
             { uuid, ...active() },
@@ -76,8 +86,26 @@ export class UserService {
         return await UserModel.findOne({ uuid, ...active() }).exec();
     }
 
-    public async isActiveUser(uuid: string): Promise<boolean> {
-        return (await UserModel.exists({ uuid, ...active() })) !== null;
+    /** With `tokenVersion`, only a token issued for the user's current credentials counts as active. */
+    public async isActiveUser(uuid: string, tokenVersion?: number): Promise<boolean> {
+        if (tokenVersion === undefined) {
+            return (await UserModel.exists({ uuid, ...active() })) !== null;
+        }
+        const user = await UserModel.findOne({ uuid, ...active() })
+            .select("tokenVersion")
+            .lean<{ tokenVersion?: number }>()
+            .exec();
+        return user !== null && (user.tokenVersion ?? 0) === tokenVersion;
+    }
+
+    /** Invalidates every token issued so far, e.g. after a password change. Returns the new version. */
+    public async revokeSessions(uuid: string): Promise<number> {
+        const user = await UserModel.findOneAndUpdate(
+            { uuid, ...active() },
+            { $inc: { tokenVersion: 1 } },
+            { new: true }
+        ).exec();
+        return user?.tokenVersion ?? 0;
     }
 
     public async getUserAuthByUUID(uuid: string): Promise<IUser | null> {

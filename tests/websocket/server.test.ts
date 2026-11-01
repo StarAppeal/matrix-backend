@@ -548,11 +548,32 @@ describe("ExtendedWebSocketServer", () => {
             expect(fresh.close).not.toHaveBeenCalled();
         });
 
+        it("closes only browser sockets whose token version is stale", () => {
+            const stale = makeClient("user-1");
+            (stale as any).payload.tokenVersion = 0;
+            const current = makeClient("user-1");
+            (current as any).payload.tokenVersion = 1;
+            const device = makeClient("user-1", "dev-1");
+            mockWssInstance.clients
+                .add(stale as any)
+                .add(current as any)
+                .add(device as any);
+
+            extendedWss.closeStaleUserConnections("user-1", 1, 4003, "Session revoked");
+
+            expect(stale.close).toHaveBeenCalledWith(4003, "Session revoked");
+            expect(current.close).not.toHaveBeenCalled();
+            expect(device.close).not.toHaveBeenCalled();
+        });
+
         it("closes browser and device sockets of the given user only", () => {
             const browser = makeClient("user-1");
             const device = makeClient("user-1", "dev-1");
             const other = makeClient("user-2", "dev-2");
-            mockWssInstance.clients.add(browser as any).add(device as any).add(other as any);
+            mockWssInstance.clients
+                .add(browser as any)
+                .add(device as any)
+                .add(other as any);
 
             extendedWss.closeUserConnections("user-1", 4002, "User deleted");
 

@@ -17,6 +17,9 @@ import {
     SHORT_LIVED_TOKEN_TTL_MS,
 } from "../config/constants";
 
+// Compared against when the user is unknown, so the response time doesn't reveal which names exist
+const DUMMY_PASSWORD_HASH = "$2b$10$GgXH1F.anHsdFUmmpJWYRetBOte2rdY5IjWm31pxQbzutB9qR62rG";
+
 const registerSchema = defineSchema({
     username: { required: true, validator: v.isString({ nonEmpty: true, min: 3, max: MAX_USERNAME_LENGTH }) },
     password: { required: true, validator: v.isString({ nonEmpty: true }) },
@@ -53,7 +56,7 @@ export class RestAuth {
                     password,
                     timezone,
                     location,
-                    config: { isVisible: false, isAdmin: false, canBeModified: false },
+                    config: { isVisible: false, isAdmin: false },
                 });
 
                 if (result.ok) {
@@ -79,6 +82,7 @@ export class RestAuth {
                 const user = await this.userService.getUserAuthByName(username);
 
                 if (!user) {
+                    await PasswordUtils.comparePassword(password, DUMMY_PASSWORD_HASH);
                     return unauthorized(res, "Invalid credentials", undefined, "INVALID_CREDENTIALS");
                 }
 
@@ -122,6 +126,7 @@ export class RestAuth {
                         uuid: payload.uuid,
                         username: payload.username,
                         id: payload.id,
+                        tokenVersion: payload.tokenVersion,
                     },
                     SHORT_LIVED_TOKEN_TTL_MS
                 );

@@ -45,7 +45,7 @@ describe("authenticateJwt middleware", () => {
             await _authenticateJwt(req, res, next);
 
             expect(mockJwtInstance.verifyToken).toHaveBeenCalledWith("valid-jwt-token");
-            expect(mockUserService.isActiveUser).toHaveBeenCalledWith("test-uuid-123");
+            expect(mockUserService.isActiveUser).toHaveBeenCalledWith("test-uuid-123", 0);
             expect(req.payload).toEqual(mockPayload);
             expect(next).toHaveBeenCalledOnce();
             expect(res.status).not.toHaveBeenCalled();
@@ -103,11 +103,11 @@ describe("authenticateJwt middleware", () => {
 
             await _authenticateJwt(req, res, next);
 
-            expect(mockUserService.isActiveUser).toHaveBeenCalledWith("deleted-uuid");
+            expect(mockUserService.isActiveUser).toHaveBeenCalledWith("deleted-uuid", 0);
             expect(res.status).toHaveBeenCalledWith(401);
             expect(res.send).toHaveBeenCalledWith({
                 ok: false,
-                data: { details: undefined, message: "Unauthorized: User no longer exists" },
+                data: { details: undefined, message: "Unauthorized: Session is no longer valid" },
             });
             expect(next).not.toHaveBeenCalled();
         });

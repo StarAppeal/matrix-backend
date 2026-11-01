@@ -66,6 +66,32 @@ describe("verifyClient", () => {
         expect(cb).toHaveBeenCalledWith(false, 401, "Unauthorized");
     });
 
+    it("ignores a token passed in the query string", () => {
+        const req = makeReq(undefined);
+        (req as any).url = "/api/ws?token=valid.jwt";
+        mockJwtAuthenticator.verifyToken.mockReturnValue(payload);
+
+        verifyClient(req, mockJwtAuthenticator, cb);
+
+        expect(cb).toHaveBeenCalledWith(false, 401, "Unauthorized");
+    });
+
+    it("rejects a JWT whose session was revoked", async () => {
+        mockJwtAuthenticator.verifyToken.mockReturnValue(payload);
+
+        verifyClient(makeReq("Bearer old.jwt"), mockJwtAuthenticator, cb, undefined, async () => false);
+
+        await vi.waitFor(() => expect(cb).toHaveBeenCalledWith(false, 401, "Unauthorized"));
+    });
+
+    it("accepts a JWT whose session is current", async () => {
+        mockJwtAuthenticator.verifyToken.mockReturnValue(payload);
+
+        verifyClient(makeReq("Bearer ok.jwt"), mockJwtAuthenticator, cb, undefined, async () => true);
+
+        await vi.waitFor(() => expect(cb).toHaveBeenCalledWith(true));
+    });
+
     it("extracts token correctly after 'Bearer ' prefix", () => {
         const expectedToken = "   fancy.token.with.spaces  ";
         const req = makeReq(`Bearer ${expectedToken}`);

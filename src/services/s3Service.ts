@@ -122,6 +122,7 @@ export class S3Service {
         const command = new GetObjectCommand({
             Bucket: this.bucketName,
             Key: objectKey,
+            ResponseContentDisposition: "attachment",
         });
 
         return await getSignedUrl(this.client, command, { expiresIn });

@@ -246,7 +246,7 @@ export class Server {
         const _authenticateJwt = authenticateJwt(jwtAuthenticator, userService);
 
         const restAuth = new RestAuth(userService, jwtAuthenticator);
-        const restUser = new RestUser(userService, lastFmApiService, owmApiService);
+        const restUser = new RestUser(userService, lastFmApiService, owmApiService, jwtAuthenticator);
         const jwtTokenExtractor = new JwtTokenPropertiesExtractor();
         const storage = new RestStorage(s3Service);
         const restLocation = new RestLocation(owmApiService);

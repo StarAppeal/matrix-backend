@@ -9,6 +9,8 @@ import { IUserPollingService } from "./IUserPollingService";
 export class MusicPollingService implements IUserPollingService {
     private readonly userStateCache = new Map<string, MusicState>();
     private readonly activePolls = new Map<string, NodeJS.Timeout | null>();
+    // One token per start; a poll still awaiting Last.fm after stop/start belongs to a stale run and must end
+    private readonly runs = new Map<string, object>();
 
     constructor(
         private readonly userService: UserService,
@@ -28,16 +30,20 @@ export class MusicPollingService implements IUserPollingService {
         // Invalidate cache on new subscription so the current track is immediately emitted
         this.userStateCache.delete(uuid);
 
+        const run = {};
+        this.runs.set(uuid, run);
+        const isCurrent = () => this.runs.get(uuid) === run;
+
         const poll = async () => {
-            if (!this.activePolls.has(uuid)) return;
+            if (!isCurrent()) return;
 
             try {
-                await this._pollUser(uuid);
+                await this._pollUser(uuid, isCurrent);
             } catch (error) {
                 logger.error(`Music polling failed for user ${uuid}, retrying on next tick:`, error);
             }
 
-            if (this.activePolls.has(uuid)) {
+            if (isCurrent()) {
                 const timeoutId = setTimeout(poll, 4000);
                 this.activePolls.set(uuid, timeoutId);
             }
@@ -55,6 +61,7 @@ export class MusicPollingService implements IUserPollingService {
                 clearTimeout(timeoutId);
             }
             this.activePolls.delete(uuid);
+            this.runs.delete(uuid);
             this.userStateCache.delete(uuid);
         }
     }
@@ -65,8 +72,9 @@ export class MusicPollingService implements IUserPollingService {
         }
     }
 
-    private async _pollUser(uuid: string): Promise<void> {
+    private async _pollUser(uuid: string, isCurrent: () => boolean = () => this.activePolls.has(uuid)): Promise<void> {
         const user = await this.userService.getUserByUUID(uuid);
+        if (!isCurrent()) return;
 
         if (!user || !user.lastFmUsername) {
             logger.warn(`User ${uuid} has no lastFmUsername. Stopping polling service.`);
@@ -77,7 +85,7 @@ export class MusicPollingService implements IUserPollingService {
         const currentState = await this.musicApiService.getCurrentlyPlaying(user.lastFmUsername);
 
         // Check if polling was cancelled while awaiting Last.fm
-        if (!this.activePolls.has(uuid)) return;
+        if (!isCurrent()) return;
 
         const lastState = this.userStateCache.get(uuid);
 

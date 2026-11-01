@@ -100,6 +100,25 @@ describe("MusicPollingService", () => {
             expect(mockedApiService.getCurrentlyPlaying).toHaveBeenCalledTimes(1); // No new immediate poll
         });
 
+        it("lets a poll that was in flight during stop/start end instead of running a second chain", async () => {
+            let release!: (state: MusicState) => void;
+            mockedApiService.getCurrentlyPlaying.mockReturnValueOnce(
+                new Promise<MusicState>((resolve) => (release = resolve))
+            );
+            mockedApiService.getCurrentlyPlaying.mockResolvedValue({ isPlaying: false } as MusicState);
+
+            pollingService.startPollingForUser(mockUser.uuid);
+            await vi.advanceTimersByTimeAsync(0);
+            pollingService.stopPollingForUser(mockUser.uuid);
+            pollingService.startPollingForUser(mockUser.uuid);
+            await vi.advanceTimersByTimeAsync(0);
+
+            release({ isPlaying: false } as MusicState);
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(vi.getTimerCount()).toBe(1);
+        });
+
         it("resends the cached track when already polling, so a further connection gets it", async () => {
             const state: MusicState = { isPlaying: true, title: "song-a", artist: "artist-a" };
             mockedApiService.getCurrentlyPlaying.mockResolvedValue(state);
