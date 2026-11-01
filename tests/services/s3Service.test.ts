@@ -257,7 +257,10 @@ describe("S3Service", () => {
             await s3Service.isFileDuplicate(sameName as never, "user-123");
 
             expect(mockFileService.isFileDuplicate).not.toHaveBeenCalledWith(TEST_DATA_SHA256, "user-123");
-            expect(mockFileService.isFileDuplicate).toHaveBeenCalledWith(expect.stringMatching(/^[a-f0-9]{64}$/), "user-123");
+            expect(mockFileService.isFileDuplicate).toHaveBeenCalledWith(
+                expect.stringMatching(/^[a-f0-9]{64}$/),
+                "user-123"
+            );
         });
 
         it("should correctly identify non-duplicate files", async () => {
@@ -295,6 +298,7 @@ describe("S3Service", () => {
                     input: {
                         Bucket: "test-bucket",
                         Key: `${objectKey}`,
+                        ResponseContentDisposition: "attachment",
                     },
                 }),
                 { expiresIn: 300 }

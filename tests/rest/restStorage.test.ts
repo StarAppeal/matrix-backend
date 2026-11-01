@@ -1,14 +1,23 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
 import request from "supertest";
 import express from "express";
 import { RestStorage } from "../../src/rest/restStorage";
 import { S3Service } from "../../src/services/s3Service";
 
+import sharp from "sharp";
 import { createMockS3Service, createTestApp } from "../helpers/testSetup";
 
 vi.mock("../../src/services/s3Service");
 
 describe("RestStorage", () => {
+    let png: Buffer;
+
+    beforeAll(async () => {
+        png = await sharp({ create: { width: 2, height: 2, channels: 3, background: "#f00" } })
+            .png()
+            .toBuffer();
+    });
+
     let app: express.Application;
     let mockS3Service: any;
 
@@ -39,10 +48,7 @@ describe("RestStorage", () => {
             const objectKey = `user-${requestingUserUUID}/generated-uuid.jpg`;
             mockS3Service.uploadFile.mockResolvedValue(objectKey);
 
-            const response = await request(app)
-                .post("/storage/upload")
-                .attach("image", Buffer.from("fake image data"), "test.jpg")
-                .expect(201);
+            const response = await request(app).post("/storage/upload").attach("image", png, "test.jpg").expect(201);
 
             expect(response.body.data).toEqual({
                 message: "File uploaded successfully",
@@ -66,6 +72,34 @@ describe("RestStorage", () => {
             );
         });
 
+        it("stores the detected type instead of the client-supplied one", async () => {
+            mockS3Service.isFileDuplicate.mockResolvedValue(false);
+            mockS3Service.uploadFile.mockResolvedValue("key");
+
+            await request(app)
+                .post("/storage/upload")
+                .attach("image", png, { filename: "x.html", contentType: "text/html" })
+                .expect(201);
+
+            expect(mockS3Service.uploadFile).toHaveBeenCalledWith(
+                expect.objectContaining({ mimetype: "image/png" }),
+                requestingUserUUID
+            );
+        });
+
+        it("rejects files that are not raster images", async () => {
+            const response = await request(app)
+                .post("/storage/upload")
+                .attach("image", Buffer.from("<script>alert(1)</script>"), {
+                    filename: "x.png",
+                    contentType: "image/png",
+                })
+                .expect(400);
+
+            expect(response.body.data.message).toContain("Unsupported file type");
+            expect(mockS3Service.uploadFile).not.toHaveBeenCalled();
+        });
+
         it("should return a 400 Bad Request if no file is provided", async () => {
             const response = await request(app).post("/storage/upload").expect(400);
 
@@ -78,7 +112,7 @@ describe("RestStorage", () => {
 
             const response = await request(app)
                 .post("/storage/upload")
-                .attach("image", Buffer.from("duplicate image data"), "duplicate.jpg")
+                .attach("image", png, "duplicate.jpg")
                 .expect(400);
 
             expect(response.body.data.message).toBe("File was already uploaded.");

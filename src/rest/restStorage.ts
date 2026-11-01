@@ -3,6 +3,7 @@ import multer from "multer";
 import express from "express";
 import { asyncHandler } from "./middleware/asyncHandler";
 import { badRequest, created, forbidden, notFound, ok } from "./utils/responses";
+import { detectImageMime } from "../utils/imageType";
 import { isKeyOwnedByUser } from "../utils/s3Keys";
 import { isS3NotFoundError } from "../utils/s3Errors";
 import { MAX_IMAGE_BYTES } from "../config/constants";
@@ -25,6 +26,13 @@ export class RestStorage {
                 if (!req.file) {
                     return badRequest(res, "No file provided.");
                 }
+
+                // The client-supplied type is never trusted; it ends up in Content-Type of presigned downloads
+                const mimeType = await detectImageMime(req.file.buffer);
+                if (!mimeType) {
+                    return badRequest(res, "Unsupported file type. Allowed: PNG, JPEG, GIF, WebP.");
+                }
+                req.file.mimetype = mimeType;
 
                 const userId = req.payload.uuid;
 
