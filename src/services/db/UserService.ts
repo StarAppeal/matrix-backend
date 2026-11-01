@@ -43,6 +43,16 @@ export class UserService {
         return await UserModel.findOneAndUpdate({ uuid, ...active() }, { $set: updates }, { new: true }).exec();
     }
 
+    /** Sets the password and revokes all issued tokens in one write. Returns the new token version. */
+    public async changePassword(uuid: string, passwordHash: string): Promise<number | null> {
+        const user = await UserModel.findOneAndUpdate(
+            { uuid, ...active() },
+            { $set: { password: passwordHash }, $inc: { tokenVersion: 1 } },
+            { new: true }
+        ).exec();
+        return user ? (user.tokenVersion ?? 0) : null;
+    }
+
     public async setMatrixModeByUUID(uuid: string, mode: MatrixMode): Promise<IUser | null> {
         return await UserModel.findOneAndUpdate(
             { uuid, ...active() },

@@ -432,7 +432,7 @@ describe("RestUser", () => {
             vi.mocked(PasswordUtils.comparePassword).mockResolvedValue(true);
             mockedUserService.getUserAuthByUUID.mockResolvedValue(mockUser);
             vi.mocked(PasswordUtils.hashPassword).mockResolvedValue("new-hashed-password");
-            mockedUserService.updateUserByUUID.mockResolvedValue(mockUser);
+            mockedUserService.changePassword.mockResolvedValue(1);
 
             const response = await request(testEnv.app).put("/user/me/password").send(validPasswordData).expect(200);
 
@@ -440,12 +440,9 @@ describe("RestUser", () => {
             expect(PasswordUtils.comparePassword).toHaveBeenCalledWith("oldpassword123", "old-hashed-password");
             expect(PasswordUtils.validatePassword).toHaveBeenCalledWith("newpassword123");
             expect(PasswordUtils.hashPassword).toHaveBeenCalledWith("newpassword123");
-            expect(mockedUserService.revokeSessions).toHaveBeenCalledWith(mockUser.uuid);
+            expect(mockedUserService.changePassword).toHaveBeenCalledWith(mockUser.uuid, "new-hashed-password");
             expect(response.body.data.token).toBe("new-token");
             expect(response.headers["set-cookie"]?.[0]).toContain("new-token");
-            expect(mockedUserService.updateUserByUUID).toHaveBeenCalledWith(mockUser.uuid, {
-                password: "new-hashed-password",
-            });
         });
 
         it("should reject a wrong current password without updating", async () => {

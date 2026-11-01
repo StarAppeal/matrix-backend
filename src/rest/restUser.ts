@@ -188,10 +188,11 @@ export class RestUser {
 
                 const newPassword = await PasswordUtils.hashPassword(password);
 
-                await this.userService.updateUserByUUID(req.payload.uuid, { password: newPassword });
-
                 // Other devices are logged out; this one gets a fresh token with the remaining lifetime
-                const tokenVersion = await this.userService.revokeSessions(req.payload.uuid);
+                const tokenVersion = await this.userService.changePassword(req.payload.uuid, newPassword);
+                if (tokenVersion === null) {
+                    return notFound(res, "User not found");
+                }
                 const remainingMs = req.payload.exp ? Math.max(req.payload.exp * 1000 - Date.now(), 0) : DAY_IN_MS;
                 const token = this.jwtAuthenticator.generateToken(
                     {
