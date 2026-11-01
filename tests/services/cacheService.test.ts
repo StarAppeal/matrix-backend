@@ -112,3 +112,38 @@ describe("CacheService", () => {
         expect((cacheService as any).cache.size).toBe(0);
     });
 });
+
+describe("CacheService limits", () => {
+    it("evicts the least recently used entries beyond maxEntries", async () => {
+        const cache = new CacheService(0, { maxEntries: 2 });
+        const compute = vi.fn().mockResolvedValue("v");
+
+        await cache.getOrSet("a", 1000, compute);
+        await cache.getOrSet("b", 1000, compute);
+        await cache.getOrSet("a", 1000, compute); // a is now the most recent
+        await cache.getOrSet("c", 1000, compute); // evicts b
+        expect(compute).toHaveBeenCalledTimes(3);
+
+        await cache.getOrSet("a", 1000, compute);
+        expect(compute).toHaveBeenCalledTimes(3);
+        await cache.getOrSet("b", 1000, compute);
+        expect(compute).toHaveBeenCalledTimes(4);
+    });
+
+    it("evicts by total buffer size and skips values larger than the limit", async () => {
+        const cache = new CacheService(0, { maxBytes: 10 });
+        const compute = (size: number) => vi.fn().mockResolvedValue(Buffer.alloc(size));
+
+        const a = compute(6);
+        const b = compute(6);
+        await cache.getOrSet("a", 1000, a);
+        await cache.getOrSet("b", 1000, b); // 12 > 10, a is evicted
+        await cache.getOrSet("a", 1000, a);
+        expect(a).toHaveBeenCalledTimes(2);
+
+        const big = compute(11);
+        await cache.getOrSet("big", 1000, big);
+        await cache.getOrSet("big", 1000, big);
+        expect(big).toHaveBeenCalledTimes(2);
+    });
+});

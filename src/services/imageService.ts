@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import sharp from "sharp";
 import { HttpClient } from "../utils/httpClient";
 import { CacheService } from "./cacheService";
@@ -98,6 +99,9 @@ export class ImageServiceFactory {
             responseType: "arraybuffer",
         });
 
-        return new ImageService(Buffer.from(arrayBuffer), url, this.cacheService, this.ttl);
+        // Keyed by content, so query-string variants of the same image share one entry
+        const buffer = Buffer.from(arrayBuffer);
+        const cacheKey = `sha256:${createHash("sha256").update(buffer).digest("hex")}`;
+        return new ImageService(buffer, cacheKey, this.cacheService, this.ttl);
     }
 }
