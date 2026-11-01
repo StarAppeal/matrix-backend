@@ -37,9 +37,9 @@ export function authenticateJwt(jwtAuthenticator: JwtAuthenticator, userService:
             return unauthorized(res, "Unauthorized: Invalid token");
         }
 
-        // Tokens outlive an account deletion (up to 30 days with "stay logged in")
-        if (!(await userService.isActiveUser(decodedToken.uuid))) {
-            return unauthorized(res, "Unauthorized: User no longer exists");
+        // Tokens outlive an account deletion or password change (up to 30 days with "stay logged in")
+        if (!(await userService.isActiveUser(decodedToken.uuid, decodedToken.tokenVersion ?? 0))) {
+            return unauthorized(res, "Unauthorized: Session is no longer valid");
         }
 
         req.payload = decodedToken;

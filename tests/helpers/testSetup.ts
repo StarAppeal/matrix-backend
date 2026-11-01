@@ -40,6 +40,7 @@ export const createMockUserService = () => ({
     updateUserByUUID: vi.fn(),
     clearLastFmUsernameByUUID: vi.fn(),
     isActiveUser: vi.fn(),
+    revokeSessions: vi.fn(),
     setMatrixModeByUUID: vi.fn(),
 });
 

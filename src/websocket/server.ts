@@ -48,7 +48,10 @@ export class ExtendedWebSocketServer {
         this._wss = new WebSocketServer({
             server,
             maxPayload: MAX_PAYLOAD_BYTES,
-            verifyClient: (info, callback) => verifyClient(info.req, jwtAuthenticator, callback, deviceAuthenticator),
+            verifyClient: (info, callback) =>
+                verifyClient(info.req, jwtAuthenticator, callback, deviceAuthenticator, (payload) =>
+                    this.userService.isActiveUser(payload.uuid, payload.tokenVersion ?? 0)
+                ),
         });
 
         this._setupConnectionHandling();
@@ -104,6 +107,17 @@ export class ExtendedWebSocketServer {
                 logger.info(`Closing connection of user ${uuid}: ${reason}`);
                 client.close(code, reason);
             }
+        });
+    }
+
+    /** Closes user (not device) connections whose token predates the user's current `tokenVersion`. */
+    public closeStaleUserConnections(uuid: string, tokenVersion: number, code: number, reason: string): void {
+        this.getConnectedClients().forEach((client) => {
+            const payload = client.payload;
+            if (payload?.uuid !== uuid || payload.deviceId) return;
+            if ((payload.tokenVersion ?? 0) === tokenVersion) return;
+            logger.info(`Closing connection of user ${uuid}: ${reason}`);
+            client.close(code, reason);
         });
     }
 

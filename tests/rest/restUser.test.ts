@@ -57,7 +57,8 @@ describe("RestUser", () => {
             // @ts-expect-error -- partial mock instead of a full UserService
             mockedUserService,
             mockedLastFmApiService as any,
-            mockOwmApiService as any
+            mockOwmApiService as any,
+            { generateToken: vi.fn().mockReturnValue("new-token") } as any
         );
         testEnv = setupTestEnvironment(restUser.createRouter(), "/user");
     });
@@ -439,6 +440,9 @@ describe("RestUser", () => {
             expect(PasswordUtils.comparePassword).toHaveBeenCalledWith("oldpassword123", "old-hashed-password");
             expect(PasswordUtils.validatePassword).toHaveBeenCalledWith("newpassword123");
             expect(PasswordUtils.hashPassword).toHaveBeenCalledWith("newpassword123");
+            expect(mockedUserService.revokeSessions).toHaveBeenCalledWith(mockUser.uuid);
+            expect(response.body.data.token).toBe("new-token");
+            expect(response.headers["set-cookie"]?.[0]).toContain("new-token");
             expect(mockedUserService.updateUserByUUID).toHaveBeenCalledWith(mockUser.uuid, {
                 password: "new-hashed-password",
             });

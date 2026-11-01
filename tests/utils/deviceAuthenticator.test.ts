@@ -31,6 +31,7 @@ describe("DeviceAuthenticator", () => {
             uuid: "user-uuid",
             id: "user-id",
             username: "alice",
+            tokenVersion: 0,
             deviceId: "dev-1",
             deviceTokenHash: "hash",
         });

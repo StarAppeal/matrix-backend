@@ -78,7 +78,7 @@ describe("RestAuth", () => {
                     lat: 52.52,
                     lon: 13.405,
                 },
-                config: { isVisible: false, isAdmin: false, canBeModified: false },
+                config: { isVisible: false, isAdmin: false },
             };
 
             mockUserService.existsUserByName.mockResolvedValue(false);
@@ -95,7 +95,7 @@ describe("RestAuth", () => {
                 name: "testuser",
                 password: hashedPassword,
                 uuid: mockUUID,
-                config: { isVisible: false, isAdmin: false, canBeModified: false },
+                config: { isVisible: false, isAdmin: false },
                 timezone: "Europe/Berlin",
                 location: {
                     name: "Berlin",
@@ -192,6 +192,7 @@ describe("RestAuth", () => {
                     username: "testuser",
                     id: "user-id-123",
                     uuid: "uuid-123",
+                    tokenVersion: 0,
                 },
                 24 * 60 * 60 * 1000
             );
@@ -227,6 +228,7 @@ describe("RestAuth", () => {
                     username: "testuser",
                     id: "user-id-123",
                     uuid: "uuid-123",
+                    tokenVersion: 0,
                 },
                 30 * 24 * 60 * 60 * 1000
             );
@@ -260,6 +262,7 @@ describe("RestAuth", () => {
             it("should return not found when user does not exist", async () => {
                 mockUserService.getUserAuthByName.mockResolvedValue(null);
                 const response = await request(app).post("/auth/login").send(validLoginData).expect(401);
+                expect(mockPasswordUtils.comparePassword).toHaveBeenCalledTimes(1);
                 expect(response.body.ok).toBe(false);
                 expect(response.body.data.message).toBe("Invalid credentials");
             });
@@ -307,7 +310,7 @@ describe("RestAuth", () => {
             expect(response.body).toEqual({ ok: true, data: { token: "short-lived-token" } });
             expect(mockJwtAuthenticator.verifyToken).toHaveBeenCalledWith("valid-token");
             expect(mockJwtAuthenticator.generateToken).toHaveBeenCalledWith(
-                { uuid: "uuid-123", username: "testuser", id: "id-1" },
+                { uuid: "uuid-123", username: "testuser", id: "id-1", tokenVersion: undefined },
                 10 * 1000
             );
         });

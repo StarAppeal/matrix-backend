@@ -14,6 +14,8 @@ export interface IUser extends Document {
     location: UserLocation;
     isDeleted: boolean;
     deletedAt?: Date;
+    /** Raised when the credentials change; JWTs carrying an older value are rejected. Missing counts as 0. */
+    tokenVersion?: number;
 }
 
 export interface CreateUserPayload {
@@ -37,7 +39,6 @@ export function hasCoordinates(location: Partial<UserLocation> | null | undefine
 
 export interface UserConfig {
     isVisible: boolean;
-    canBeModified: boolean;
     isAdmin: boolean;
 }
 
@@ -126,7 +127,6 @@ const matrixStateSchema = new Schema(
 const userConfigSchema = new Schema(
     {
         isVisible: { type: Boolean, required: true },
-        canBeModified: { type: Boolean, required: true },
         isAdmin: { type: Boolean, required: true },
     },
     { _id: false }
@@ -153,6 +153,7 @@ const userSchema = new Schema(
         location: { type: locationSchema, required: true },
         isDeleted: { type: Boolean, required: true, default: false, index: true },
         deletedAt: { type: Date },
+        tokenVersion: { type: Number, default: 0 },
     },
     {
         optimisticConcurrency: true,

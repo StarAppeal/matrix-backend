@@ -97,6 +97,7 @@ describe("RestAdmin User Routes", () => {
             existsUserByName: vi.fn().mockResolvedValue(false),
             createUser: vi.fn(),
             getUserById: vi.fn(),
+            revokeSessions: vi.fn(),
             updateUserById: vi.fn(),
             softDeleteUser: vi.fn(),
             restoreUser: vi.fn(),
@@ -112,6 +113,10 @@ describe("RestAdmin User Routes", () => {
         const restAdmin = new RestAdmin(mockUserService, mockJwtAuth, {} as any, mockWsServer as any);
         app = express();
         app.use(express.json());
+        app.use((req, _res, next) => {
+            req.payload = { uuid: "admin-uuid", username: "admin", id: "admin-id" };
+            next();
+        });
         app.use("/api/admin", restAdmin.createRouter());
     });
 
@@ -136,7 +141,7 @@ describe("RestAdmin User Routes", () => {
                 name: "newuser",
                 password: "hashed",
                 uuid: expect.any(String),
-                config: { isAdmin: false, isVisible: false, canBeModified: false },
+                config: { isAdmin: false, isVisible: false },
                 timezone: "Europe/Berlin",
                 location: { name: "Berlin", lat: 52.5, lon: 13.4 },
             });
@@ -147,13 +152,12 @@ describe("RestAdmin User Routes", () => {
 
             await request(app)
                 .post("/api/admin/users")
-                .send({ ...validCreateBody, isAdmin: true, isVisible: true, canBeModified: true })
+                .send({ ...validCreateBody, isAdmin: true, isVisible: true })
                 .expect(201);
 
             expect(mockUserService.createUser.mock.calls[0][0].config).toEqual({
                 isAdmin: true,
                 isVisible: true,
-                canBeModified: true,
             });
         });
 
@@ -219,7 +223,11 @@ describe("RestAdmin User Routes", () => {
             const response = await request(app).get("/api/admin/users/not-an-id").expect(400);
             expect(response.body).toEqual({
                 ok: false,
-                data: { message: "Validation failed", code: "VALIDATION_FAILED", details: ["id must be a valid ObjectId"] },
+                data: {
+                    message: "Validation failed",
+                    code: "VALIDATION_FAILED",
+                    details: ["id must be a valid ObjectId"],
+                },
             });
         });
     });
@@ -242,14 +250,14 @@ describe("RestAdmin User Routes", () => {
     describe("PUT /users/:id/config", () => {
         it("merges the provided flags with the existing config", async () => {
             mockUserService.getUserById.mockResolvedValue({
-                config: { isAdmin: false, isVisible: true, canBeModified: false },
+                config: { isAdmin: false, isVisible: true },
             });
             mockUserService.updateUserById.mockResolvedValue({ name: "u" });
 
             await request(app).put(`/api/admin/users/${validId}/config`).send({ isAdmin: true }).expect(200);
 
             expect(mockUserService.updateUserById).toHaveBeenCalledWith(validId, {
-                config: { isAdmin: true, isVisible: true, canBeModified: false },
+                config: { isAdmin: true, isVisible: true },
             });
         });
 
@@ -262,13 +270,14 @@ describe("RestAdmin User Routes", () => {
 
     describe("POST /users/:id/reset-password", () => {
         it("stores the hashed temp password and returns the plain one", async () => {
-            mockUserService.getUserById.mockResolvedValue({ name: "u" });
+            mockUserService.getUserById.mockResolvedValue({ name: "u", uuid: "uuid-1" });
 
             const response = await request(app).post(`/api/admin/users/${validId}/reset-password`).expect(200);
 
             expect(response.body.data.tempPassword).toHaveLength(12);
             expect(mockPasswordUtils.hashPassword).toHaveBeenCalledWith(response.body.data.tempPassword);
             expect(mockUserService.updateUserById).toHaveBeenCalledWith(validId, { password: "hashed" });
+            expect(mockUserService.revokeSessions).toHaveBeenCalledWith("uuid-1");
         });
     });
 
@@ -281,7 +290,7 @@ describe("RestAdmin User Routes", () => {
 
             expect(response.body).toEqual({ ok: true, data: { token: "admin-issued-token" } });
             expect(mockJwtAuth.generateToken).toHaveBeenCalledWith(
-                { username: "u", id: validId, uuid: "uuid-1" },
+                { username: "u", id: validId, uuid: "uuid-1", tokenVersion: 0 },
                 30 * 24 * 60 * 60 * 1000
             );
         });

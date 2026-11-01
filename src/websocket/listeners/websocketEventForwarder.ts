@@ -10,6 +10,7 @@ import logger from "../../utils/logger";
 import { Disposable, EventSubscriptions } from "./eventSubscriptions";
 
 export const USER_DELETED_CLOSE_CODE = 4002;
+export const SESSION_REVOKED_CLOSE_CODE = 4003;
 
 export class WebsocketEventForwarder implements Disposable {
     private readonly subscriptions = new EventSubscriptions();
@@ -26,6 +27,12 @@ export class WebsocketEventForwarder implements Disposable {
                 this.wss.closeUserConnections(user.uuid, USER_DELETED_CLOSE_CODE, "User deleted");
                 return;
             }
+            this.wss.closeStaleUserConnections(
+                user.uuid,
+                user.tokenVersion ?? 0,
+                SESSION_REVOKED_CLOSE_CODE,
+                "Session revoked"
+            );
             logger.debug(`Received user update for user ${user.uuid} - updating websocket client cache`);
             this.wss.updateUserInMap(user);
         });

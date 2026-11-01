@@ -10,6 +10,7 @@ describe("toTokenPayload", () => {
             username: "alice",
             id: (user._id as any).toHexString(),
             uuid: "uuid-1",
+            tokenVersion: 0,
         });
     });
 });
