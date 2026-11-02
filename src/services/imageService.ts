@@ -18,6 +18,9 @@ export enum PayloadType {
 
 export type ImageFitMode = "contain" | "cover" | "fill";
 
+// All frames of an animation count; sharp's default (268M pixels) allows about 1 GB of decoded data
+export const MAX_INPUT_PIXELS = 8192 * 8192;
+
 export class ImageService {
     private readonly isGif: boolean;
 
@@ -45,14 +48,14 @@ export class ImageService {
             if (this.isGif) {
                 payloadType = PayloadType.COMPRESSED_GIF;
 
-                payload = await sharp(this.buffer, { pages: -1 })
+                payload = await sharp(this.buffer, { pages: -1, limitInputPixels: MAX_INPUT_PIXELS })
                     .resize(width, height, { fit: fitMode })
                     .gif()
                     .toBuffer();
             } else {
                 payloadType = PayloadType.COMPRESSED_IMAGE;
 
-                payload = await sharp(this.buffer)
+                payload = await sharp(this.buffer, { limitInputPixels: MAX_INPUT_PIXELS })
                     .resize(width, height, { fit: fitMode })
                     .png({ palette: true, quality: 80 })
                     .toBuffer();

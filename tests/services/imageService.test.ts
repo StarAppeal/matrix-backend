@@ -12,7 +12,13 @@ vi.mock("sharp", () => ({
 }));
 
 import sharp from "sharp";
-import { ImageService, ImageServiceFactory, PayloadType, TargetMode } from "../../src/services/imageService";
+import {
+    ImageService,
+    ImageServiceFactory,
+    MAX_INPUT_PIXELS,
+    PayloadType,
+    TargetMode,
+} from "../../src/services/imageService";
 import type { HttpClient } from "../../src/utils/httpClient";
 import type { CacheService } from "../../src/services/cacheService";
 
@@ -30,7 +36,7 @@ describe("ImageService", () => {
         const result = await service.toMatrixBinaryFrame(TargetMode.ImageMode, 16, 8);
 
         const instance = mockSharp.mock.results[0].value;
-        expect(mockSharp).toHaveBeenCalledWith(input);
+        expect(mockSharp).toHaveBeenCalledWith(input, { limitInputPixels: MAX_INPUT_PIXELS });
         expect(instance.resize).toHaveBeenCalledWith(16, 8, { fit: "contain" });
         expect(instance.png).toHaveBeenCalledWith({ palette: true, quality: 80 });
         expect(result.subarray(0, 4)).toEqual(Buffer.from([0, 0, 0, mockPngBuffer.length]));
@@ -45,7 +51,7 @@ describe("ImageService", () => {
         const result = await service.toMatrixBinaryFrame(TargetMode.MusicMode, 32, 16);
 
         const instance = mockSharp.mock.results[0].value;
-        expect(mockSharp).toHaveBeenCalledWith(input, { pages: -1 });
+        expect(mockSharp).toHaveBeenCalledWith(input, { pages: -1, limitInputPixels: MAX_INPUT_PIXELS });
         expect(instance.resize).toHaveBeenCalledWith(32, 16, { fit: "contain" });
         expect(instance.gif).toHaveBeenCalledOnce();
         expect(result.subarray(0, 4)).toEqual(Buffer.from([0, 0, 0, mockPngBuffer.length]));

@@ -20,8 +20,10 @@ import { PixelService } from "./services/db/pixelService";
 import { ApiKeyService } from "./services/db/apiKeyService";
 import { safeLookup } from "./utils/safeLookup";
 import { MAX_IMAGE_BYTES } from "./config/constants";
+import { restrictImageDecoders } from "./utils/imageDecoders";
 
 async function bootstrap() {
+    restrictImageDecoders();
     const runtimeConfig = loadRuntimeConfig();
 
     await connectToDatabase(runtimeConfig.db.name, runtimeConfig.db.connString);
