@@ -29,7 +29,6 @@ export const createTestApp = (router: Router, basePath: string, payload: object 
 };
 
 export const createMockUserService = () => ({
-    getAllUsers: vi.fn(),
     getUserByUUID: vi.fn(),
     getUserById: vi.fn(),
     updateUserById: vi.fn(),

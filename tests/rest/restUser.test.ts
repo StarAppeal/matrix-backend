@@ -8,7 +8,6 @@ import {
     setupTestEnvironment,
     type TestEnvironment,
 } from "../helpers/testSetup";
-import { Types } from "mongoose";
 
 vi.mock("../../src/services/db/UserService", () => ({
     UserService: {
@@ -36,8 +35,6 @@ describe("RestUser", () => {
     let testEnv: TestEnvironment;
 
     const requestingUserUUID = "test-user-uuid";
-    const adminUser = { uuid: requestingUserUUID, config: { isAdmin: true } };
-    const nonAdminUser = { uuid: requestingUserUUID, config: { isAdmin: false } };
     const mockedUserService = createMockUserService();
     const mockedLastFmApiService = createMockLastFmApiService();
 
@@ -542,100 +539,6 @@ describe("RestUser", () => {
             const response = await request(testEnv.app).put("/user/me/password").send(invalidData).expect(400);
 
             expect(response.body.data.code).toBe("PASSWORD_TOO_SHORT");
-        });
-    });
-
-    describe("GET / (Admin only)", () => {
-        describe("when user is an admin", () => {
-            beforeEach(() => {
-                mockedUserService.getUserByUUID.mockResolvedValue(adminUser);
-            });
-
-            it("should return all users", async () => {
-                const mockUsers = [
-                    { id: "1", name: "user1", uuid: "uuid1" },
-                    { id: "2", name: "user2", uuid: "uuid2" },
-                ];
-                mockedUserService.getAllUsers.mockResolvedValue(mockUsers);
-
-                const response = await request(testEnv.app).get("/user/").expect(200);
-
-                expect(response.body.data.users).toEqual(mockUsers);
-                expect(mockedUserService.getUserByUUID).toHaveBeenCalledWith(requestingUserUUID);
-                expect(mockedUserService.getAllUsers).toHaveBeenCalled();
-            });
-
-            it("should handle empty user list", async () => {
-                mockedUserService.getAllUsers.mockResolvedValue([]);
-
-                const response = await request(testEnv.app).get("/user/").expect(200);
-
-                expect(response.body.data.users).toEqual([]);
-            });
-        });
-
-        describe("when user is not an admin", () => {
-            it("should return 404 Not Found if user is not an admin", async () => {
-                mockedUserService.getUserByUUID.mockResolvedValue(nonAdminUser);
-
-                await request(testEnv.app).get("/user/").expect(404);
-            });
-
-            it("should return 404 Not Found if user does not exist", async () => {
-                mockedUserService.getUserByUUID.mockResolvedValue(null);
-
-                await request(testEnv.app).get("/user/").expect(404);
-            });
-        });
-    });
-
-    describe("GET /:id (Admin only)", () => {
-        const specificUserId = new Types.ObjectId().toString();
-        const mockUser = {
-            id: specificUserId,
-            name: "specificuser",
-            uuid: "specific-uuid",
-        };
-
-        describe("when user is an admin", () => {
-            beforeEach(() => {
-                mockedUserService.getUserByUUID.mockResolvedValue(adminUser);
-            });
-
-            it("should return user by id", async () => {
-                mockedUserService.getUserById.mockResolvedValue(mockUser);
-
-                const response = await request(testEnv.app).get(`/user/${specificUserId}`).expect(200);
-
-                expect(response.body.data).toEqual(mockUser);
-                expect(mockedUserService.getUserByUUID).toHaveBeenCalledWith(requestingUserUUID);
-                expect(mockedUserService.getUserById).toHaveBeenCalledWith(specificUserId);
-            });
-
-            it("should return bad request when target user is not found", async () => {
-                mockedUserService.getUserById.mockResolvedValue(null);
-
-                const nonExistentUserId = new Types.ObjectId().toString();
-                const response = await request(testEnv.app).get(`/user/${nonExistentUserId}`).expect(404);
-
-                expect(response.body.data.message).toBe(
-                    `Unable to find matching document with id: ${nonExistentUserId}`
-                );
-            });
-        });
-
-        describe("when user is not an admin", () => {
-            it("should return 404 Not Found if user is not an admin", async () => {
-                mockedUserService.getUserByUUID.mockResolvedValue(nonAdminUser);
-
-                await request(testEnv.app).get(`/user/${specificUserId}`).expect(404);
-            });
-
-            it("should return 404 Not Found if user does not exist", async () => {
-                mockedUserService.getUserByUUID.mockResolvedValue(null);
-
-                await request(testEnv.app).get(`/user/${specificUserId}`).expect(404);
-            });
         });
     });
 });

@@ -1,302 +1,138 @@
-# Matrix-Backend
+# Matrix Backend
 
-## Project Overview
-The **Matrix-Backend** is a TypeScript-based server project that provides WebSocket communication, REST API endpoints, and integration with external services such as Spotify and OpenWeatherMap. It offers a modular and extensible architecture for various applications.
+REST API and WebSocket server for the 64×64 LED matrix project. It stores users and their matrix settings, talks to the matrix controllers (ESP32 / local / preview) over WebSocket, polls external data (Last.fm, OpenWeatherMap) and serves the web/mobile app and the admin dashboard.
 
-**Matrix-Backend** serves as an interface between the user and the Raspberry Pi controller. It facilitates data exchange between various WebSocket clients and offers a RESTful API for managing user data and interactions.
+Part of [`ledmatrix-deployment`](../), which runs it together with MongoDB, the frontend, the admin dashboard and the preview sidecar.
 
+## Stack
 
-## Features
-- **WebSocket Support**: Enables real-time communication.
-- **REST API**: Endpoints for user management, authentication, and API interactions.
-- **External API Integration**:
-  - **Spotify**: Token management and API access.
-  - **OpenWeatherMap**: Access to weather data.
-- **JWT Authentication**: Secures the API using JSON Web Tokens (JWT).
+- [Bun](https://bun.sh) + TypeScript
+- Express 5, `ws`
+- MongoDB via Mongoose (replica set required for change streams)
+- S3-compatible storage (`@aws-sdk/client-s3`), `sharp` for image processing
+- Winston for logging, Vitest for tests
 
-## Project Structure
-```
-matrix-backend/
-├── src/
-│   ├── index.ts                # Main entry point
-│   ├── websocket.ts           # WebSocket implementation
-│   ├── db/
-│   │   ├── models/            # Data models
-│   │   └── services/          # API and database services
-│   ├── rest/                  # REST endpoints and middleware
-│   ├── interfaces/            # Types and interfaces
-│   └── utils/                 # Utility functions
-├── package.json               # Project metadata and dependencies
-├── tsconfig.json              # TypeScript configuration
-├── .env                       # Environment variables (do not commit to Git!)
-└── README.md                  # Project documentation
-```
+## Getting started
 
-## Installation
+### Recommended: the full stack
 
-### Prerequisites
-- **Node.js**: Version 16 or higher
-- **npm**: Version 7 or higher
+The easiest way is the compose setup in the parent repo, which also starts MongoDB as a replica set:
 
-### Steps
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/StarAppeal/matrix-backend.git
-   cd matrix-backend
-   ```
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-3. Configure environment variables:
-   - Create a `.env` file based on the template in `.env.example`.
-
-4. Build the project:
-   ```bash
-   npm run build
-   ```
-
-## Usage
-
-### Development Mode
 ```bash
-npm run start-local
+cd ..
+cp .env.example .env
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
 ```
 
-### Production Mode
+The API is then reachable at `http://localhost:8080/api` (via nginx) or directly at `http://localhost:3000/api`.
+
+### Standalone
+
+Requires Bun and a reachable MongoDB replica set and S3 bucket.
+
 ```bash
-npm run start
+bun install
+# set the env vars below (e.g. in a .env file)
+bun run dev
 ```
+
+### Environment variables
+
+| Variable | Required | Description |
+|---|---|---|
+| `FRONTEND_URL` | yes | Origin of the web app, used for CORS (must be a valid URL) |
+| `SECRET_KEY` | yes | JWT signing secret, at least 32 characters |
+| `DB_CONN_STRING` | yes | MongoDB connection string, needs `?replicaSet=rs0` |
+| `DB_NAME` | yes | MongoDB database name |
+| `S3_ENDPOINT` | yes | S3-compatible endpoint |
+| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | yes | S3 credentials |
+| `S3_BUCKET_NAME` | yes | Bucket for uploaded images |
+| `LAST_FM_API_KEY` | yes | Last.fm API key (music mode) |
+| `OWM_API_KEY` | yes | OpenWeatherMap API key (clock/weather, location search) |
+| `PORT` | no | HTTP port, default `3000` |
+| `NODE_ENV` | no | `development` (default), `test` or `production` |
+| `APP_USER_AGENT` | no | User agent for outgoing HTTP requests, default `LEDMatrixApp/1.0` |
+
+The config is validated at startup; a missing required variable stops the server with an error.
 
 ## Scripts
-- `npm run start`: Starts the application using PM2.
-- `npm run start-local`: Starts the application in development mode.
-- `npm run build`: Builds the project (TypeScript -> JavaScript).
-- `npm run clean`: Removes old build artifacts.
 
-## Endpoints
+| Command | Description |
+|---|---|
+| `bun run dev` | Watch mode |
+| `bun run start` | Run once (used in the Docker image) |
+| `bun run build` | Type-check `src` (`tsc --noEmit`) |
+| `bun run typecheck` | Type-check `src` and `tests` |
+| `bun run lint` / `lint:fix` | ESLint |
+| `bun run format` | Prettier on `src/**/*.ts` |
+| `bun run test` | Run all tests (Vitest) |
+| `bun run test:watch` / `test:coverage` | Watch mode / coverage report |
 
-### WebSocket
-- **Path**: `/api/websocket`
-- **Function**: Enables real-time communication between clients and the server.
+Run a single test file with `bun run vitest run tests/rest/restUser.test.ts` (add `-t "name"` for a single test).
 
-### REST API
-#### Authentication
-- **POST** `/api/auth/register`
-  - **Description**: Registers a new user.
-  - **Request Body**:
-    ```json
-    {
-      "username": "string",
-      "password": "string",
-      "email": "string",
-      "location": "string",
-      "timezone": "string"
-    }
-    ```
-  - **Response**:
-    ```json
-    {
-      "message": "string",
-      "success": true
-    }
-    ```
+## Project structure
 
-- **POST** `/api/auth/login`
-  - **Description**: Logs in a user and generates a JWT.
-  - **Request Body**:
-    ```json
-    {
-      "username": "string",
-      "password": "string"
-    }
-    ```
-  - **Response**:
-    ```json
-    {
-      "success": true,
-      "token": "string",
-      "message": "string",
-      "id": "string" 
-    }
-    ```
+```
+src/
+├── index.ts          # Bootstrap: loads config, connects to MongoDB, wires services
+├── server.ts         # Express app, middleware, route mounting, graceful shutdown
+├── config/           # Env validation (config.ts) and constants
+├── db/models/        # Mongoose models (user, device, apiKey, pixelFrame, tamagotchi, file, ...)
+├── rest/             # One class per resource with createRouter(); middleware/ and utils/
+├── services/         # External APIs, polling services, S3, images; services/db/ for MongoDB access
+├── websocket/        # WebSocket server, auth, heartbeat, events/, listeners/, coordinators/
+├── utils/            # Event bus, JWT/device auth, hashing, HTTP client, logger, ...
+├── interfaces/, types/
+tests/                # Mirrors src/
+docs/                 # Additional documentation
+```
 
-#### Token Properties
-- **GET** `/api/jwt/id`
-  - **Description**: Retrieves the user's ID from the JWT.
-  - **Response**:
-    ```json
-    {
-      "id": "string"
-    }
-    ```
+## REST API
 
-- **GET** `/api/jwt/api/username`
-  - **Description**: Retrieves the user's username from the JWT.
-  - **Response**:
-    ```json
-    {
-      "username": "string"
-    }
-    ```
+All routes live under `/api`. Responses use a common envelope (except `/api/healthz`, which answers `{ "status": "ok" }`):
 
-- **GET** `/api/jwt/uuid`
-  - **Description**: Retrieves the user's UUID from the JWT.
-  - **Response**:
-    ```json
-    {
-      "uuid": "string"
-    }
-    ```
+```jsonc
+{ "ok": true, "data": { ... } }
+{ "ok": false, "data": { "message": "...", "code": "...", "details": ... } }
+```
 
-#### User Management
-- **GET** `/api/user`
-  - **Description**: Lists all users.
-  - **Response**:
-    ```json
-    [
-      {
-        "id": "string",
-        "username": "string",
-        "email": "string"
-      }
-    ]
-    ```
+Authentication is a JWT, sent either as the `auth-token` cookie (web app) or as `Authorization: Bearer <jwt>`. Everything except `/api/auth`, `/api/device`, `/api/v1` and `/api/healthz` requires it.
 
-- **GET** `/api/user/me`
-  - **Description**: Retrieves details of the currently authenticated user.
-  - **Response**:
-    ```json
-    {
-      "id": "string",
-      "username": "string",
-      "email": "string"
-    }
-    ```
+| Prefix | Auth | Purpose |
+|---|---|---|
+| `/api/healthz` | – | Health check |
+| `/api/auth` | – | `register`, `login`, `logout`, `token` |
+| `/api/user` | JWT | Own profile (`/me`), location, Last.fm username, matrix state, password |
+| `/api/storage` | JWT | Upload, list, delete images; get signed URLs |
+| `/api/preview` | JWT | Matrix frame previews: S3 images (`/s3`) and the built-in music demo cover (`/music-demo`) |
+| `/api/pixel` | JWT | Read/write the user's pixel drawing |
+| `/api/location` | JWT | City search (OpenWeatherMap) |
+| `/api/tamagotchi` | JWT | Pet state and actions (`feed`, `play`, `clean`, `awake`, `sleep`, `revive`) |
+| `/api/devices` | JWT | Manage matrix devices: pair, rename, delete, virtual devices, preview sessions, Wi-Fi reset |
+| `/api/device` | device secret / token | Device-side pairing and `/me` |
+| `/api/api-keys` | JWT | Manage API keys for the developer API |
+| `/api/admin` | JWT (admin) | Stats, user management, WebSocket clients, tamagotchis |
+| `/api/v1` | API key | **Developer API**, see [docs/dev-api.md](docs/dev-api.md) |
 
-- **PUT** `/api/user/me/api/spotify`
-  - **Description**: Updates the user's Spotify information.
-  - **Request Body**:
-    ```json
-    {
-      "accessToken": "string",
-      "refreshToken": "string",
-      "expirationDate": Date,
-      "scope": "string"
-    }
-    ```
-  - **Response**:
-    ```json
-    {
-      "success": true,
-      "message": "Spotify information updated successfully."
-    }
-    ```
+For request/response details see the router classes in `src/rest/` and their tests in `tests/rest/`.
 
-- **PUT** `/api/user/me/password`
-  - **Description**: Updates the user's password.
-  - **Request Body**:
-    ```json
-    {
-      "password": "string",
-      "passwordConfirmation": "string"
-    }
-    ```
-  - **Response**:
-    ```json
-    {
-      "result": {
-         "success": true,
-         "message": "string"
-      }
-    }
-    ```
+## Developer API
 
-- **GET** `/api/user/:id`
-  - **Description**: Retrieves details of a specific user by ID.
-  - **Response**:
-    ```json
-    {
-      "id": "string",
-      "username": "string",
-      "email": "string"
-    }
-    ```
+A key-authenticated API for driving your own matrix from scripts (show text, images or raw pixels). Full documentation: **[docs/dev-api.md](docs/dev-api.md)**.
 
-#### WebSocket Management
-- **POST** `/api/websocket/broadcast`
-  - **Description**: Sends a broadcast message to all connected WebSocket clients.
-  - **Request Body**:
-    ```json
-    {
-      "payload": {
-        "anything": {},
-        "you": {},
-        "want": true
-      }
-    }
-    ```
-  - **Response**:
-    "OK"
+## WebSocket
 
-- **POST** `/api/websocket/send-message`
-  - **Description**: Sends a direct message to a specific WebSocket client.
-  - **Request Body**:
-    ```json
-    {
-      "payload": {
-        "anything": {},
-        "you": {},
-        "want": true
-      }
-      "users": [
-        "uuid1",
-        "uuid2"
-      ]
-    }
-    ```
-  - **Response**:
-    "OK"
+The WebSocket server shares the HTTP port; clients connect via `/api/ws` (proxied by nginx). The handshake requires `Authorization: Bearer <token>`, where the token is either a user JWT or a device token (`dev_...`).
 
-#### Spotify Token Management
-- **GET** `/api/spotify/token/refresh/:refresh_token`
-  - **Description**: Refreshes a Spotify token using a provided refresh token.
-  - **Response**:
-    ```json
-    {
-      "access_token": "string",
-      "refresh_token": "string", 
-      "expiresIn": "number",
-      "scope": "string"
-    }
-    ```
+- Client → server: `GET_SETTINGS`, `GET_STATE`, `SUBSCRIBE`, `UNSUBSCRIBE` (topics `clock`, `music`, `tamagotchi`)
+- Server → client: `SETTINGS`, `STATE`, `MUSIC_UPDATE`, `WEATHER_UPDATE`, `TAMAGOTCHI_UPDATE`, `WIFI_RESET`
 
-- **GET** `/api/spotify/token/generate/code/:auth_code/redirect-uri/:redirect_uri`
-  - **Description**: Generates a Spotify token using an authorization code and redirect URI.
-  - **Response**:
-    ```json
-    {
-      "token": "string",
-      "refreshToken": "string",
-      "expiresIn": "number",
-      "scope": "string"
-    }
-    ```
+Internally, REST handlers and services emit events on `utils/eventBus.ts`; listeners in `websocket/listeners/` forward them to the connected clients, and `pollingCoordinator` starts/stops the per-user polling depending on subscriptions.
 
-## Dependencies
-- **Express**: Web server
-- **ws**: WebSocket support
-- **jsonwebtoken**: JWT processing
-- **axios**: HTTP client
+## Deployment
 
-## Development
-### Linter and Formatting
-- Run `npm run lint` to check the code.
+Every push to `main` builds and deploys the Docker image via `.gitea/workflows/deploy.yml`. The image runs `bun run src/index.ts` on port 3000.
 
 ## License
-This project is licensed under the [MIT License](LICENSE).
 
----
-
-For questions or contributions, contact the project maintainer or open an issue in the repository.
-
+[MIT](LICENSE)

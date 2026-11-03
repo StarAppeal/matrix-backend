@@ -1,13 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import request from "supertest";
-
-vi.mock("dns/promises", () => ({
-    lookup: vi.fn(),
-}));
-
-import { lookup } from "dns/promises";
-
-const mockLookup = vi.mocked(lookup);
+import sharp from "sharp";
 
 import { RestPreview } from "../../src/rest/restPreview";
 import { TargetMode } from "../../src/services/imageService";
@@ -107,44 +100,47 @@ describe("RestPreview", () => {
         });
     });
 
-    describe("GET /url", () => {
-        it("should return a binary frame for a URL image", async () => {
+    describe("GET /music-demo", () => {
+        it("should render the built-in demo cover as a music frame without fetching a URL", async () => {
             const frame = Buffer.from([0x09, 0x08, 0x07]);
-
-            mockLookup.mockResolvedValue([{ address: "93.184.216.34", family: 4 }] as any);
             mockImageService.toMatrixBinaryFrame.mockResolvedValue(frame);
 
             const response = await request(app)
-                .get("/preview/url")
-                .query({ mode: "image", url: "https://example.com/image.png" })
+                .get("/preview/music-demo")
                 .buffer(true)
                 .parse(parseBinary)
                 .expect(200);
 
-            expect(mockImageServiceFactory.fromUrl).toHaveBeenCalledWith("https://example.com/image.png");
-            expect(mockImageService.toMatrixBinaryFrame).toHaveBeenCalledWith(TargetMode.ImageMode, 64, 64);
+            const [cover, cacheKey] = mockImageServiceFactory.fromBuffer.mock.calls[0];
+            expect(cover.subarray(1, 4).toString()).toBe("PNG");
+            expect(cacheKey).toBe("music-demo-cover");
+            expect(mockImageServiceFactory.fromUrl).not.toHaveBeenCalled();
+            expect(mockImageService.toMatrixBinaryFrame).toHaveBeenCalledWith(TargetMode.MusicMode, 64, 64);
             expect(response.headers["content-type"]).toContain("application/octet-stream");
             expect(response.body).toEqual(frame);
         });
 
-        it("should return 400 if required query params are missing", async () => {
-            const response = await request(app).get("/preview/url").expect(400);
+        it("should retry rendering the demo cover after a failure", async () => {
+            mockImageService.toMatrixBinaryFrame.mockResolvedValue(Buffer.from([0x01]));
+            const toBuffer = vi
+                .spyOn(sharp.prototype, "toBuffer")
+                .mockImplementationOnce(() => Promise.reject(new Error("sharp failed")) as any);
 
-            expect(response.body.data.details).toContain("mode is required");
-            expect(response.body.data.details).toContain("url is required");
+            await request(app).get("/preview/music-demo").expect(500);
+            await request(app).get("/preview/music-demo").expect(200);
+
+            expect(mockImageServiceFactory.fromBuffer).toHaveBeenCalledTimes(1);
+            toBuffer.mockRestore();
         });
 
-        it("should reject localhost and private IP URLs", async () => {
-            mockLookup.mockClear();
+        it("should generate the demo cover only once", async () => {
+            mockImageService.toMatrixBinaryFrame.mockResolvedValue(Buffer.from([0x01]));
 
-            const response = await request(app)
-                .get("/preview/url")
-                .query({ mode: "image", url: "http://127.0.0.1/secret" })
-                .expect(400);
+            await request(app).get("/preview/music-demo").expect(200);
+            await request(app).get("/preview/music-demo").expect(200);
 
-            expect(response.body.data.message).toBe("URL not allowed");
-            expect(response.body.data.details).toBe("Private IPs are not allowed");
-            expect(mockImageServiceFactory.fromUrl).not.toHaveBeenCalled();
+            const [first, second] = mockImageServiceFactory.fromBuffer.mock.calls;
+            expect(first[0]).toBe(second[0]);
         });
     });
 });

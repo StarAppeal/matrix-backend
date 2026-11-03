@@ -69,10 +69,6 @@ export class UserService {
         return await UserModel.findOneAndUpdate({ uuid, ...active() }, { $set: set }, { new: true }).exec();
     }
 
-    public async getAllUsers(): Promise<IUser[]> {
-        return await UserModel.find(active()).exec();
-    }
-
     public async getAllUsersIncludingDeleted(): Promise<IUser[]> {
         return await UserModel.find({}).exec();
     }

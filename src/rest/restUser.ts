@@ -1,9 +1,8 @@
 import express from "express";
 import { PasswordUtils } from "../utils/passwordUtils";
 import { asyncHandler } from "./middleware/asyncHandler";
-import { bodyOf, defineSchema, v, validateBody, validateParams } from "./middleware/validate";
+import { bodyOf, defineSchema, v, validateBody } from "./middleware/validate";
 import { badRequest, notFound, ok } from "./utils/responses";
-import { isAdmin } from "./middleware/isAdmin";
 import { passwordChangeLimiter } from "./middleware/rateLimit";
 import { UserService } from "../services/db/UserService";
 import { parseMatrixState } from "../db/models/user";
@@ -54,15 +53,6 @@ export class RestUser {
 
     public createRouter() {
         const router = express.Router();
-
-        router.get(
-            "/",
-            isAdmin(this.userService),
-            asyncHandler(async (_req, res) => {
-                const users = await this.userService.getAllUsers();
-                return ok(res, { users });
-            })
-        );
 
         router.get(
             "/me",
@@ -199,23 +189,6 @@ export class RestUser {
                 const token = this.jwtAuthenticator.generateToken(toTokenPayload(updatedUser), remainingMs);
                 setAuthCookie(res, token, remainingMs);
                 return ok(res, { message: "Password changed successfully", token });
-            })
-        );
-
-        router.get(
-            "/:id",
-            isAdmin(this.userService),
-            validateParams({
-                id: { required: true, validator: v.isObjectId() },
-            }),
-            asyncHandler(async (req, res) => {
-                const id = req.params.id;
-                const user = await this.userService.getUserById(id);
-
-                if (!user) {
-                    return notFound(res, `Unable to find matching document with id: ${id}`);
-                }
-                return ok(res, user);
             })
         );
 
