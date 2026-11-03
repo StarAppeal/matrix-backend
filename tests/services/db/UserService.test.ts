@@ -53,18 +53,6 @@ describe("UserService", () => {
         });
     });
 
-    describe("getAllUsers", () => {
-        it("should return all users without sensitive fields", async () => {
-            const users = [{ name: "User1" }, { name: "User2" }];
-            mockedUserModel.find.mockReturnValue(createMockMongooseQuery(users) as any);
-
-            const result = await userService.getAllUsers();
-
-            expect(mockedUserModel.find).toHaveBeenCalledWith({ isDeleted: { $ne: true } });
-            expect(result).toEqual(users);
-        });
-    });
-
     describe("getUserById", () => {
         it("should return user by id", async () => {
             const user = { _id: "user1", name: "Test User" };

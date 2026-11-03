@@ -103,9 +103,8 @@ Authentication is a JWT, sent either as the `auth-token` cookie (web app) or as 
 | `/api/healthz` | – | Health check |
 | `/api/auth` | – | `register`, `login`, `logout`, `token` |
 | `/api/user` | JWT | Own profile (`/me`), location, Last.fm username, matrix state, password |
-| `/api/jwt` | JWT | Read `id`, `username`, `uuid` from the token |
 | `/api/storage` | JWT | Upload, list, delete images; get signed URLs |
-| `/api/preview` | JWT | Image previews from S3 or external URLs |
+| `/api/preview` | JWT | Matrix frame previews: S3 images (`/s3`) and the built-in music demo cover (`/music-demo`) |
 | `/api/pixel` | JWT | Read/write the user's pixel drawing |
 | `/api/location` | JWT | City search (OpenWeatherMap) |
 | `/api/tamagotchi` | JWT | Pet state and actions (`feed`, `play`, `clean`, `awake`, `sleep`, `revive`) |

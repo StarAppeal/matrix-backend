@@ -12,7 +12,6 @@ import { MusicEventListener } from "./websocket/listeners/musicEventListener";
 import { MatrixStateEventListener } from "./websocket/listeners/matrixStateEventListener";
 import { PixelFrameEventListener } from "./websocket/listeners/pixelFrameEventListener";
 import { RestUser } from "./rest/restUser";
-import { JwtTokenPropertiesExtractor } from "./rest/jwtTokenPropertiesExtractor";
 import { RestAuth } from "./rest/auth";
 import {
     authLimiter,
@@ -247,7 +246,6 @@ export class Server {
 
         const restAuth = new RestAuth(userService, jwtAuthenticator);
         const restUser = new RestUser(userService, lastFmApiService, owmApiService, jwtAuthenticator);
-        const jwtTokenExtractor = new JwtTokenPropertiesExtractor();
         const storage = new RestStorage(s3Service);
         const restLocation = new RestLocation(owmApiService);
         const restTamagotchi = new RestTamagotchi(tamagotchiService);
@@ -273,7 +271,6 @@ export class Server {
 
         this.app.use(extractTokenFromCookie);
         this.app.use("/api/user", _authenticateJwt, restUser.createRouter());
-        this.app.use("/api/jwt", _authenticateJwt, jwtTokenExtractor.createRouter());
         this.app.use("/api/storage", _authenticateJwt, storage.createRouter());
         this.app.use("/api/location", _authenticateJwt, weatherLimiter, restLocation.createRouter());
         this.app.use("/api/tamagotchi", _authenticateJwt, restTamagotchi.createRouter());
