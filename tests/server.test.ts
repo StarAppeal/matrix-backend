@@ -321,7 +321,7 @@ describe("Server Class Integration Tests", () => {
 
         it("answers other upload errors with 400", async () => {
             const response = await request(app).get("/api/auth/test-multer-error/LIMIT_UNEXPECTED_FILE").expect(400);
-            expect(response.body).toEqual({ ok: false, data: { message: "Unexpected field" } });
+            expect(response.body).toEqual({ ok: false, data: { message: "Unexpected file field" } });
         });
 
         it("answers malformed JSON with 400 in the shared error shape", async () => {
