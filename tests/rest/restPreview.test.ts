@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import request from "supertest";
+import sharp from "sharp";
 
 import { RestPreview } from "../../src/rest/restPreview";
 import { TargetMode } from "../../src/services/imageService";
@@ -117,6 +118,19 @@ describe("RestPreview", () => {
             expect(mockImageService.toMatrixBinaryFrame).toHaveBeenCalledWith(TargetMode.MusicMode, 64, 64);
             expect(response.headers["content-type"]).toContain("application/octet-stream");
             expect(response.body).toEqual(frame);
+        });
+
+        it("should retry rendering the demo cover after a failure", async () => {
+            mockImageService.toMatrixBinaryFrame.mockResolvedValue(Buffer.from([0x01]));
+            const toBuffer = vi
+                .spyOn(sharp.prototype, "toBuffer")
+                .mockImplementationOnce(() => Promise.reject(new Error("sharp failed")) as any);
+
+            await request(app).get("/preview/music-demo").expect(500);
+            await request(app).get("/preview/music-demo").expect(200);
+
+            expect(mockImageServiceFactory.fromBuffer).toHaveBeenCalledTimes(1);
+            toBuffer.mockRestore();
         });
 
         it("should generate the demo cover only once", async () => {

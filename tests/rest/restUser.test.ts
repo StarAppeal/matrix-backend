@@ -8,7 +8,6 @@ import {
     setupTestEnvironment,
     type TestEnvironment,
 } from "../helpers/testSetup";
-import { Types } from "mongoose";
 
 vi.mock("../../src/services/db/UserService", () => ({
     UserService: {

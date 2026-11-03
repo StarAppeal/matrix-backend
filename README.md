@@ -89,7 +89,7 @@ docs/                 # Additional documentation
 
 ## REST API
 
-All routes live under `/api`. Responses use a common envelope:
+All routes live under `/api`. Responses use a common envelope (except `/api/healthz`, which answers `{ "status": "ok" }`):
 
 ```jsonc
 { "ok": true, "data": { ... } }

@@ -102,7 +102,11 @@ export class RestPreview {
         router.get(
             "/music-demo",
             asyncHandler(async (_req, res) => {
-                this.demoCover ??= createDemoCover();
+                // A failed render is not cached, so the next request tries again
+                this.demoCover ??= createDemoCover().catch((error: unknown) => {
+                    this.demoCover = undefined;
+                    throw error;
+                });
                 const imageService = this.imageServiceFactory.fromBuffer(await this.demoCover, DEMO_COVER_CACHE_KEY);
                 const frame = await this.buildPreviewFrame("music", undefined, imageService);
 
