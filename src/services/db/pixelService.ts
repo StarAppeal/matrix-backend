@@ -2,7 +2,7 @@ import sharp from "sharp";
 import { PixelFrameModel } from "../../db/models/pixelFrame";
 import { appEventBus, COMMAND_SEND_STATE, PIXEL_FRAME_UPDATED_EVENT } from "../../utils/eventBus";
 import { ImageFitMode, PayloadType, TargetMode } from "../imageService";
-import { MATRIX_HEIGHT, MATRIX_WIDTH, PIXEL_FRAME_BYTES } from "../../config/constants";
+import { MATRIX_HEIGHT, MATRIX_WIDTH, MAX_INPUT_PIXELS, PIXEL_FRAME_BYTES } from "../../config/constants";
 import { MatrixState } from "../../db/models/user";
 import { UserService } from "./UserService";
 
@@ -16,8 +16,6 @@ export function toPixelBinaryFrame(pixels: Buffer): Buffer {
     return Buffer.concat([header, pixels]);
 }
 
-// Rejects decompression bombs before sharp allocates the decoded image
-const MAX_INPUT_PIXELS = 4096 * 4096;
 const BLACK = { r: 0, g: 0, b: 0, alpha: 1 };
 
 /**

@@ -10,3 +10,6 @@ export const MATRIX_HEIGHT = 64;
 export const PIXEL_FRAME_BYTES = MATRIX_WIDTH * MATRIX_HEIGHT * 3;
 
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+
+// Decompression-bomb guard for sharp (decoded pixels; sharp's default of 268M allows about 1 GB)
+export const MAX_INPUT_PIXELS = 8192 * 8192;
