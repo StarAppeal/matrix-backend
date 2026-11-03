@@ -2,6 +2,7 @@ import sharp from "sharp";
 import { HttpClient } from "../utils/httpClient";
 import { sha256Hex } from "../utils/hash";
 import { CacheService } from "./cacheService";
+import { MAX_INPUT_PIXELS } from "../config/constants";
 import { ipLiteralOf, isPublicIp } from "../utils/safeLookup";
 
 export enum TargetMode {
@@ -18,8 +19,14 @@ export enum PayloadType {
 
 export type ImageFitMode = "contain" | "cover" | "fill";
 
-// All frames of an animation count; sharp's default (268M pixels) allows about 1 GB of decoded data
-export const MAX_INPUT_PIXELS = 8192 * 8192;
+/** sharp's limitInputPixels only checks one frame, so the total over all frames of an animation is checked here. */
+async function assertWithinPixelLimit(input: Buffer): Promise<void> {
+    // Header only, so no limitInputPixels here: the check below reports the total over all frames
+    const { width = 0, height = 0, pageHeight, pages = 1 } = await sharp(input, { pages: -1 }).metadata();
+    if (width * (pageHeight ?? height) * pages > MAX_INPUT_PIXELS) {
+        throw new Error(`Image exceeds the limit of ${MAX_INPUT_PIXELS} pixels over all frames`);
+    }
+}
 
 export class ImageService {
     private readonly isGif: boolean;
@@ -48,10 +55,9 @@ export class ImageService {
             if (this.isGif) {
                 payloadType = PayloadType.COMPRESSED_GIF;
 
-                payload = await sharp(this.buffer, { pages: -1, limitInputPixels: MAX_INPUT_PIXELS })
-                    .resize(width, height, { fit: fitMode })
-                    .gif()
-                    .toBuffer();
+                const options = { pages: -1, limitInputPixels: MAX_INPUT_PIXELS };
+                await assertWithinPixelLimit(this.buffer);
+                payload = await sharp(this.buffer, options).resize(width, height, { fit: fitMode }).gif().toBuffer();
             } else {
                 payloadType = PayloadType.COMPRESSED_IMAGE;
 
