@@ -161,6 +161,12 @@ export class UserService {
         );
     }
 
+    /** Hard delete, only used by the account deletion path once everything else of the user is gone. */
+    public async deleteUserByUUID(uuid: string): Promise<boolean> {
+        const result = await UserModel.deleteOne({ uuid }).exec();
+        return result.deletedCount > 0;
+    }
+
     public async countUsers(): Promise<number> {
         return await UserModel.countDocuments(active()).exec();
     }

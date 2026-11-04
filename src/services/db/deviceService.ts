@@ -216,6 +216,12 @@ export class DeviceService {
         return result.matchedCount > 0;
     }
 
+    /** Deleting the documents also closes their sockets (see deviceWatch). */
+    public async deleteAllForUser(userUuid: string): Promise<number> {
+        const result = await DeviceModel.deleteMany({ userUuid }).exec();
+        return result.deletedCount;
+    }
+
     public async requestAction(userUuid: string, id: string, action: DeviceAction): Promise<DeviceActionResult> {
         if (!isValidObjectId(id)) return "not_found";
         const device = await DeviceModel.findOne({ _id: id, userUuid, kind: { $ne: "virtual" } }).exec();

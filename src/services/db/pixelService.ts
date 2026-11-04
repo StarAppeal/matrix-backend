@@ -51,6 +51,10 @@ export class PixelService {
         return frame ? Buffer.from(frame.pixels) : Buffer.alloc(PIXEL_FRAME_BYTES);
     }
 
+    public async deleteFrame(uuid: string): Promise<void> {
+        await PixelFrameModel.deleteOne({ userUuid: uuid }).exec();
+    }
+
     /** Stores the user's drawing and shows it. Returns false if the user does not exist or the matrix could not be switched. */
     public async setFrame(uuid: string, pixels: Buffer): Promise<boolean> {
         const user = await this.loadUserFor(uuid, pixels);

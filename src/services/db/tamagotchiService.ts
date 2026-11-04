@@ -108,6 +108,11 @@ export class TamagotchiService {
         };
     }
 
+    public async deletePet(uuid: string): Promise<void> {
+        this._clearAnimationTimer(uuid);
+        await TamagotchiModel.deleteOne({ uuid }).exec();
+    }
+
     public async getAllTamagotchis(): Promise<ITamagotchi[]> {
         return await TamagotchiModel.find({}).exec();
     }
