@@ -85,6 +85,14 @@ export class UserService {
     }
 
     /** The current token version of an active user; null if the user doesn't exist, is deleted or an expired guest. */
+    /** Lets a guest run out now: tokens stop working, the slot is free and the cleanup job removes it. */
+    public async expireGuest(uuid: string): Promise<void> {
+        await UserModel.updateOne(
+            { uuid, "config.isGuest": true, guestExpiresAt: { $gt: new Date() } },
+            { $set: { guestExpiresAt: new Date() } }
+        ).exec();
+    }
+
     public async getActiveTokenVersion(uuid: string): Promise<number | null> {
         const user = await UserModel.findOne({ uuid, ...active(), ...notExpiredGuest() })
             .select("tokenVersion")

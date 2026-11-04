@@ -247,6 +247,17 @@ describe("UserService", () => {
             expect(limit).toHaveBeenCalledWith(50);
         });
 
+        it("lets an active guest expire now and leaves other users alone", async () => {
+            mockedUserModel.updateOne.mockReturnValue({ exec: vi.fn().mockResolvedValue({}) } as any);
+
+            await userService.expireGuest("g1");
+
+            expect(mockedUserModel.updateOne).toHaveBeenCalledWith(
+                { uuid: "g1", "config.isGuest": true, guestExpiresAt: { $gt: expect.any(Date) } },
+                { $set: { guestExpiresAt: expect.any(Date) } }
+            );
+        });
+
         it("counts only guests that have not expired", async () => {
             mockedUserModel.countDocuments.mockReturnValue({ exec: vi.fn().mockResolvedValue(4) } as any);
 

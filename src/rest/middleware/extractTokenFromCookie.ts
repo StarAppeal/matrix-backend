@@ -6,7 +6,7 @@ export const extractTokenFromCookie = (req: Request, _res: Response, next: NextF
         return next();
     }
 
-    const token = req.cookies[AUTH_COOKIE_NAME];
+    const token = req.cookies?.[AUTH_COOKIE_NAME];
 
     if (token) {
         req.headers.authorization = `Bearer ${token}`;

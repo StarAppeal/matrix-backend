@@ -10,7 +10,8 @@ import { toTokenPayload } from "../utils/tokenPayload";
 import { authenticateJwt } from "./middleware/authenticateJwt";
 import { extractTokenFromCookie } from "./middleware/extractTokenFromCookie";
 import { setAuthCookie } from "./utils/authCookie";
-import { guestLimiter } from "./middleware/rateLimit";
+import { extractBearerToken } from "../utils/bearerToken";
+import { guestDailyLimiter, guestLimiter } from "./middleware/rateLimit";
 import { GuestService } from "../services/guestService";
 import {
     AUTH_COOKIE_NAME,
@@ -116,6 +117,7 @@ export class RestAuth {
         router.post(
             "/guest",
             guestLimiter,
+            guestDailyLimiter,
             validateBody(guestSchema),
             asyncHandler(async (req, res) => {
                 const guestService = this.guestService;
@@ -145,7 +147,13 @@ export class RestAuth {
 
         router.post(
             "/logout",
-            asyncHandler(async (_req, res) => {
+            extractTokenFromCookie,
+            asyncHandler(async (req, res) => {
+                // Ending a demo frees its slot right away instead of after the TTL
+                const decoded = this.jwtAuthenticator.verifyToken(extractBearerToken(req.headers.authorization));
+                if (decoded?.isGuest) {
+                    await this.userService.expireGuest(decoded.uuid);
+                }
                 res.clearCookie(AUTH_COOKIE_NAME);
                 return ok(res, { message: "Successfully logged out" });
             })

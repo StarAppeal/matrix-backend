@@ -97,3 +97,12 @@ export const guestLimiter = rateLimit({
     legacyHeaders: false,
     handler: onLimitReached,
 });
+
+// The hourly limit alone lets one IP hold 120 slots for a day
+export const guestDailyLimiter = rateLimit({
+    windowMs: 24 * 60 * 60_000,
+    limit: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: onLimitReached,
+});

@@ -22,6 +22,7 @@ describe("GuestService", () => {
             countActiveGuests: vi.fn().mockResolvedValue(0),
             createUser: vi.fn(async (payload: any) => ({ ...payload })),
             getUserByUUID: vi.fn(async (uuid: string) => ({ uuid, id: "id-1", name: "Guest-AB12" })),
+            expireGuest: vi.fn().mockResolvedValue(undefined),
         };
         deviceService = { createVirtual: vi.fn().mockResolvedValue({ status: "created", device: { id: "dev-1" } }) };
         apiKeyService = { create: vi.fn().mockResolvedValue({ ok: true, key: {}, token: "lmx_demo" }) };
@@ -88,6 +89,16 @@ describe("GuestService", () => {
         service = new GuestService({ ...config, lastFmUser: "demo" }, userService, deviceService, apiKeyService);
         await service.createGuest();
         expect(userService.createUser.mock.calls[0][0].lastFmUsername).toBe("demo");
+    });
+
+    it.each([
+        ["the virtual matrix", () => deviceService.createVirtual.mockRejectedValue(new Error("db down"))],
+        ["the demo key", () => apiKeyService.create.mockResolvedValue({ ok: false })],
+    ])("frees the slot of a half-made guest when %s fails", async (_step, fail) => {
+        fail();
+
+        await expect(service.createGuest()).rejects.toThrow();
+        expect(userService.expireGuest).toHaveBeenCalledWith(userService.createUser.mock.calls[0][0].uuid);
     });
 
     it("retries with a new name when the name is taken", async () => {

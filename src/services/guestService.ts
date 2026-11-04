@@ -79,10 +79,20 @@ export class GuestService {
             lastFmUsername: this.config.lastFmUser ?? DEMO_LASTFM_USER,
         });
 
+        try {
+            return await this.finishGuest(created.uuid, expiresAt);
+        } catch (error) {
+            // A half-made guest would hold a slot for the whole TTL; the cleanup job removes it
+            await this.userService.expireGuest(created.uuid).catch(() => {});
+            throw error;
+        }
+    }
+
+    private async finishGuest(uuid: string, expiresAt: Date): Promise<CreateGuestResult> {
         // createUser returns a plain object without the `id` virtual that the token needs
-        const user = await this.userService.getUserByUUID(created.uuid);
+        const user = await this.userService.getUserByUUID(uuid);
         if (!user) {
-            throw new Error(`Guest ${created.uuid} vanished right after creation`);
+            throw new Error(`Guest ${uuid} vanished right after creation`);
         }
 
         const virtual = await this.deviceService.createVirtual(user.uuid);

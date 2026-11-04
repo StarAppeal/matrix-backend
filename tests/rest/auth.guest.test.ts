@@ -116,3 +116,35 @@ describe("guest tokens", () => {
         expect(jwt.generateToken).not.toHaveBeenCalled();
     });
 });
+
+describe("POST /auth/logout", () => {
+    const setup = (decoded: object | null) => {
+        const jwt = createMockJwtAuthenticator();
+        jwt.verifyToken.mockReturnValue(decoded);
+        const userService = createMockUserService();
+        const app = createPublicTestApp(new RestAuth(userService as any, jwt as any).createRouter(), "/auth");
+        return { app, userService };
+    };
+
+    it("lets a guest expire right away so the slot is free", async () => {
+        const { app, userService } = setup({ uuid: "guest-1", tokenVersion: 0, isGuest: true });
+
+        await request(app).post("/auth/logout").set("Authorization", "Bearer guest").expect(200);
+
+        expect(userService.expireGuest).toHaveBeenCalledWith("guest-1");
+    });
+
+    it("leaves regular users and invalid tokens alone", async () => {
+        for (const decoded of [{ uuid: "user-1", tokenVersion: 0 }, null]) {
+            const { app, userService } = setup(decoded);
+            await request(app).post("/auth/logout").set("Authorization", "Bearer x").expect(200);
+            expect(userService.expireGuest).not.toHaveBeenCalled();
+        }
+    });
+
+    it("works without any token", async () => {
+        const { app, userService } = setup(null);
+        await request(app).post("/auth/logout").expect(200);
+        expect(userService.expireGuest).not.toHaveBeenCalled();
+    });
+});
