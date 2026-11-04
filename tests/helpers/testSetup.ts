@@ -41,6 +41,9 @@ export const createMockUserService = () => ({
     getActiveTokenVersion: vi.fn(),
     changePassword: vi.fn(),
     setMatrixModeByUUID: vi.fn(),
+    countActiveGuests: vi.fn(),
+    findExpiredGuestUuids: vi.fn().mockResolvedValue([]),
+    deleteUserByUUID: vi.fn(),
 });
 
 export const setupTestEnvironment = (router: Router, basePath: string): TestEnvironment => {

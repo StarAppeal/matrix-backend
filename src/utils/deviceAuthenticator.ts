@@ -19,6 +19,8 @@ export class DeviceAuthenticator {
 
         const user = await this.userService.getUserByUUID(device.userUuid);
         if (!user) return null;
+        // Until the cleanup job deletes them, an expired guest's devices still exist
+        if (user.guestExpiresAt && user.guestExpiresAt.getTime() <= Date.now()) return null;
 
         return { ...toTokenPayload(user), deviceId: device.id, deviceTokenHash: device.tokenHash };
     }

@@ -27,6 +27,9 @@ async function translateDuplicateName<T>(operation: () => Promise<T>): Promise<T
 // Soft-deleted users are invisible to everything except the admin listing/counts.
 // A fresh object per query, since Mongoose may mutate filters while casting them.
 const active = () => ({ isDeleted: { $ne: true } });
+// Expired guests stay in the collection until the cleanup job removes them, but must not authenticate.
+const notExpiredGuest = () => ({ $or: [{ guestExpiresAt: null }, { guestExpiresAt: { $gt: new Date() } }] });
+const activeGuest = () => ({ "config.isGuest": true, guestExpiresAt: { $gt: new Date() }, ...active() });
 // Same collation as the unique name index, so lookups are case-insensitive.
 const NAME_COLLATION = { locale: "en", strength: 2 };
 
@@ -81,9 +84,9 @@ export class UserService {
         return await UserModel.findOne({ uuid, ...active() }).exec();
     }
 
-    /** The current token version of an active user; null if the user doesn't exist or is deleted. */
+    /** The current token version of an active user; null if the user doesn't exist, is deleted or an expired guest. */
     public async getActiveTokenVersion(uuid: string): Promise<number | null> {
-        const user = await UserModel.findOne({ uuid, ...active() })
+        const user = await UserModel.findOne({ uuid, ...active(), ...notExpiredGuest() })
             .select("tokenVersion")
             .lean<{ tokenVersion?: number }>()
             .exec();
@@ -167,8 +170,25 @@ export class UserService {
         return result.deletedCount > 0;
     }
 
+    public async findExpiredGuestUuids(limit: number, excludeUuids: string[] = []): Promise<string[]> {
+        const guests = await UserModel.find({
+            "config.isGuest": true,
+            guestExpiresAt: { $lte: new Date() },
+            ...(excludeUuids.length > 0 && { uuid: { $nin: excludeUuids } }),
+        })
+            .select("uuid")
+            .limit(limit)
+            .lean<{ uuid: string }[]>()
+            .exec();
+        return guests.map((guest) => guest.uuid);
+    }
+
+    public async countActiveGuests(): Promise<number> {
+        return await UserModel.countDocuments(activeGuest()).exec();
+    }
+
     public async countUsers(): Promise<number> {
-        return await UserModel.countDocuments(active()).exec();
+        return await UserModel.countDocuments({ ...active(), "config.isGuest": { $ne: true } }).exec();
     }
 
     public async countDeletedUsers(): Promise<number> {

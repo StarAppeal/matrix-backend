@@ -4,6 +4,8 @@ export interface DecodedToken {
     uuid: string;
     /** Version of the user's credentials when the token was issued; tokens predating it decode as 0. */
     tokenVersion: number;
+    /** Guest status never changes without a new token version, so the claim can be trusted. */
+    isGuest?: boolean;
     /** Expiry (seconds since epoch) set by the JWT library. */
     exp?: number;
     /** Set when the connection authenticated with a device token instead of a user JWT. */

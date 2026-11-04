@@ -16,6 +16,8 @@ export interface IUser extends Document {
     deletedAt?: Date;
     /** Raised when the credentials change; JWTs carrying an older value are rejected. Missing counts as 0. */
     tokenVersion?: number;
+    /** Only set for guest accounts; after this the account is rejected and later hard-deleted. */
+    guestExpiresAt?: Date;
 }
 
 export interface CreateUserPayload {
@@ -25,6 +27,9 @@ export interface CreateUserPayload {
     config: UserConfig;
     timezone: string;
     location: UserLocation;
+    lastState?: Partial<MatrixState>;
+    lastFmUsername?: string;
+    guestExpiresAt?: Date;
 }
 
 export interface UserLocation {
@@ -40,6 +45,7 @@ export function hasCoordinates(location: Partial<UserLocation> | null | undefine
 export interface UserConfig {
     isVisible: boolean;
     isAdmin: boolean;
+    isGuest?: boolean;
 }
 
 export const MATRIX_MODES = ["image", "text", "idle", "music", "clock", "game_of_life", "tamagotchi", "pixel"] as const;
@@ -128,6 +134,7 @@ const userConfigSchema = new Schema(
     {
         isVisible: { type: Boolean, required: true },
         isAdmin: { type: Boolean, required: true },
+        isGuest: { type: Boolean },
     },
     { _id: false }
 );
@@ -154,6 +161,7 @@ const userSchema = new Schema(
         isDeleted: { type: Boolean, required: true, default: false, index: true },
         deletedAt: { type: Date },
         tokenVersion: { type: Number, default: 0 },
+        guestExpiresAt: { type: Date },
     },
     {
         optimisticConcurrency: true,
@@ -172,6 +180,8 @@ userSchema.index(
         partialFilterExpression: { isDeleted: false },
     }
 );
+
+userSchema.index({ guestExpiresAt: 1 }, { partialFilterExpression: { "config.isGuest": true } });
 
 userSchema.virtual("id").get(function (this: mongoose.Document & IUser) {
     return (this._id as mongoose.Types.ObjectId)?.toHexString() ?? this._id;

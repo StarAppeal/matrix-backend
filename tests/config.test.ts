@@ -132,7 +132,36 @@ describe("loadRuntimeConfig", () => {
             },
             lastFmApiKey: "lastfm",
             owmApiKey: "owm",
+            guest: { enabled: false, maxActiveGuests: 200, ttlMs: 24 * 60 * 60 * 1000 },
         });
+    });
+
+    it("reads the guest access settings", async () => {
+        const config = (
+            await load({
+                ...validEnv,
+                GUEST_ACCESS_ENABLED: "true",
+                MAX_ACTIVE_GUESTS: "50",
+                GUEST_TTL_HOURS: "2",
+                GUEST_LASTFM_USER: " demo-scrobbler ",
+            })
+        )();
+        expect(config.guest).toEqual({
+            enabled: true,
+            maxActiveGuests: 50,
+            ttlMs: 2 * 60 * 60 * 1000,
+            lastFmUser: "demo-scrobbler",
+        });
+    });
+
+    it('keeps guest access off for anything but "true"', async () => {
+        expect((await load({ ...validEnv, GUEST_ACCESS_ENABLED: "1" }))().guest.enabled).toBe(false);
+    });
+
+    it("rejects an invalid guest limit", async () => {
+        expect(await load({ ...validEnv, MAX_ACTIVE_GUESTS: "-1" })).toThrow(
+            "Env var MAX_ACTIVE_GUESTS must be a positive number"
+        );
     });
 
     it.each([

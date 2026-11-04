@@ -89,3 +89,11 @@ export const apiKeyManagementLimiter = rateLimit({
     legacyHeaders: false,
     handler: onLimitReached,
 });
+
+export const guestLimiter = rateLimit({
+    windowMs: 60 * 60_000,
+    limit: 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: onLimitReached,
+});

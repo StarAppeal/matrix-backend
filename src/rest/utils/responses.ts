@@ -49,6 +49,15 @@ export function tooManyRequests(res: Response, message = "Too Many Requests", de
     return respondError(res, 429, message, details, code);
 }
 
+export function serviceUnavailable(
+    res: Response,
+    message = "Service Unavailable",
+    details?: ErrorDetails,
+    code?: string
+) {
+    return respondError(res, 503, message, details, code);
+}
+
 export function internalError(res: Response, message = "Internal Server Error", details?: ErrorDetails, code?: string) {
     return respondError(res, 500, message, details, code);
 }
