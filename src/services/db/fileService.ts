@@ -27,6 +27,10 @@ export class FileService {
         return FileModel.find({ userId }).sort({ uploadedAt: -1 }).exec();
     }
 
+    async countFilesByUserId(userId: string): Promise<number> {
+        return FileModel.countDocuments({ userId }).exec();
+    }
+
     async deleteFileRecord(objectKey: string): Promise<boolean> {
         const result = await FileModel.deleteOne({ objectKey });
         return result.deletedCount > 0;

@@ -4,6 +4,7 @@ import { bodyOf, defineSchema, v, validateBody, validateParams } from "./middlew
 import { badRequest, created, notFound, ok } from "./utils/responses";
 import { apiKeyManagementLimiter } from "./middleware/rateLimit";
 import { ApiKeyService, MAX_API_KEYS_PER_USER } from "../services/db/apiKeyService";
+import { rejectGuest } from "./middleware/rejectGuest";
 
 const createSchema = defineSchema({
     name: { required: true, validator: v.isString({ nonEmpty: true, max: 64 }) },
@@ -27,6 +28,7 @@ export class RestApiKeys {
 
         router.post(
             "/",
+            rejectGuest,
             apiKeyManagementLimiter,
             validateBody(createSchema),
             asyncHandler(async (req, res) => {
@@ -43,6 +45,7 @@ export class RestApiKeys {
 
         router.delete(
             "/:id",
+            rejectGuest,
             idParams,
             asyncHandler(async (req, res) => {
                 const removed = await this.apiKeyService.remove(req.payload.uuid, req.params.id);

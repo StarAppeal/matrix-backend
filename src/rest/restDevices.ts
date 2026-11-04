@@ -4,6 +4,7 @@ import { bodyOf, defineSchema, v, validateBody, validateParams } from "./middlew
 import { conflict, created, notFound, ok } from "./utils/responses";
 import { DeviceService, MAX_DEVICES_PER_USER } from "../services/db/deviceService";
 import { pairingCodeLimiter } from "./middleware/rateLimit";
+import { rejectGuest } from "./middleware/rejectGuest";
 
 const pairSchema = defineSchema({
     code: { required: true, validator: v.isString({ nonEmpty: true, max: 16 }) },
@@ -37,6 +38,7 @@ export class RestDevices {
 
         router.post(
             "/",
+            rejectGuest,
             pairingCodeLimiter,
             validateBody(pairSchema),
             asyncHandler(async (req, res) => {

@@ -14,6 +14,7 @@ import { JwtAuthenticator } from "../utils/jwtAuthenticator";
 import { DAY_IN_MS } from "../config/constants";
 import { toTokenPayload } from "../utils/tokenPayload";
 import { setAuthCookie } from "./utils/authCookie";
+import { rejectGuest } from "./middleware/rejectGuest";
 
 const locationSchema = defineSchema({
     name: { required: true, validator: v.isString({ nonEmpty: true }) },
@@ -86,6 +87,7 @@ export class RestUser {
 
         router.put(
             "/me/lastFmUsername",
+            rejectGuest,
             validateBody(lastFmUsernameSchema),
             asyncHandler(async (req, res) => {
                 const { username } = bodyOf(req, lastFmUsernameSchema);
@@ -105,6 +107,7 @@ export class RestUser {
 
         router.delete(
             "/me/lastFmUsername",
+            rejectGuest,
             asyncHandler(async (req, res) => {
                 const updated = await this.userService.clearLastFmUsernameByUUID(req.payload.uuid);
                 return ok(res, { user: updated });
@@ -144,6 +147,7 @@ export class RestUser {
 
         router.put(
             "/me/password",
+            rejectGuest,
             passwordChangeLimiter,
             validateBody(passwordSchema),
             asyncHandler(async (req, res) => {
