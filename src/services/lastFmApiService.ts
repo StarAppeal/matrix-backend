@@ -2,6 +2,7 @@ import { MusicState } from "../interfaces/MusicState";
 import logger from "../utils/logger";
 import { HttpClient } from "../utils/httpClient";
 import { LastFmRecentTracksResponse } from "../interfaces/lastFmRecentTracksResponse";
+import { demoTrackAt, isDemoMusicUser } from "./demoMusic";
 
 export class LastFmApiService {
     constructor(
@@ -14,6 +15,7 @@ export class LastFmApiService {
     }
 
     public async getCurrentlyPlaying(username: string): Promise<MusicState> {
+        if (isDemoMusicUser(username)) return demoTrackAt();
         try {
             const response = await this.httpClient.get<LastFmRecentTracksResponse>("", {
                 params: {
@@ -49,6 +51,7 @@ export class LastFmApiService {
     }
 
     public async validateUsername(username: string): Promise<boolean> {
+        if (isDemoMusicUser(username)) return true;
         try {
             const response = await this.httpClient.get<{
                 user?: unknown;
