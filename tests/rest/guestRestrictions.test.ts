@@ -24,6 +24,8 @@ describe("routes closed to guests", () => {
 
     it.each([
         ["pairing a device", () => request(devices).post("/devices").send({ code: "ABC-234" })],
+        ["renaming a device", () => request(devices).patch("/devices/507f1f77bcf86cd799439011").send({ name: "x" })],
+        ["removing a device", () => request(devices).delete("/devices/507f1f77bcf86cd799439011")],
         [
             "changing the password",
             () =>

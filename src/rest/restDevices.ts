@@ -84,6 +84,7 @@ export class RestDevices {
         router.patch(
             "/:id",
             idParams,
+            rejectGuest,
             validateBody(renameSchema),
             asyncHandler(async (req, res) => {
                 const { name } = bodyOf(req, renameSchema);
@@ -98,6 +99,7 @@ export class RestDevices {
         router.delete(
             "/:id",
             idParams,
+            rejectGuest,
             asyncHandler(async (req, res) => {
                 const removed = await this.deviceService.unpair(req.payload.uuid, req.params.id);
                 if (!removed) {
