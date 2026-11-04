@@ -21,6 +21,7 @@ import { ApiKeyService } from "./services/db/apiKeyService";
 import { safeLookup } from "./utils/safeLookup";
 import { MAX_IMAGE_BYTES } from "./config/constants";
 import { restrictImageDecoders } from "./utils/imageDecoders";
+import { GuestService } from "./services/guestService";
 
 async function bootstrap() {
     restrictImageDecoders();
@@ -58,6 +59,9 @@ async function bootstrap() {
     const tamagotchiPollingService = new TamagotchiPollingService(tamagotchiService);
 
     const jwtAuthenticator = new JwtAuthenticator(runtimeConfig.secretKey);
+    const deviceService = new DeviceService();
+    const apiKeyService = new ApiKeyService();
+    const guestService = new GuestService(runtimeConfig.guest, userService, deviceService, apiKeyService);
 
     const server = new Server(
         {
@@ -76,9 +80,10 @@ async function bootstrap() {
             lastFmApiService,
             owmApiService,
             imageServiceFactory,
-            deviceService: new DeviceService(),
+            deviceService,
             pixelService: new PixelService(userService),
-            apiKeyService: new ApiKeyService(),
+            apiKeyService,
+            guestService,
         }
     );
 

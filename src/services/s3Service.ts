@@ -107,6 +107,10 @@ export class S3Service {
         }));
     }
 
+    async countFilesForUser(userId: string): Promise<number> {
+        return await this.fileService.countFilesByUserId(userId);
+    }
+
     async deleteFile(objectKey: string): Promise<void> {
         const command = new DeleteObjectCommand({
             Bucket: this.bucketName,

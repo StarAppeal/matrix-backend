@@ -51,12 +51,30 @@ export const config: BaseConfig = {
     },
 };
 
+export interface GuestConfig {
+    enabled: boolean;
+    maxActiveGuests: number;
+    ttlMs: number;
+    lastFmUser?: string;
+}
+
+export function loadGuestConfig(env: NodeJS.ProcessEnv = process.env): GuestConfig {
+    const lastFmUser = env.GUEST_LASTFM_USER?.trim();
+    return {
+        enabled: env.GUEST_ACCESS_ENABLED === "true",
+        maxActiveGuests: optionalNumber("MAX_ACTIVE_GUESTS", env.MAX_ACTIVE_GUESTS, 200),
+        ttlMs: optionalNumber("GUEST_TTL_HOURS", env.GUEST_TTL_HOURS, 24) * 60 * 60 * 1000,
+        ...(lastFmUser && { lastFmUser }),
+    };
+}
+
 export interface RuntimeConfig {
     secretKey: string;
     db: { name: string; connString: string };
     s3: { endpoint: string; accessKey: string; secretAccessKey: string; bucket: string };
     lastFmApiKey: string;
     owmApiKey: string;
+    guest: GuestConfig;
 }
 
 export function loadRuntimeConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig {
@@ -111,5 +129,6 @@ export function loadRuntimeConfig(env: NodeJS.ProcessEnv = process.env): Runtime
         },
         lastFmApiKey: LAST_FM_API_KEY,
         owmApiKey: OWM_API_KEY,
+        guest: loadGuestConfig(env),
     };
 }

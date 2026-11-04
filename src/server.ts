@@ -54,6 +54,9 @@ import { ApiKeyService } from "./services/db/apiKeyService";
 import { RestApiKeys } from "./rest/restApiKeys";
 import { RestDevApi } from "./rest/restDevApi";
 import { authenticateApiKey } from "./rest/middleware/authenticateApiKey";
+import { GuestService } from "./services/guestService";
+import { AccountDeletionService } from "./services/accountDeletion";
+import { GuestCleanupJob } from "./services/guestCleanupJob";
 
 interface ServerDependencies {
     userService: UserService;
@@ -69,6 +72,7 @@ interface ServerDependencies {
     deviceService: DeviceService;
     pixelService: PixelService;
     apiKeyService: ApiKeyService;
+    guestService?: GuestService;
 }
 
 interface ServerConfig {
@@ -96,6 +100,7 @@ export class Server {
     private deviceWatch: { close: () => Promise<void> } | null = null;
     private webSocketServer: ExtendedWebSocketServer | null = null;
     private eventListeners: Disposable[] = [];
+    private guestCleanupJob: GuestCleanupJob | null = null;
 
     constructor(
         private readonly config: ServerConfig,
@@ -115,6 +120,8 @@ export class Server {
             imageServiceFactory,
             deviceService,
             pixelService,
+            tamagotchiService,
+            apiKeyService,
         } = this.dependencies;
 
         await s3Service.ensureBucketExists();
@@ -156,6 +163,21 @@ export class Server {
             logger.info(`Server started and listening on port ${this.config.port}`);
         });
 
+        const accountDeletion = new AccountDeletionService({
+            userService,
+            deviceService,
+            apiKeyService,
+            pixelService,
+            tamagotchiService,
+            s3Service,
+            musicPollingService,
+            tamagotchiPollingService,
+            webSocketServer,
+        });
+        // Runs even with guest access disabled, so guests from before the switch still get removed
+        this.guestCleanupJob = new GuestCleanupJob(userService, accountDeletion);
+        this.guestCleanupJob.start();
+
         this._setupGracefulShutdown();
 
         return httpServer;
@@ -180,6 +202,7 @@ export class Server {
         await step("websocket", () => this.webSocketServer?.closeServer());
         await step("http", () => this._closeHttpServer());
         await step("event listeners", () => this._disposeEventListeners());
+        await step("guest cleanup", () => this.guestCleanupJob?.stop());
         await step("music polling", () => musicPollingService.stopAll());
         await step("weather polling", () => weatherPollingService.stopAll());
         await step("tamagotchi polling", () => tamagotchiPollingService.stopAll());
@@ -241,10 +264,11 @@ export class Server {
             deviceService,
             pixelService,
             apiKeyService,
+            guestService,
         } = this.dependencies;
         const _authenticateJwt = authenticateJwt(jwtAuthenticator, userService);
 
-        const restAuth = new RestAuth(userService, jwtAuthenticator);
+        const restAuth = new RestAuth(userService, jwtAuthenticator, guestService);
         const restUser = new RestUser(userService, lastFmApiService, owmApiService, jwtAuthenticator);
         const storage = new RestStorage(s3Service);
         const restLocation = new RestLocation(owmApiService);

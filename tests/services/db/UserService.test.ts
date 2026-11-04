@@ -210,7 +210,11 @@ describe("UserService", () => {
             mockedUserModel.findOne.mockReturnValue(mockLeanQuery({ tokenVersion: 3 }) as any);
 
             await expect(userService.getActiveTokenVersion("uuid-123")).resolves.toBe(3);
-            expect(mockedUserModel.findOne).toHaveBeenCalledWith({ uuid: "uuid-123", isDeleted: { $ne: true } });
+            expect(mockedUserModel.findOne).toHaveBeenCalledWith({
+                uuid: "uuid-123",
+                isDeleted: { $ne: true },
+                $or: [{ guestExpiresAt: null }, { guestExpiresAt: { $gt: expect.any(Date) } }],
+            });
         });
 
         it("treats users without a stored version as version 0", async () => {
@@ -223,6 +227,63 @@ describe("UserService", () => {
             mockedUserModel.findOne.mockReturnValue(mockLeanQuery(null) as any);
 
             await expect(userService.getActiveTokenVersion("uuid-123")).resolves.toBeNull();
+        });
+    });
+
+    describe("guest queries", () => {
+        it("finds expired guests, skipping the excluded ones", async () => {
+            const exec = vi.fn().mockResolvedValue([{ uuid: "g1" }, { uuid: "g2" }]);
+            const lean = vi.fn().mockReturnValue({ exec });
+            const limit = vi.fn().mockReturnValue({ lean });
+            const select = vi.fn().mockReturnValue({ limit });
+            mockedUserModel.find.mockReturnValue({ select } as any);
+
+            await expect(userService.findExpiredGuestUuids(50, ["g0"])).resolves.toEqual(["g1", "g2"]);
+            expect(mockedUserModel.find).toHaveBeenCalledWith({
+                "config.isGuest": true,
+                guestExpiresAt: { $lte: expect.any(Date) },
+                uuid: { $nin: ["g0"] },
+            });
+            expect(limit).toHaveBeenCalledWith(50);
+        });
+
+        it("lets an active guest expire now and leaves other users alone", async () => {
+            mockedUserModel.updateOne.mockReturnValue({ exec: vi.fn().mockResolvedValue({}) } as any);
+
+            await userService.expireGuest("g1");
+
+            expect(mockedUserModel.updateOne).toHaveBeenCalledWith(
+                { uuid: "g1", "config.isGuest": true, guestExpiresAt: { $gt: expect.any(Date) } },
+                { $set: { guestExpiresAt: expect.any(Date) } }
+            );
+        });
+
+        it("counts only guests that have not expired", async () => {
+            mockedUserModel.countDocuments.mockReturnValue({ exec: vi.fn().mockResolvedValue(4) } as any);
+
+            await expect(userService.countActiveGuests()).resolves.toBe(4);
+            expect(mockedUserModel.countDocuments).toHaveBeenCalledWith({
+                "config.isGuest": true,
+                guestExpiresAt: { $gt: expect.any(Date) },
+                isDeleted: { $ne: true },
+            });
+        });
+
+        it("leaves guests out of the user count", async () => {
+            mockedUserModel.countDocuments.mockReturnValue({ exec: vi.fn().mockResolvedValue(7) } as any);
+
+            await expect(userService.countUsers()).resolves.toBe(7);
+            expect(mockedUserModel.countDocuments).toHaveBeenCalledWith({
+                isDeleted: { $ne: true },
+                "config.isGuest": { $ne: true },
+            });
+        });
+
+        it("hard-deletes by uuid", async () => {
+            mockedUserModel.deleteOne.mockReturnValue({ exec: vi.fn().mockResolvedValue({ deletedCount: 1 }) } as any);
+
+            await expect(userService.deleteUserByUUID("g1")).resolves.toBe(true);
+            expect(mockedUserModel.deleteOne).toHaveBeenCalledWith({ uuid: "g1" });
         });
     });
 

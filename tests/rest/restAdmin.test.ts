@@ -27,6 +27,7 @@ describe("RestAdmin Tamagotchi Routes", () => {
             countUsers: vi.fn().mockResolvedValue(10),
             countDeletedUsers: vi.fn().mockResolvedValue(1),
             countAdmins: vi.fn().mockResolvedValue(2),
+            countActiveGuests: vi.fn().mockResolvedValue(3),
             getAllUsersIncludingDeleted: vi.fn().mockResolvedValue([]),
         };
         mockJwtAuth = {};
@@ -102,6 +103,7 @@ describe("RestAdmin User Routes", () => {
             countUsers: vi.fn().mockResolvedValue(10),
             countDeletedUsers: vi.fn().mockResolvedValue(1),
             countAdmins: vi.fn().mockResolvedValue(2),
+            countActiveGuests: vi.fn().mockResolvedValue(3),
             getAllUsersIncludingDeleted: vi.fn().mockResolvedValue([]),
             existsUserByName: vi.fn().mockResolvedValue(false),
             createUser: vi.fn(),
@@ -134,7 +136,7 @@ describe("RestAdmin User Routes", () => {
             const response = await request(app).get("/api/admin/stats").expect(200);
             expect(response.body).toEqual({
                 ok: true,
-                data: { totalUsers: 10, deletedUsers: 1, admins: 2, activeConnections: 2 },
+                data: { totalUsers: 10, deletedUsers: 1, admins: 2, activeGuests: 3, activeConnections: 2 },
             });
         });
     });

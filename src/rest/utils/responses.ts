@@ -45,8 +45,21 @@ export function conflict(res: Response, message = "Conflict", details?: ErrorDet
     return respondError(res, 409, message, details, code);
 }
 
+export function payloadTooLarge(res: Response, message = "Payload Too Large", details?: ErrorDetails, code?: string) {
+    return respondError(res, 413, message, details, code);
+}
+
 export function tooManyRequests(res: Response, message = "Too Many Requests", details?: ErrorDetails, code?: string) {
     return respondError(res, 429, message, details, code);
+}
+
+export function serviceUnavailable(
+    res: Response,
+    message = "Service Unavailable",
+    details?: ErrorDetails,
+    code?: string
+) {
+    return respondError(res, 503, message, details, code);
 }
 
 export function internalError(res: Response, message = "Internal Server Error", details?: ErrorDetails, code?: string) {

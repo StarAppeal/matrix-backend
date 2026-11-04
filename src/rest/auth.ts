@@ -3,13 +3,16 @@ import { JwtAuthenticator } from "../utils/jwtAuthenticator";
 import { PasswordUtils } from "../utils/passwordUtils";
 import { asyncHandler } from "./middleware/asyncHandler";
 import { bodyOf, defineSchema, validateBody, v } from "./middleware/validate";
-import { ok, badRequest, unauthorized, created, conflict } from "./utils/responses";
+import { ok, badRequest, unauthorized, created, conflict, notFound, serviceUnavailable } from "./utils/responses";
 import { UserService } from "../services/db/UserService";
 import { createAccount } from "../services/accountService";
 import { toTokenPayload } from "../utils/tokenPayload";
 import { authenticateJwt } from "./middleware/authenticateJwt";
 import { extractTokenFromCookie } from "./middleware/extractTokenFromCookie";
 import { setAuthCookie } from "./utils/authCookie";
+import { extractBearerToken } from "../utils/bearerToken";
+import { guestDailyLimiter, guestLimiter } from "./middleware/rateLimit";
+import { GuestService } from "../services/guestService";
 import {
     AUTH_COOKIE_NAME,
     DAY_IN_MS,
@@ -28,6 +31,10 @@ const registerSchema = defineSchema({
     location: { required: true, validator: v.isLocation() },
 });
 
+const guestSchema = defineSchema({
+    timezone: { required: false, validator: v.isString({ nonEmpty: true, max: 64 }) },
+});
+
 const loginSchema = defineSchema({
     username: { required: true, validator: v.isString({ nonEmpty: true }) },
     password: { required: true, validator: v.isString({ nonEmpty: true }) },
@@ -38,7 +45,11 @@ export class RestAuth {
     private readonly userService: UserService;
     private readonly jwtAuthenticator: JwtAuthenticator;
 
-    constructor(userService: UserService, jwtAuthenticator: JwtAuthenticator) {
+    constructor(
+        userService: UserService,
+        jwtAuthenticator: JwtAuthenticator,
+        private readonly guestService?: GuestService
+    ) {
         this.userService = userService;
         this.jwtAuthenticator = jwtAuthenticator;
     }
@@ -88,7 +99,8 @@ export class RestAuth {
                 }
 
                 const isValid = await PasswordUtils.comparePassword(password, user.password!);
-                if (!isValid) {
+                // Guests have a random password nobody knows; refuse them explicitly anyway
+                if (!isValid || user.config?.isGuest) {
                     return unauthorized(res, "Invalid credentials", undefined, "INVALID_CREDENTIALS");
                 }
 
@@ -103,8 +115,45 @@ export class RestAuth {
         );
 
         router.post(
+            "/guest",
+            guestLimiter,
+            guestDailyLimiter,
+            validateBody(guestSchema),
+            asyncHandler(async (req, res) => {
+                const guestService = this.guestService;
+                if (!guestService?.enabled) {
+                    return notFound(res);
+                }
+
+                // The body is optional, Express 5 leaves req.body undefined without one.
+                const timezone = bodyOf(req, guestSchema)?.timezone;
+                const result = await guestService.createGuest({ timezone });
+                if (!result.ok) {
+                    return serviceUnavailable(
+                        res,
+                        "Too many active guests, please try again later",
+                        undefined,
+                        result.error
+                    );
+                }
+
+                const ttlMs = result.expiresAt.getTime() - Date.now();
+                const token = this.jwtAuthenticator.generateToken(toTokenPayload(result.user), ttlMs);
+                setAuthCookie(res, token, ttlMs);
+
+                return created(res, { token, expiresAt: result.expiresAt, apiKey: result.apiKey });
+            })
+        );
+
+        router.post(
             "/logout",
-            asyncHandler(async (_req, res) => {
+            extractTokenFromCookie,
+            asyncHandler(async (req, res) => {
+                // Ending a demo frees its slot right away instead of after the TTL
+                const decoded = this.jwtAuthenticator.verifyToken(extractBearerToken(req.headers.authorization));
+                if (decoded?.isGuest) {
+                    await this.userService.expireGuest(decoded.uuid);
+                }
                 res.clearCookie(AUTH_COOKIE_NAME);
                 return ok(res, { message: "Successfully logged out" });
             })
@@ -123,6 +172,7 @@ export class RestAuth {
                         username: payload.username,
                         id: payload.id,
                         tokenVersion: payload.tokenVersion,
+                        ...(payload.isGuest && { isGuest: true }),
                     },
                     SHORT_LIVED_TOKEN_TTL_MS
                 );

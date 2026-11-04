@@ -37,6 +37,32 @@ describe("DeviceAuthenticator", () => {
         });
     });
 
+    it("rejects devices of an expired guest", async () => {
+        deviceService.findByToken.mockResolvedValue({ id: "dev-1", userUuid: "guest", tokenHash: "hash" });
+        userService.getUserByUUID.mockResolvedValue({
+            uuid: "guest",
+            id: "guest-id",
+            name: "Guest-AB12",
+            config: { isGuest: true },
+            guestExpiresAt: new Date(Date.now() - 1000),
+        });
+
+        await expect(authenticator.verifyToken("dev_abc")).resolves.toBeNull();
+    });
+
+    it("marks the payload of an active guest's device", async () => {
+        deviceService.findByToken.mockResolvedValue({ id: "dev-1", userUuid: "guest", tokenHash: "hash" });
+        userService.getUserByUUID.mockResolvedValue({
+            uuid: "guest",
+            id: "guest-id",
+            name: "Guest-AB12",
+            config: { isGuest: true },
+            guestExpiresAt: new Date(Date.now() + 60_000),
+        });
+
+        await expect(authenticator.verifyToken("dev_abc")).resolves.toMatchObject({ isGuest: true });
+    });
+
     it("rejects unknown tokens", async () => {
         deviceService.findByToken.mockResolvedValue(null);
         await expect(authenticator.verifyToken("dev_abc")).resolves.toBeNull();

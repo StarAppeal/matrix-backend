@@ -65,6 +65,11 @@ export class ApiKeyService {
         return result.deletedCount > 0;
     }
 
+    public async deleteAllForUser(userUuid: string): Promise<number> {
+        const result = await ApiKeyModel.deleteMany({ userUuid }).exec();
+        return result.deletedCount;
+    }
+
     public async findByToken(token: string): Promise<IApiKey | null> {
         if (!token.startsWith(API_KEY_PREFIX)) return null;
         return await ApiKeyModel.findOne({ tokenHash: sha256Hex(token) }).exec();

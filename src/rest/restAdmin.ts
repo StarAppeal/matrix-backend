@@ -68,10 +68,11 @@ export class RestAdmin {
         router.get(
             "/stats",
             asyncHandler(async (_req, res) => {
-                const [totalUsers, deletedUsers, admins] = await Promise.all([
+                const [totalUsers, deletedUsers, admins, activeGuests] = await Promise.all([
                     this.userService.countUsers(),
                     this.userService.countDeletedUsers(),
                     this.userService.countAdmins(),
+                    this.userService.countActiveGuests(),
                 ]);
 
                 const activeConnections = this.webSocketServer.getConnectedClients().size;
@@ -80,6 +81,7 @@ export class RestAdmin {
                     totalUsers,
                     deletedUsers,
                     admins,
+                    activeGuests,
                     activeConnections,
                 });
             })

@@ -10,7 +10,7 @@ export const MAX_DEVICES_PER_USER = 10;
 export const VIRTUAL_DEVICE_NAME = "Virtuelle Matrix";
 
 // No 0/O/1/I, so codes read off the matrix can't be mistyped.
-const PAIRING_CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+export const PAIRING_CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 const PAIRING_CODE_LENGTH = 6;
 const MAX_CODE_ATTEMPTS = 5;
 
@@ -214,6 +214,12 @@ export class DeviceService {
             { $unset: UNPAIR, $set: { online: false } }
         ).exec();
         return result.matchedCount > 0;
+    }
+
+    /** Deleting the documents also closes their sockets (see deviceWatch). */
+    public async deleteAllForUser(userUuid: string): Promise<number> {
+        const result = await DeviceModel.deleteMany({ userUuid }).exec();
+        return result.deletedCount;
     }
 
     public async requestAction(userUuid: string, id: string, action: DeviceAction): Promise<DeviceActionResult> {
