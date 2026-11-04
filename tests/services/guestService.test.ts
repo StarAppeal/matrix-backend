@@ -47,7 +47,7 @@ describe("GuestService", () => {
             config: { isVisible: false, isAdmin: false, isGuest: true },
             timezone: "America/New_York",
             location: { name: "New York", lat: 40.7128, lon: -74.006 },
-            lastState: { global: { mode: "clock" } },
+            lastState: { global: { mode: "tamagotchi" } },
         });
         expect(payload.lastFmUsername).toBe("ledmatrix-demo");
         expect(payload.guestExpiresAt.getTime()).toBeGreaterThanOrEqual(before + DAY_MS);

@@ -14,7 +14,7 @@ export const DEMO_API_KEY_NAME = "Demo";
 const GUEST_NAME_SUFFIX_LENGTH = 4;
 const MAX_NAME_ATTEMPTS = 5;
 const SEED_STATE: Partial<MatrixState> = {
-    global: { mode: "clock", brightness: 50 },
+    global: { mode: "tamagotchi", brightness: 50 },
     text: { text: "Hello!", align: "center", speed: 3, size: 3, color: [255, 255, 255] },
 };
 
