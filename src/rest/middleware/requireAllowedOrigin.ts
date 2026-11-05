@@ -12,6 +12,7 @@ export function requireAllowedOrigin(allowedOrigins: string[]) {
         const cookieAuth = !req.headers.authorization && !!req.cookies?.[AUTH_COOKIE_NAME];
         const origin = req.headers.origin;
 
+        // A missing Origin is not a cross-origin browser request: browsers always send it on unsafe methods
         if (!cookieAuth || SAFE_METHODS.has(req.method) || !origin || allowed.has(origin)) {
             return next();
         }

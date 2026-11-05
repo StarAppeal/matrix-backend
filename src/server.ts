@@ -285,6 +285,8 @@ export class Server {
 
         this.app.get("/api/healthz", (_req, res) => res.status(200).send({ status: "ok" }));
 
+        // Before /api/auth: logout reads the session cookie too
+        this.app.use(requireAllowedOrigin(this.config.allowedOrigins));
         this.app.use("/api/auth", authLimiter, restAuth.createRouter());
         this.app.use("/api/device", devicePairingLimiter, restDevice.createRouter());
         // Before extractTokenFromCookie: the developer API must not accept the session cookie
@@ -295,7 +297,6 @@ export class Server {
             restDevApi.createRouter()
         );
 
-        this.app.use(requireAllowedOrigin(this.config.allowedOrigins));
         this.app.use(extractTokenFromCookie);
         this.app.use("/api/user", _authenticateJwt, restUser.createRouter());
         this.app.use("/api/storage", _authenticateJwt, storage.createRouter());

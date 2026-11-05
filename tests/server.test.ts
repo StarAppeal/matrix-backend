@@ -300,6 +300,15 @@ describe("Server Class Integration Tests", () => {
             expect(response.body.data.code).toBe("ORIGIN_NOT_ALLOWED");
         });
 
+        it("should reject cookie-authenticated auth POSTs (e.g. logout) from a foreign origin", async () => {
+            const response = await request(app)
+                .post("/api/auth/login")
+                .set("Cookie", "auth-token=a-valid-looking-jwt")
+                .set("Origin", "https://evil.example")
+                .expect(403);
+            expect(response.body.data.code).toBe("ORIGIN_NOT_ALLOWED");
+        });
+
         it("should pass cookie-authenticated POSTs from the frontend origin on to authentication", async () => {
             await request(app)
                 .post("/api/devices/some-id/wifi-reset")
