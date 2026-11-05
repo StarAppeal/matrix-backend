@@ -4,9 +4,10 @@ interface BaseConfig {
     env: NodeEnv;
     port: number;
     cors: {
-        origin: string;
+        origin: string[];
         credentials: boolean;
     };
+    allowedOrigins: string[];
 }
 
 function required(name: string, value: string | undefined): string {
@@ -25,10 +26,11 @@ function optionalNumber(name: string, value: string | undefined, fallback: numbe
     return n;
 }
 
+// Rejects scheme-less input like "localhost:5173", whose origin would be the string "null"
 function isValidUrl(u: string): boolean {
     try {
-        new URL(u);
-        return true;
+        const { protocol } = new URL(u);
+        return protocol === "http:" || protocol === "https:";
     } catch {
         return false;
     }
@@ -42,13 +44,30 @@ if (!isValidUrl(FRONTEND_URL)) {
     throw new Error("FRONTEND_URL must be a valid URL");
 }
 
+function parseAllowedOrigins(frontendUrl: string, extra: string | undefined): string[] {
+    const extras = (extra ?? "")
+        .split(",")
+        .map((o) => o.trim())
+        .filter(Boolean)
+        .map((o) => {
+            if (!isValidUrl(o)) {
+                throw new Error(`EXTRA_ALLOWED_ORIGINS contains an invalid URL: ${o}`);
+            }
+            return new URL(o).origin;
+        });
+    return [...new Set([new URL(frontendUrl).origin, ...extras])];
+}
+
+const ALLOWED_ORIGINS = parseAllowedOrigins(FRONTEND_URL, process.env.EXTRA_ALLOWED_ORIGINS);
+
 export const config: BaseConfig = {
     env: NODE_ENV,
     port: PORT,
     cors: {
-        origin: FRONTEND_URL,
+        origin: ALLOWED_ORIGINS,
         credentials: true,
     },
+    allowedOrigins: ALLOWED_ORIGINS,
 };
 
 export interface GuestConfig {

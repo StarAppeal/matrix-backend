@@ -106,6 +106,7 @@ const mockServerConfig = {
         origin: "http://test-origin.com",
         credentials: true,
     },
+    allowedOrigins: ["http://test-origin.com"],
 };
 
 describe("Server Class Integration Tests", () => {
@@ -288,6 +289,32 @@ describe("Server Class Integration Tests", () => {
                 .set("Cookie", "auth-token=a-valid-looking-jwt")
                 .expect(401);
             expect(response.body.data.message).toBe("Unauthorized: No API key provided");
+        });
+
+        it("should reject cookie-authenticated POSTs from a foreign origin", async () => {
+            const response = await request(app)
+                .post("/api/devices/some-id/wifi-reset")
+                .set("Cookie", "auth-token=a-valid-looking-jwt")
+                .set("Origin", "https://evil.example")
+                .expect(403);
+            expect(response.body.data.code).toBe("ORIGIN_NOT_ALLOWED");
+        });
+
+        it("should reject cookie-authenticated auth POSTs (e.g. logout) from a foreign origin", async () => {
+            const response = await request(app)
+                .post("/api/auth/login")
+                .set("Cookie", "auth-token=a-valid-looking-jwt")
+                .set("Origin", "https://evil.example")
+                .expect(403);
+            expect(response.body.data.code).toBe("ORIGIN_NOT_ALLOWED");
+        });
+
+        it("should pass cookie-authenticated POSTs from the frontend origin on to authentication", async () => {
+            await request(app)
+                .post("/api/devices/some-id/wifi-reset")
+                .set("Cookie", "auth-token=a-valid-looking-jwt")
+                .set("Origin", "http://test-origin.com")
+                .expect(401);
         });
 
         it("should return a 404 for an unknown route", async () => {

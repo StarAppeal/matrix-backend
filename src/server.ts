@@ -21,6 +21,7 @@ import {
     devApiIpLimiter,
 } from "./rest/middleware/rateLimit";
 import { extractTokenFromCookie } from "./rest/middleware/extractTokenFromCookie";
+import { requireAllowedOrigin } from "./rest/middleware/requireAllowedOrigin";
 import { JwtAuthenticator } from "./utils/jwtAuthenticator";
 import { authenticateJwt } from "./rest/middleware/authenticateJwt";
 import { watchUserChanges } from "./db/models/userWatch";
@@ -82,6 +83,7 @@ interface ServerConfig {
         origin: string | string[];
         credentials: boolean;
     };
+    allowedOrigins: string[];
 }
 
 const HTTP_CLOSE_TIMEOUT_MS = 5000;
@@ -283,6 +285,8 @@ export class Server {
 
         this.app.get("/api/healthz", (_req, res) => res.status(200).send({ status: "ok" }));
 
+        // Before /api/auth: logout reads the session cookie too
+        this.app.use(requireAllowedOrigin(this.config.allowedOrigins));
         this.app.use("/api/auth", authLimiter, restAuth.createRouter());
         this.app.use("/api/device", devicePairingLimiter, restDevice.createRouter());
         // Before extractTokenFromCookie: the developer API must not accept the session cookie
