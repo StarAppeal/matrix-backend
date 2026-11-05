@@ -7,8 +7,8 @@ interface IpSource {
     socket?: { remoteAddress?: string };
 }
 
-// Behind the Cloudflare Tunnel the peer is always cloudflared. Trusting CF-Connecting-IP is only safe
-// while the backend has no public ports; otherwise clients could set the header themselves.
+// CF-Connecting-IP is trusted from any peer, so only cloudflared and our own services may reach the
+// backend port (no published ports, no foreign containers on its networks). Anyone else could spoof it.
 export function clientIp(req: IpSource): string {
     const cfIp = req.headers["cf-connecting-ip"];
     if (typeof cfIp === "string" && isIP(cfIp.trim()) !== 0) {
