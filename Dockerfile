@@ -1,8 +1,8 @@
-FROM oven/bun:1 as builder
+FROM oven/bun:1 AS builder
 WORKDIR /app
 
 COPY package.json bun.lock ./
-RUN bun install
+RUN bun install --frozen-lockfile
 
 FROM builder AS test
 # vitest mocks only work under node; without it the shebang falls back to bun
@@ -10,10 +10,16 @@ COPY --from=node:22-slim /usr/local/bin/node /usr/local/bin/node
 COPY . .
 RUN bun run typecheck && bun run lint && bun run test
 
+FROM oven/bun:1 AS deps-prod
+WORKDIR /app
+
+COPY package.json bun.lock ./
+RUN bun install --production --frozen-lockfile
+
 FROM oven/bun:1
 WORKDIR /app
 
-COPY --from=builder /app/node_modules ./node_modules
+COPY --from=deps-prod /app/node_modules ./node_modules
 
 COPY . .
 
