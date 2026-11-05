@@ -68,6 +68,7 @@ async function bootstrap() {
             port: baseConfig.port,
             jwtSecret: runtimeConfig.secretKey,
             cors: baseConfig.cors,
+            allowedOrigins: baseConfig.allowedOrigins,
         },
         {
             s3Service,

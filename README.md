@@ -41,6 +41,7 @@ bun run dev
 | Variable | Required | Description |
 |---|---|---|
 | `FRONTEND_URL` | yes | Origin of the web app, used for CORS (must be a valid URL) |
+| `EXTRA_ALLOWED_ORIGINS` | no | Comma-separated origins that may send cookie-authenticated writes besides `FRONTEND_URL` (e.g. a local Vite dev server) |
 | `SECRET_KEY` | yes | JWT signing secret, at least 32 characters |
 | `DB_CONN_STRING` | yes | MongoDB connection string, needs `?replicaSet=rs0` |
 | `DB_NAME` | yes | MongoDB database name |

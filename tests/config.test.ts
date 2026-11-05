@@ -74,6 +74,7 @@ describe("config.ts", () => {
                     origin: "http://localhost:3000",
                     credentials: true,
                 },
+                allowedOrigins: ["http://localhost:3000"],
             });
         });
 
@@ -91,7 +92,33 @@ describe("config.ts", () => {
                     origin: "https://myapp.com",
                     credentials: true,
                 },
+                allowedOrigins: ["https://myapp.com"],
             });
+        });
+    });
+
+    describe("Allowed origins", () => {
+        it("should normalize FRONTEND_URL to its origin", async () => {
+            const config = await loadConfigWithEnv({ FRONTEND_URL: "https://example.com/app/path" });
+            expect(config.allowedOrigins).toEqual(["https://example.com"]);
+        });
+
+        it("should add EXTRA_ALLOWED_ORIGINS as normalized, deduplicated origins", async () => {
+            const config = await loadConfigWithEnv({
+                FRONTEND_URL: "https://example.com",
+                EXTRA_ALLOWED_ORIGINS: " http://localhost:5173/ , https://example.com,,https://admin.example.com/x",
+            });
+            expect(config.allowedOrigins).toEqual([
+                "https://example.com",
+                "http://localhost:5173",
+                "https://admin.example.com",
+            ]);
+        });
+
+        it("should throw if EXTRA_ALLOWED_ORIGINS contains an invalid URL", async () => {
+            const load = () =>
+                loadConfigWithEnv({ FRONTEND_URL: "https://example.com", EXTRA_ALLOWED_ORIGINS: "nope" });
+            await expect(load).rejects.toThrow("EXTRA_ALLOWED_ORIGINS contains an invalid URL: nope");
         });
     });
 });

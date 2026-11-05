@@ -7,6 +7,7 @@ interface BaseConfig {
         origin: string;
         credentials: boolean;
     };
+    allowedOrigins: string[];
 }
 
 function required(name: string, value: string | undefined): string {
@@ -42,6 +43,20 @@ if (!isValidUrl(FRONTEND_URL)) {
     throw new Error("FRONTEND_URL must be a valid URL");
 }
 
+function parseAllowedOrigins(frontendUrl: string, extra: string | undefined): string[] {
+    const extras = (extra ?? "")
+        .split(",")
+        .map((o) => o.trim())
+        .filter(Boolean)
+        .map((o) => {
+            if (!isValidUrl(o)) {
+                throw new Error(`EXTRA_ALLOWED_ORIGINS contains an invalid URL: ${o}`);
+            }
+            return new URL(o).origin;
+        });
+    return [...new Set([new URL(frontendUrl).origin, ...extras])];
+}
+
 export const config: BaseConfig = {
     env: NODE_ENV,
     port: PORT,
@@ -49,6 +64,7 @@ export const config: BaseConfig = {
         origin: FRONTEND_URL,
         credentials: true,
     },
+    allowedOrigins: parseAllowedOrigins(FRONTEND_URL, process.env.EXTRA_ALLOWED_ORIGINS),
 };
 
 export interface GuestConfig {

@@ -21,6 +21,7 @@ import {
     devApiIpLimiter,
 } from "./rest/middleware/rateLimit";
 import { extractTokenFromCookie } from "./rest/middleware/extractTokenFromCookie";
+import { requireAllowedOrigin } from "./rest/middleware/requireAllowedOrigin";
 import { JwtAuthenticator } from "./utils/jwtAuthenticator";
 import { authenticateJwt } from "./rest/middleware/authenticateJwt";
 import { watchUserChanges } from "./db/models/userWatch";
@@ -82,6 +83,7 @@ interface ServerConfig {
         origin: string | string[];
         credentials: boolean;
     };
+    allowedOrigins: string[];
 }
 
 const HTTP_CLOSE_TIMEOUT_MS = 5000;
@@ -293,6 +295,7 @@ export class Server {
             restDevApi.createRouter()
         );
 
+        this.app.use(requireAllowedOrigin(this.config.allowedOrigins));
         this.app.use(extractTokenFromCookie);
         this.app.use("/api/user", _authenticateJwt, restUser.createRouter());
         this.app.use("/api/storage", _authenticateJwt, storage.createRouter());
