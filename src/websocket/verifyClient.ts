@@ -5,6 +5,7 @@ import { DeviceAuthenticator } from "../utils/deviceAuthenticator";
 import { DecodedToken } from "../interfaces/decodedToken";
 import { extractBearerToken } from "../utils/bearerToken";
 import logger from "../utils/logger";
+import { clientIp } from "../rest/utils/clientIp";
 
 type VerifyCallback = (res: boolean, code?: number, message?: string) => void;
 
@@ -54,6 +55,6 @@ export function verifyClient(
 }
 
 const reject = (request: IncomingMessage, callback: VerifyCallback) => {
-    logger.warn(`Connection refused from ${request.socket.remoteAddress}:${request.socket.remotePort} (Unauthorized)`);
+    logger.warn(`Connection refused from ${clientIp(request)} (Unauthorized)`);
     callback(false, 401, "Unauthorized");
 };
