@@ -4,7 +4,7 @@ interface BaseConfig {
     env: NodeEnv;
     port: number;
     cors: {
-        origin: string;
+        origin: string[];
         credentials: boolean;
     };
     allowedOrigins: string[];
@@ -26,10 +26,11 @@ function optionalNumber(name: string, value: string | undefined, fallback: numbe
     return n;
 }
 
+// Rejects scheme-less input like "localhost:5173", whose origin would be the string "null"
 function isValidUrl(u: string): boolean {
     try {
-        new URL(u);
-        return true;
+        const { protocol } = new URL(u);
+        return protocol === "http:" || protocol === "https:";
     } catch {
         return false;
     }
@@ -57,14 +58,16 @@ function parseAllowedOrigins(frontendUrl: string, extra: string | undefined): st
     return [...new Set([new URL(frontendUrl).origin, ...extras])];
 }
 
+const ALLOWED_ORIGINS = parseAllowedOrigins(FRONTEND_URL, process.env.EXTRA_ALLOWED_ORIGINS);
+
 export const config: BaseConfig = {
     env: NODE_ENV,
     port: PORT,
     cors: {
-        origin: FRONTEND_URL,
+        origin: ALLOWED_ORIGINS,
         credentials: true,
     },
-    allowedOrigins: parseAllowedOrigins(FRONTEND_URL, process.env.EXTRA_ALLOWED_ORIGINS),
+    allowedOrigins: ALLOWED_ORIGINS,
 };
 
 export interface GuestConfig {

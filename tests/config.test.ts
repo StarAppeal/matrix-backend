@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 
-const loadConfigWithEnv = async (envVars: Record<string, string | undefined>) => {
+const loadConfigWithEnv = async (vars: Record<string, string | undefined>) => {
+    const envVars: Record<string, string | undefined> = { EXTRA_ALLOWED_ORIGINS: undefined, ...vars };
     for (const key in envVars) {
         vi.stubEnv(key, envVars[key] as string);
     }
@@ -45,7 +46,7 @@ describe("config.ts", () => {
             { case: "a URL with a path", value: "https://example.com/app/path" },
         ])("should accept $case", async ({ value }) => {
             const config = await loadConfigWithEnv({ FRONTEND_URL: value });
-            expect(config.cors.origin).toBe(value);
+            expect(config.cors.origin).toEqual([new URL(value).origin]);
         });
 
         it.each([
@@ -53,6 +54,8 @@ describe("config.ts", () => {
             { case: "an empty string", value: "", error: "Missing required env var: FRONTEND_URL" },
             { case: "only whitespace", value: "   ", error: "Missing required env var: FRONTEND_URL" },
             { case: "not a valid URL", value: "not-a-url", error: "FRONTEND_URL must be a valid URL" },
+            { case: "missing the scheme", value: "localhost:3000", error: "FRONTEND_URL must be a valid URL" },
+            { case: "not http(s)", value: "ftp://example.com", error: "FRONTEND_URL must be a valid URL" },
         ])("should throw an error if FRONTEND_URL is $case", async ({ value, error }) => {
             const load = () => loadConfigWithEnv({ FRONTEND_URL: value });
             await expect(load).rejects.toThrow(error);
@@ -71,7 +74,7 @@ describe("config.ts", () => {
                 env: "development",
                 port: 3000,
                 cors: {
-                    origin: "http://localhost:3000",
+                    origin: ["http://localhost:3000"],
                     credentials: true,
                 },
                 allowedOrigins: ["http://localhost:3000"],
@@ -89,7 +92,7 @@ describe("config.ts", () => {
                 env: "production",
                 port: 9999,
                 cors: {
-                    origin: "https://myapp.com",
+                    origin: ["https://myapp.com"],
                     credentials: true,
                 },
                 allowedOrigins: ["https://myapp.com"],
@@ -115,11 +118,22 @@ describe("config.ts", () => {
             ]);
         });
 
-        it("should throw if EXTRA_ALLOWED_ORIGINS contains an invalid URL", async () => {
-            const load = () =>
-                loadConfigWithEnv({ FRONTEND_URL: "https://example.com", EXTRA_ALLOWED_ORIGINS: "nope" });
-            await expect(load).rejects.toThrow("EXTRA_ALLOWED_ORIGINS contains an invalid URL: nope");
+        it("should also allow EXTRA_ALLOWED_ORIGINS for CORS", async () => {
+            const config = await loadConfigWithEnv({
+                FRONTEND_URL: "https://example.com",
+                EXTRA_ALLOWED_ORIGINS: "http://localhost:5174",
+            });
+            expect(config.cors.origin).toEqual(["https://example.com", "http://localhost:5174"]);
         });
+
+        it.each(["nope", "localhost:5173", "file:///tmp/x"])(
+            "should throw if EXTRA_ALLOWED_ORIGINS contains %s",
+            async (value) => {
+                const load = () =>
+                    loadConfigWithEnv({ FRONTEND_URL: "https://example.com", EXTRA_ALLOWED_ORIGINS: value });
+                await expect(load).rejects.toThrow(`EXTRA_ALLOWED_ORIGINS contains an invalid URL: ${value}`);
+            }
+        );
     });
 });
 
