@@ -1,7 +1,7 @@
 import { DeviceModel, IDevice } from "./device";
 import { appEventBus, DEVICE_ACTION_REQUESTED, DEVICE_CREDENTIALS_CHANGED } from "../../utils/eventBus";
 import logger from "../../utils/logger";
-import { ChangeStream, ChangeStreamDocument } from "mongodb";
+import type { ChangeStream, ChangeStreamDocument } from "mongodb";
 
 const RESTART_DELAY_MS = 5000;
 
