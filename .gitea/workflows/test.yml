@@ -24,3 +24,8 @@ jobs:
         run: |
           docker buildx build --builder heavy-builder --target test --output type=cacheonly \
             .
+
+      - name: Build final image
+        run: |
+          docker buildx build --builder heavy-builder --output type=cacheonly \
+            .
