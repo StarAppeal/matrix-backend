@@ -94,6 +94,7 @@ export interface RuntimeConfig {
     lastFmApiKey: string;
     owmApiKey: string;
     guest: GuestConfig;
+    registrationEnabled: boolean;
 }
 
 export function loadRuntimeConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig {
@@ -149,5 +150,6 @@ export function loadRuntimeConfig(env: NodeJS.ProcessEnv = process.env): Runtime
         lastFmApiKey: LAST_FM_API_KEY,
         owmApiKey: OWM_API_KEY,
         guest: loadGuestConfig(env),
+        registrationEnabled: env.REGISTRATION_ENABLED === "true",
     };
 }

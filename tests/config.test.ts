@@ -174,6 +174,7 @@ describe("loadRuntimeConfig", () => {
             lastFmApiKey: "lastfm",
             owmApiKey: "owm",
             guest: { enabled: false, maxActiveGuests: 200, ttlMs: 24 * 60 * 60 * 1000 },
+            registrationEnabled: false,
         });
     });
 
@@ -193,6 +194,12 @@ describe("loadRuntimeConfig", () => {
             ttlMs: 2 * 60 * 60 * 1000,
             lastFmUser: "demo-scrobbler",
         });
+    });
+
+    it('keeps registration closed unless it is "true"', async () => {
+        expect((await load(validEnv))().registrationEnabled).toBe(false);
+        expect((await load({ ...validEnv, REGISTRATION_ENABLED: "1" }))().registrationEnabled).toBe(false);
+        expect((await load({ ...validEnv, REGISTRATION_ENABLED: "true" }))().registrationEnabled).toBe(true);
     });
 
     it('keeps guest access off for anything but "true"', async () => {

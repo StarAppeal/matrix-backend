@@ -85,6 +85,7 @@ async function bootstrap() {
             pixelService: new PixelService(userService),
             apiKeyService,
             guestService,
+            registrationEnabled: runtimeConfig.registrationEnabled,
         }
     );
 

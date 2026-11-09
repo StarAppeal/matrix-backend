@@ -74,6 +74,7 @@ interface ServerDependencies {
     pixelService: PixelService;
     apiKeyService: ApiKeyService;
     guestService?: GuestService;
+    registrationEnabled?: boolean;
 }
 
 interface ServerConfig {
@@ -267,10 +268,11 @@ export class Server {
             pixelService,
             apiKeyService,
             guestService,
+            registrationEnabled,
         } = this.dependencies;
         const _authenticateJwt = authenticateJwt(jwtAuthenticator, userService);
 
-        const restAuth = new RestAuth(userService, jwtAuthenticator, guestService);
+        const restAuth = new RestAuth(userService, jwtAuthenticator, guestService, registrationEnabled);
         const restUser = new RestUser(userService, lastFmApiService, owmApiService, jwtAuthenticator);
         const storage = new RestStorage(s3Service);
         const restLocation = new RestLocation(owmApiService);

@@ -48,7 +48,8 @@ export class RestAuth {
     constructor(
         userService: UserService,
         jwtAuthenticator: JwtAuthenticator,
-        private readonly guestService?: GuestService
+        private readonly guestService?: GuestService,
+        private readonly registrationEnabled = false
     ) {
         this.userService = userService;
         this.jwtAuthenticator = jwtAuthenticator;
@@ -59,6 +60,7 @@ export class RestAuth {
 
         router.post(
             "/register",
+            (_req, res, next) => (this.registrationEnabled ? next() : notFound(res)),
             validateBody(registerSchema),
             asyncHandler(async (req, res) => {
                 const { username, password, timezone, location } = bodyOf(req, registerSchema);
