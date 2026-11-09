@@ -57,7 +57,7 @@ import { RestDevApi } from "./rest/restDevApi";
 import { authenticateApiKey } from "./rest/middleware/authenticateApiKey";
 import { GuestService } from "./services/guestService";
 import { AccountDeletionService } from "./services/accountDeletion";
-import { GuestCleanupJob } from "./services/guestCleanupJob";
+import { AccountCleanupJob } from "./services/accountCleanupJob";
 
 interface ServerDependencies {
     userService: UserService;
@@ -103,7 +103,7 @@ export class Server {
     private deviceWatch: { close: () => Promise<void> } | null = null;
     private webSocketServer: ExtendedWebSocketServer | null = null;
     private eventListeners: Disposable[] = [];
-    private guestCleanupJob: GuestCleanupJob | null = null;
+    private accountCleanupJob: AccountCleanupJob | null = null;
 
     constructor(
         private readonly config: ServerConfig,
@@ -144,8 +144,20 @@ export class Server {
         this.httpServer = httpServer;
         this.webSocketServer = webSocketServer;
 
+        const accountDeletion = new AccountDeletionService({
+            userService,
+            deviceService,
+            apiKeyService,
+            pixelService,
+            tamagotchiService,
+            s3Service,
+            musicPollingService,
+            tamagotchiPollingService,
+            webSocketServer,
+        });
+
         this._setupMiddleware();
-        this._setupRoutes(webSocketServer);
+        this._setupRoutes(webSocketServer, accountDeletion);
         this._setupErrorHandling();
 
         this.eventListeners = [
@@ -166,20 +178,9 @@ export class Server {
             logger.info(`Server started and listening on port ${this.config.port}`);
         });
 
-        const accountDeletion = new AccountDeletionService({
-            userService,
-            deviceService,
-            apiKeyService,
-            pixelService,
-            tamagotchiService,
-            s3Service,
-            musicPollingService,
-            tamagotchiPollingService,
-            webSocketServer,
-        });
         // Runs even with guest access disabled, so guests from before the switch still get removed
-        this.guestCleanupJob = new GuestCleanupJob(userService, accountDeletion);
-        this.guestCleanupJob.start();
+        this.accountCleanupJob = new AccountCleanupJob(userService, accountDeletion);
+        this.accountCleanupJob.start();
 
         this._setupGracefulShutdown();
 
@@ -205,7 +206,7 @@ export class Server {
         await step("websocket", () => this.webSocketServer?.closeServer());
         await step("http", () => this._closeHttpServer());
         await step("event listeners", () => this._disposeEventListeners());
-        await step("guest cleanup", () => this.guestCleanupJob?.stop());
+        await step("account cleanup", () => this.accountCleanupJob?.stop());
         await step("music polling", () => musicPollingService.stopAll());
         await step("weather polling", () => weatherPollingService.stopAll());
         await step("tamagotchi polling", () => tamagotchiPollingService.stopAll());
@@ -255,7 +256,7 @@ export class Server {
         this.app.use(express.json({ limit: "2mb" }));
     }
 
-    private _setupRoutes(webSocketServer: ExtendedWebSocketServer): void {
+    private _setupRoutes(webSocketServer: ExtendedWebSocketServer, accountDeletion: AccountDeletionService): void {
         const {
             userService,
             jwtAuthenticator,
@@ -277,7 +278,13 @@ export class Server {
         const storage = new RestStorage(s3Service);
         const restLocation = new RestLocation(owmApiService);
         const restTamagotchi = new RestTamagotchi(tamagotchiService);
-        const restAdmin = new RestAdmin(userService, jwtAuthenticator, tamagotchiService, webSocketServer);
+        const restAdmin = new RestAdmin(
+            userService,
+            jwtAuthenticator,
+            tamagotchiService,
+            webSocketServer,
+            accountDeletion
+        );
         const restPreview = new RestPreview(s3Service, imageServiceFactory);
         const restDevice = new RestDevice(deviceService);
         const restDevices = new RestDevices(deviceService);

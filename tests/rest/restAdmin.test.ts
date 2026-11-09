@@ -40,7 +40,7 @@ describe("RestAdmin Tamagotchi Routes", () => {
             getConnectedClients: vi.fn().mockReturnValue(new Set()),
         };
 
-        const restAdmin = new RestAdmin(mockUserService, mockJwtAuth, mockTamagotchiService, mockWsServer);
+        const restAdmin = new RestAdmin(mockUserService, mockJwtAuth, mockTamagotchiService, mockWsServer, {} as any);
 
         app = express();
         app.use(express.json());
@@ -96,6 +96,7 @@ describe("RestAdmin User Routes", () => {
     let mockUserService: any;
     let mockJwtAuth: any;
     let mockPasswordUtils: any;
+    let mockAccountDeletion: { hardDeleteUser: ReturnType<typeof vi.fn> };
 
     beforeEach(() => {
         vi.clearAllMocks();
@@ -112,7 +113,9 @@ describe("RestAdmin User Routes", () => {
             updateUserById: vi.fn(),
             softDeleteUser: vi.fn(),
             restoreUser: vi.fn(),
+            getDeletedUserById: vi.fn(),
         };
+        mockAccountDeletion = { hardDeleteUser: vi.fn().mockResolvedValue(true) };
         mockJwtAuth = { generateToken: vi.fn().mockReturnValue("admin-issued-token") };
         mockPasswordUtils = vi.mocked(PasswordUtils);
         mockPasswordUtils.validatePassword.mockReturnValue({ valid: true });
@@ -121,7 +124,13 @@ describe("RestAdmin User Routes", () => {
         const connectedClients = new Set([{ payload: { uuid: "uuid-a" } }, { payload: { uuid: "uuid-b" } }]);
         const mockWsServer = { getConnectedClients: vi.fn().mockReturnValue(connectedClients) };
 
-        const restAdmin = new RestAdmin(mockUserService, mockJwtAuth, {} as any, mockWsServer as any);
+        const restAdmin = new RestAdmin(
+            mockUserService,
+            mockJwtAuth,
+            {} as any,
+            mockWsServer as any,
+            mockAccountDeletion
+        );
         app = express();
         app.use(express.json());
         app.use((req, _res, next) => {
@@ -327,6 +336,32 @@ describe("RestAdmin User Routes", () => {
         it("returns 404 when restoring a missing user", async () => {
             mockUserService.restoreUser.mockResolvedValue(null);
             await request(app).post(`/api/admin/users/${validId}/restore`).expect(404);
+        });
+    });
+
+    describe("POST /users/:id/purge", () => {
+        it("hard deletes a soft-deleted user", async () => {
+            mockUserService.getDeletedUserById.mockResolvedValue({ uuid: "uuid-1", isDeleted: true });
+
+            const response = await request(app).post(`/api/admin/users/${validId}/purge`).expect(200);
+
+            expect(mockAccountDeletion.hardDeleteUser).toHaveBeenCalledWith("uuid-1");
+            expect(response.body.data.uuid).toBe("uuid-1");
+        });
+
+        it("refuses users that are not soft-deleted", async () => {
+            mockUserService.getDeletedUserById.mockResolvedValue(null);
+
+            await request(app).post(`/api/admin/users/${validId}/purge`).expect(404);
+
+            expect(mockAccountDeletion.hardDeleteUser).not.toHaveBeenCalled();
+        });
+
+        it("reports a partial deletion so the admin can retry", async () => {
+            mockUserService.getDeletedUserById.mockResolvedValue({ uuid: "uuid-1", isDeleted: true });
+            mockAccountDeletion.hardDeleteUser.mockResolvedValue(false);
+
+            await request(app).post(`/api/admin/users/${validId}/purge`).expect(500);
         });
     });
 

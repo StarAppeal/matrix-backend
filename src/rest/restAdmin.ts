@@ -2,7 +2,7 @@ import express from "express";
 import crypto from "crypto";
 import { asyncHandler } from "./middleware/asyncHandler";
 import { bodyOf, defineSchema, v, validateBody, validateParams } from "./middleware/validate";
-import { badRequest, conflict, created, notFound, ok } from "./utils/responses";
+import { badRequest, conflict, created, internalError, notFound, ok } from "./utils/responses";
 import { isAdmin } from "./middleware/isAdmin";
 import { UserService } from "../services/db/UserService";
 import { ExtendedWebSocketServer } from "../websocket/server";
@@ -12,6 +12,7 @@ import { createAccount } from "../services/accountService";
 import { IUser } from "../db/models/user";
 import { toTokenPayload } from "../utils/tokenPayload";
 import { TamagotchiService } from "../services/db/tamagotchiService";
+import { AccountDeletionService } from "../services/accountDeletion";
 import { auditLog } from "./middleware/auditLog";
 import { MAX_USERNAME_LENGTH, MONTH_IN_MS } from "../config/constants";
 
@@ -55,7 +56,8 @@ export class RestAdmin {
         private readonly userService: UserService,
         private readonly jwtAuthenticator: JwtAuthenticator,
         private readonly tamagotchiService: TamagotchiService,
-        private readonly webSocketServer: ExtendedWebSocketServer
+        private readonly webSocketServer: ExtendedWebSocketServer,
+        private readonly accountDeletion: Pick<AccountDeletionService, "hardDeleteUser">
     ) {}
 
     public createRouter() {
@@ -234,6 +236,20 @@ export class RestAdmin {
                 const user = await this.userService.restoreUser(req.params.id);
                 if (!user) return notFound(res, "User not found");
                 return ok(res, { user });
+            })
+        );
+
+        // Only soft-deleted users, so a slip in the dashboard can't wipe an active account
+        router.post(
+            "/users/:id/purge",
+            validateParams({ id: { required: true, validator: v.isObjectId() } }),
+            asyncHandler(async (req, res) => {
+                const user = await this.userService.getDeletedUserById(req.params.id);
+                if (!user) return notFound(res, "Deleted user not found");
+
+                const purged = await this.accountDeletion.hardDeleteUser(user.uuid);
+                if (!purged) return internalError(res, "Some files could not be deleted, try again");
+                return ok(res, { uuid: user.uuid });
             })
         );
 
