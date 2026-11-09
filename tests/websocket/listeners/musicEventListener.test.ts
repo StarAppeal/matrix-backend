@@ -95,7 +95,10 @@ describe("MusicEventListener", () => {
         await musicHandler!({ uuid: "user-1", state: { isPlaying: true, ...DEMO_TRACKS[0] } });
 
         expect(mockImageServiceFactory.fromUrl).not.toHaveBeenCalled();
-        expect(mockImageServiceFactory.fromBuffer).toHaveBeenCalledWith(expect.any(Buffer));
+        expect(mockImageServiceFactory.fromBuffer).toHaveBeenCalledWith(
+            expect.any(Buffer),
+            `demo-cover:${DEMO_TRACKS[0].artist}:${DEMO_TRACKS[0].title}`
+        );
         expect(mockWss.sendBinary).toHaveBeenCalledWith("user-1", fakeBinary, undefined);
     });
 

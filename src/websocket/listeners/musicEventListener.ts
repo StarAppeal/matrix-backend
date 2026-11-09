@@ -43,7 +43,9 @@ export class MusicEventListener extends BaseEventListener<typeof MUSIC_STATE_UPD
 
     private async loadCover(uuid: string, state: MusicState): Promise<ImageService | null> {
         const demoCover = demoCoverFor(state);
-        if (demoCover) return this.imageServiceFactory.fromBuffer(await demoCover);
+        if (demoCover) {
+            return this.imageServiceFactory.fromBuffer(await demoCover, `demo-cover:${state.artist}:${state.title}`);
+        }
         if (!state.imageUrl) return null;
 
         logger.info(`Fetching cover art from URL for user ${uuid}: ${state.imageUrl}`);
