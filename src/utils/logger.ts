@@ -1,5 +1,5 @@
 import winston from "winston";
-import path from "path";
+import DailyRotateFile from "winston-daily-rotate-file";
 import fs from "fs";
 
 const logLevels = {
@@ -34,28 +34,40 @@ const colorizedFormat = winston.format.combine(
     })
 );
 
+// Stated in the privacy policy: log files older than this are deleted
+const LOG_RETENTION = "14d";
+
+function rotatingFile(name: string, level?: string): DailyRotateFile {
+    const transport = new DailyRotateFile({
+        dirname: "logs",
+        filename: `${name}-%DATE%.log`,
+        maxFiles: LOG_RETENTION,
+        maxSize: "20m",
+        ...(level && { level }),
+    });
+    // Without a listener the rotator rethrows write errors (e.g. a read-only log dir) as uncaught exceptions
+    let reported = false;
+    transport.logStream.on("error", (error: Error) => {
+        if (reported) return;
+        reported = true;
+        console.error(`Cannot write log file "${name}": ${error.message}`);
+    });
+    return transport;
+}
+
 const logger = winston.createLogger({
     levels: logLevels,
     level: process.env.NODE_ENV === "production" ? "info" : "debug",
     format: logFormat,
     transports: [
-        new winston.transports.File({
-            filename: path.join("logs", "combined.log"),
-            maxsize: 5242880, // 5MB
-            maxFiles: 5,
-        }),
-        new winston.transports.File({
-            filename: path.join("logs", "error.log"),
-            level: "error",
-            maxsize: 5242880, // 5MB
-            maxFiles: 5,
-        }),
+        rotatingFile("combined"),
+        rotatingFile("error", "error"),
         new winston.transports.Console({
             format: colorizedFormat,
         }),
     ],
-    exceptionHandlers: [new winston.transports.File({ filename: path.join("logs", "exceptions.log") })],
-    rejectionHandlers: [new winston.transports.File({ filename: path.join("logs", "rejections.log") })],
+    exceptionHandlers: [rotatingFile("exceptions")],
+    rejectionHandlers: [rotatingFile("rejections")],
 });
 
 fs.mkdirSync("logs", { recursive: true });
