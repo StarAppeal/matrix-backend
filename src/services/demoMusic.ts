@@ -1,27 +1,37 @@
 import { MusicState } from "../interfaces/MusicState";
+import {
+    CoverPainter,
+    paintAfterglow,
+    paintAurora,
+    paintDiamond,
+    paintMoonrise,
+    paintPeaks,
+    paintRings,
+    paintStripes,
+    paintWaves,
+    renderCover,
+} from "./demoCovers";
 
-/** Never sent to Last.fm: the demo "plays" a fixed rotation, so it can't stall, hit rate limits or lose its cover. */
+/** Never sent to Last.fm: the demo "plays" a fixed rotation, so it can't stall or hit rate limits. */
 export const DEMO_LASTFM_USER = "ledmatrix-demo";
 // Viewers look at the music mode for half a minute, not a whole song
 export const DEMO_TRACK_DURATION_MS = 30_000;
 
-const COVER_BASE_URL = "https://lastfm-img.freetls.fastly.net/i/u/300x300/";
-
-// Covers checked against album.getinfo on 2026-11-04; picked for strong contrast on 64x64 LEDs
-export const DEMO_TRACKS: readonly Required<Omit<MusicState, "isPlaying">>[] = [
-    { artist: "Daft Punk", title: "Instant Crush", imageUrl: `${COVER_BASE_URL}11dd7e48a1f042c688bf54985f01d088.png` },
-    { artist: "Pink Floyd", title: "Time", imageUrl: `${COVER_BASE_URL}d4bdd038cacbec705e269edb0fd38419.png` },
-    { artist: "Kraftwerk", title: "Das Model", imageUrl: `${COVER_BASE_URL}6766c93c0b3cae29f5fa01579c5489ac.jpg` },
-    { artist: "C418", title: "Sweden", imageUrl: `${COVER_BASE_URL}b9f87564f51e402c843e109a7021dc83.png` },
-    { artist: "Gorillaz", title: "Feel Good Inc.", imageUrl: `${COVER_BASE_URL}271483e955d2b255160f3361a7f5fb78.jpg` },
-    { artist: "Kavinsky", title: "Nightcall", imageUrl: `${COVER_BASE_URL}b10a86f04ef646a7b13716ea2304b786.jpg` },
-    {
-        artist: "Tame Impala",
-        title: "The Less I Know The Better",
-        imageUrl: `${COVER_BASE_URL}dd45b0438a315aed98b5830aa2fc43c5.jpg`,
-    },
-    { artist: "The xx", title: "Intro", imageUrl: `${COVER_BASE_URL}696d1b64cd9d44bf85aad10df414e959.png` },
+// Made-up artists and generated artwork: real album covers aren't licensed for a public demo
+const TRACKS: readonly { artist: string; title: string; paint: CoverPainter }[] = [
+    { artist: "64x64 Orchestra", title: "Afterglow", paint: paintAfterglow },
+    { artist: "RGB Quartet", title: "Northern Lights", paint: paintAurora },
+    { artist: "Pixel Ensemble", title: "Orbit", paint: paintRings },
+    { artist: "The Demo Tapes", title: "Sidewalk", paint: paintStripes },
+    { artist: "Matrix Trio", title: "Moonrise", paint: paintMoonrise },
+    { artist: "LED Choir", title: "High Ground", paint: paintPeaks },
+    { artist: "Scanline Club", title: "Low Tide", paint: paintWaves },
+    { artist: "HUB75 Allstars", title: "Red Diamond", paint: paintDiamond },
 ];
+
+export const DEMO_TRACKS: readonly Required<Pick<MusicState, "artist" | "title">>[] = TRACKS.map(
+    ({ artist, title }) => ({ artist, title })
+);
 
 export const isDemoMusicUser = (username: string) => username.toLowerCase() === DEMO_LASTFM_USER;
 
@@ -29,4 +39,18 @@ export const isDemoMusicUser = (username: string) => username.toLowerCase() === 
 export function demoTrackAt(now = Date.now()): MusicState {
     const index = Math.floor(now / DEMO_TRACK_DURATION_MS) % DEMO_TRACKS.length;
     return { isPlaying: true, ...DEMO_TRACKS[index] };
+}
+
+const renderedCovers = new Map<CoverPainter, Promise<Buffer>>();
+
+export function demoCoverFor({ artist, title }: MusicState): Promise<Buffer> | null {
+    const track = TRACKS.find((candidate) => candidate.artist === artist && candidate.title === title);
+    if (!track) return null;
+
+    let cover = renderedCovers.get(track.paint);
+    if (!cover) {
+        cover = renderCover(track.paint);
+        renderedCovers.set(track.paint, cover);
+    }
+    return cover;
 }
