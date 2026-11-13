@@ -127,11 +127,19 @@ describe("RateLimit", () => {
         const app = express();
         app.set("trust proxy", 1);
         app.get("/any", apiLimiter, (_req, res) => res.status(200).send({}));
-        const from = (ip: string) => request(app).get("/any").set("CF-Connecting-IP", ip);
+        // one shared server; request(app) would start a new one per request
+        const server = app.listen(0);
+        const from = (ip: string) => request(server).get("/any").set("CF-Connecting-IP", ip);
 
-        await Promise.all(Array.from({ length: 1000 }, () => from("203.0.113.30")));
+        try {
+            for (let i = 0; i < 10; i++) {
+                await Promise.all(Array.from({ length: 100 }, () => from("203.0.113.30")));
+            }
 
-        expect((await from("203.0.113.30")).status).toBe(429);
-        expect((await from("203.0.113.31")).status).toBe(200);
-    });
+            expect((await from("203.0.113.30")).status).toBe(429);
+            expect((await from("203.0.113.31")).status).toBe(200);
+        } finally {
+            await new Promise((resolve) => server.close(resolve));
+        }
+    }, 20_000);
 });
