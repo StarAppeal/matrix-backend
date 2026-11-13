@@ -14,7 +14,7 @@ import { toTokenPayload } from "../utils/tokenPayload";
 import { TamagotchiService } from "../services/db/tamagotchiService";
 import { AccountDeletionService } from "../services/accountDeletion";
 import { auditLog } from "./middleware/auditLog";
-import { MAX_USERNAME_LENGTH, MONTH_IN_MS } from "../config/constants";
+import { MAX_LASTFM_USERNAME_LENGTH, MAX_TIMEZONE_LENGTH, MAX_USERNAME_LENGTH, MONTH_IN_MS } from "../config/constants";
 
 function generateRandomPassword(length = 12): string {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$%&";
@@ -24,19 +24,28 @@ function generateRandomPassword(length = 12): string {
 }
 
 const createUserSchema = defineSchema({
-    username: { required: true, validator: v.isString({ nonEmpty: true, min: 3, max: MAX_USERNAME_LENGTH }) },
+    username: {
+        required: true,
+        validator: v.isString({ nonEmpty: true, min: 3, max: MAX_USERNAME_LENGTH, singleLine: true }),
+    },
     password: { required: true, validator: v.isString({ nonEmpty: true }) },
-    timezone: { required: true, validator: v.isString({ nonEmpty: true }) },
+    timezone: { required: true, validator: v.isString({ nonEmpty: true, max: MAX_TIMEZONE_LENGTH }) },
     location: { required: true, validator: v.isLocation() },
     isAdmin: { required: false, validator: v.isBoolean() },
     isVisible: { required: false, validator: v.isBoolean() },
 });
 
 const updateUserSchema = defineSchema({
-    name: { required: false, validator: v.isString({ nonEmpty: true, min: 3, max: MAX_USERNAME_LENGTH }) },
-    timezone: { required: false, validator: v.isString({ nonEmpty: true }) },
+    name: {
+        required: false,
+        validator: v.isString({ nonEmpty: true, min: 3, max: MAX_USERNAME_LENGTH, singleLine: true }),
+    },
+    timezone: { required: false, validator: v.isString({ nonEmpty: true, max: MAX_TIMEZONE_LENGTH }) },
     location: { required: false, validator: v.isLocation() },
-    lastFmUsername: { required: false, validator: v.isString({ nonEmpty: true }) },
+    lastFmUsername: {
+        required: false,
+        validator: v.isString({ nonEmpty: true, max: MAX_LASTFM_USERNAME_LENGTH, singleLine: true }),
+    },
 });
 
 const updateConfigSchema = defineSchema({

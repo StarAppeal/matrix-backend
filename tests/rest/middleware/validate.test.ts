@@ -30,6 +30,13 @@ describe("v.isString", () => {
         expect(v.isString({ max: 3 })("abcd")).toBe("must be at most 3 chars");
         expect(v.isString({ min: 2, max: 4 })("abc")).toBe(true);
     });
+
+    it("rejects control characters when singleLine is set", () => {
+        expect(v.isString({ singleLine: true })("a\nb")).toBe("must not contain control characters");
+        expect(v.isString({ singleLine: true })("a\u0000b")).toBe("must not contain control characters");
+        expect(v.isString({ singleLine: true })("Jörg O'Neil 😀")).toBe(true);
+        expect(v.isString()("a\nb")).toBe(true);
+    });
 });
 
 describe("v.isNumber", () => {
@@ -85,6 +92,13 @@ describe("v.isLocation", () => {
     it("accepts a location, including coordinates of 0", () => {
         expect(v.isLocation()({ name: "Berlin", lat: 52.5, lon: 13.4 })).toBe(true);
         expect(v.isLocation()({ name: "Null Island", lat: 0, lon: 0 })).toBe(true);
+    });
+
+    it("rejects names that are too long or span several lines", () => {
+        const message = "must have a single-line name of at most 100 chars";
+        expect(v.isLocation()({ name: "x".repeat(101), lat: 0, lon: 0 })).toBe(message);
+        expect(v.isLocation()({ name: "Ber\nlin", lat: 0, lon: 0 })).toBe(message);
+        expect(v.isLocation()({ name: "x".repeat(100), lat: 0, lon: 0 })).toBe(true);
     });
 
     it.each([

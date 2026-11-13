@@ -11,19 +11,25 @@ import { LastFmApiService } from "../services/lastFmApiService";
 import { OwmApiService } from "../services/owmApiService";
 import { appEventBus, COMMAND_SEND_STATE } from "../utils/eventBus";
 import { JwtAuthenticator } from "../utils/jwtAuthenticator";
-import { DAY_IN_MS } from "../config/constants";
+import { DAY_IN_MS, MAX_LASTFM_USERNAME_LENGTH, MAX_LOCATION_NAME_LENGTH } from "../config/constants";
 import { toTokenPayload } from "../utils/tokenPayload";
 import { setAuthCookie } from "./utils/authCookie";
 import { rejectGuest } from "./middleware/rejectGuest";
 
 const locationSchema = defineSchema({
-    name: { required: true, validator: v.isString({ nonEmpty: true }) },
+    name: {
+        required: true,
+        validator: v.isString({ nonEmpty: true, max: MAX_LOCATION_NAME_LENGTH, singleLine: true }),
+    },
     lat: { required: true, validator: v.isNumber({ min: -90, max: 90 }) },
     lon: { required: true, validator: v.isNumber({ min: -180, max: 180 }) },
 });
 
 const lastFmUsernameSchema = defineSchema({
-    username: { required: true, validator: v.isString({ nonEmpty: true }) },
+    username: {
+        required: true,
+        validator: v.isString({ nonEmpty: true, max: MAX_LASTFM_USERNAME_LENGTH, singleLine: true }),
+    },
 });
 
 const stateSchema = defineSchema({

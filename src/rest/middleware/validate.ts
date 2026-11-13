@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from "express";
 import { badRequest } from "../utils/responses";
 import { Types } from "mongoose";
 import type { UserLocation } from "../../db/models/user";
+import { MAX_LOCATION_NAME_LENGTH } from "../../config/constants";
 
 /**
  * A validation function: returns `true` if the value is valid, otherwise an error message.
@@ -12,11 +13,12 @@ export type Validator<T> = ((value: unknown) => true | string) & { readonly __ty
 const validator = <T>(check: (value: unknown) => true | string) => check as Validator<T>;
 
 const HEX_COLOR = /^#?[0-9a-f]{6}$/i;
+const CONTROL_CHARS = /\p{Cc}/u;
 
 /**
  * A collection of validation functions for validating various data types.
  *
- * - `isString({ nonEmpty, min, max })`, `isNumber({ min, max, integer })`, `isBoolean()`
+ * - `isString({ nonEmpty, min, max, singleLine })`, `isNumber({ min, max, integer })`, `isBoolean()`
  * - `isEnum(values)`: one of the given string values
  * - `isObject({ nonEmpty })`: any non-null object
  * - `isStringArray({ nonEmpty })`: array of non-blank strings
@@ -25,10 +27,11 @@ const HEX_COLOR = /^#?[0-9a-f]{6}$/i;
  * - `isUrl()`, `isObjectId()`
  */
 export const v = {
-    isString: (opts?: { nonEmpty?: boolean; max?: number; min?: number }) =>
+    isString: (opts?: { nonEmpty?: boolean; max?: number; min?: number; singleLine?: boolean }) =>
         validator<string>((value) => {
             if (typeof value !== "string") return "must be a string";
             if (opts?.nonEmpty && value.trim().length === 0) return "must be a non-empty string";
+            if (opts?.singleLine && CONTROL_CHARS.test(value)) return "must not contain control characters";
             if (opts?.max !== undefined && value.length > opts.max) return `must be at most ${opts.max} chars`;
             if (opts?.min !== undefined && value.length < opts.min) return `must be at least ${opts.min} chars`;
             return true;
@@ -65,6 +68,9 @@ export const v = {
             if (typeof value !== "object" || value === null) return "must be an object";
             const { name, lat, lon } = value as Record<string, unknown>;
             if (typeof name !== "string" || name.trim().length === 0) return "must have a non-empty name";
+            if (name.length > MAX_LOCATION_NAME_LENGTH || CONTROL_CHARS.test(name)) {
+                return `must have a single-line name of at most ${MAX_LOCATION_NAME_LENGTH} chars`;
+            }
             if (typeof lat !== "number" || !Number.isFinite(lat) || lat < -90 || lat > 90) {
                 return "must have a lat between -90 and 90";
             }

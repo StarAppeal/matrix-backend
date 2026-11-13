@@ -16,6 +16,7 @@ import { GuestService } from "../services/guestService";
 import {
     AUTH_COOKIE_NAME,
     DAY_IN_MS,
+    MAX_TIMEZONE_LENGTH,
     MAX_USERNAME_LENGTH,
     MONTH_IN_MS,
     SHORT_LIVED_TOKEN_TTL_MS,
@@ -25,14 +26,17 @@ import {
 const DUMMY_PASSWORD_HASH = "$2b$10$GgXH1F.anHsdFUmmpJWYRetBOte2rdY5IjWm31pxQbzutB9qR62rG";
 
 const registerSchema = defineSchema({
-    username: { required: true, validator: v.isString({ nonEmpty: true, min: 3, max: MAX_USERNAME_LENGTH }) },
+    username: {
+        required: true,
+        validator: v.isString({ nonEmpty: true, min: 3, max: MAX_USERNAME_LENGTH, singleLine: true }),
+    },
     password: { required: true, validator: v.isString({ nonEmpty: true }) },
-    timezone: { required: true, validator: v.isString({ nonEmpty: true }) },
+    timezone: { required: true, validator: v.isString({ nonEmpty: true, max: MAX_TIMEZONE_LENGTH }) },
     location: { required: true, validator: v.isLocation() },
 });
 
 const guestSchema = defineSchema({
-    timezone: { required: false, validator: v.isString({ nonEmpty: true, max: 64 }) },
+    timezone: { required: false, validator: v.isString({ nonEmpty: true, max: MAX_TIMEZONE_LENGTH }) },
 });
 
 const loginSchema = defineSchema({
