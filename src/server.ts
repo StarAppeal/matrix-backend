@@ -22,6 +22,7 @@ import {
 } from "./rest/middleware/rateLimit";
 import { extractTokenFromCookie } from "./rest/middleware/extractTokenFromCookie";
 import { rejectForeignOrigin, requireAllowedOrigin } from "./rest/middleware/requireAllowedOrigin";
+import { requireHost } from "./rest/middleware/requireHost";
 import { JwtAuthenticator } from "./utils/jwtAuthenticator";
 import { authenticateJwt } from "./rest/middleware/authenticateJwt";
 import { watchUserChanges } from "./db/models/userWatch";
@@ -85,6 +86,8 @@ interface ServerConfig {
         credentials: boolean;
     };
     allowedOrigins: string[];
+    /** Hostnames /api/admin answers under; empty or missing means all. */
+    adminApiHosts?: string[];
 }
 
 const HTTP_CLOSE_TIMEOUT_MS = 5000;
@@ -313,7 +316,12 @@ export class Server {
         this.app.use("/api/storage", _authenticateJwt, storage.createRouter());
         this.app.use("/api/location", _authenticateJwt, weatherLimiter, restLocation.createRouter());
         this.app.use("/api/tamagotchi", _authenticateJwt, restTamagotchi.createRouter());
-        this.app.use("/api/admin", _authenticateJwt, restAdmin.createRouter());
+        this.app.use(
+            "/api/admin",
+            requireHost(this.config.adminApiHosts ?? []),
+            _authenticateJwt,
+            restAdmin.createRouter()
+        );
         this.app.use("/api/preview", _authenticateJwt, previewLimiter, restPreview.createRouter());
         this.app.use("/api/devices", _authenticateJwt, restDevices.createRouter());
         this.app.use("/api/pixel", _authenticateJwt, restPixel.createRouter());

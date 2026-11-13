@@ -1,7 +1,11 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 
 const loadConfigWithEnv = async (vars: Record<string, string | undefined>) => {
-    const envVars: Record<string, string | undefined> = { EXTRA_ALLOWED_ORIGINS: undefined, ...vars };
+    const envVars: Record<string, string | undefined> = {
+        EXTRA_ALLOWED_ORIGINS: undefined,
+        ADMIN_API_HOSTS: undefined,
+        ...vars,
+    };
     for (const key in envVars) {
         vi.stubEnv(key, envVars[key] as string);
     }
@@ -37,6 +41,31 @@ describe("config.ts", () => {
             const load = () => loadConfigWithEnv({ ...requiredEnv, PORT: value });
             await expect(load).rejects.toThrow("Env var PORT must be a positive number");
         });
+    });
+
+    describe("ADMIN_API_HOSTS configuration", () => {
+        const requiredEnv = { FRONTEND_URL: "http://localhost:3000" };
+
+        it("should allow every host when it is not set", async () => {
+            const config = await loadConfigWithEnv(requiredEnv);
+            expect(config.adminApiHosts).toEqual([]);
+        });
+
+        it("should parse a comma-separated list of hostnames", async () => {
+            const config = await loadConfigWithEnv({
+                ...requiredEnv,
+                ADMIN_API_HOSTS: " Admin.Example.com , localhost,",
+            });
+            expect(config.adminApiHosts).toEqual(["admin.example.com", "localhost"]);
+        });
+
+        it.each(["https://admin.example.com", "admin.example.com/api", "admin.example.com:8080"])(
+            "should reject %s, which is not a bare hostname",
+            async (value) => {
+                const load = () => loadConfigWithEnv({ ...requiredEnv, ADMIN_API_HOSTS: value });
+                await expect(load).rejects.toThrow("ADMIN_API_HOSTS contains an invalid hostname");
+            }
+        );
     });
 
     describe("CORS Origin (FRONTEND_URL) configuration", () => {
@@ -78,6 +107,7 @@ describe("config.ts", () => {
                     credentials: true,
                 },
                 allowedOrigins: ["http://localhost:3000"],
+                adminApiHosts: [],
             });
         });
 
@@ -96,6 +126,7 @@ describe("config.ts", () => {
                     credentials: true,
                 },
                 allowedOrigins: ["https://myapp.com"],
+                adminApiHosts: [],
             });
         });
     });

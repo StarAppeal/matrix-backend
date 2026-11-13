@@ -69,6 +69,7 @@ async function bootstrap() {
             jwtSecret: runtimeConfig.secretKey,
             cors: baseConfig.cors,
             allowedOrigins: baseConfig.allowedOrigins,
+            adminApiHosts: baseConfig.adminApiHosts,
         },
         {
             s3Service,

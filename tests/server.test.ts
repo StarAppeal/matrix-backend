@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from "vitest";
 import request from "supertest";
 import { Server } from "../src/server";
 import { ExtendedWebSocketServer } from "../src/websocket/server";
@@ -107,6 +107,7 @@ const mockServerConfig = {
         credentials: true,
     },
     allowedOrigins: ["http://test-origin.com"],
+    adminApiHosts: [] as string[],
 };
 
 describe("Server Class Integration Tests", () => {
@@ -336,6 +337,28 @@ describe("Server Class Integration Tests", () => {
         it("should return a 404 for an unknown route", async () => {
             const response = await request(app).get("/api/this-route-does-not-exist").expect(404);
             expect(response.body).toEqual({ ok: false, data: { message: "Not Found" } });
+        });
+    });
+
+    describe("Admin API host restriction", () => {
+        beforeAll(() => {
+            mockServerConfig.adminApiHosts.push("admin.test");
+        });
+
+        afterAll(() => {
+            mockServerConfig.adminApiHosts.length = 0;
+        });
+
+        it("should answer 404 under another host, before authentication", async () => {
+            await request(app).get("/api/admin/stats").set("Host", "app.test").expect(404);
+        });
+
+        it("should pass requests under the admin host on to authentication", async () => {
+            await request(app).get("/api/admin/stats").set("Host", "admin.test").expect(401);
+        });
+
+        it("should leave the other routes reachable under every host", async () => {
+            await request(app).get("/api/user/me").set("Host", "app.test").expect(401);
         });
     });
 

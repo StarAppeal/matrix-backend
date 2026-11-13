@@ -8,6 +8,7 @@ interface BaseConfig {
         credentials: boolean;
     };
     allowedOrigins: string[];
+    adminApiHosts: string[];
 }
 
 function required(name: string, value: string | undefined): string {
@@ -60,6 +61,22 @@ function parseAllowedOrigins(frontendUrl: string, extra: string | undefined): st
 
 const ALLOWED_ORIGINS = parseAllowedOrigins(FRONTEND_URL, process.env.EXTRA_ALLOWED_ORIGINS);
 
+// Hostnames, not URLs: /api/admin compares them with the Host header. A typo would hide the admin API everywhere.
+function parseAdminApiHosts(value: string | undefined): string[] {
+    return (value ?? "")
+        .split(",")
+        .map((host) => host.trim().toLowerCase())
+        .filter(Boolean)
+        .map((host) => {
+            if (!/^[a-z0-9.-]+$/.test(host)) {
+                throw new Error(`ADMIN_API_HOSTS contains an invalid hostname: ${host}`);
+            }
+            return host;
+        });
+}
+
+const ADMIN_API_HOSTS = parseAdminApiHosts(process.env.ADMIN_API_HOSTS);
+
 export const config: BaseConfig = {
     env: NODE_ENV,
     port: PORT,
@@ -68,6 +85,7 @@ export const config: BaseConfig = {
         credentials: true,
     },
     allowedOrigins: ALLOWED_ORIGINS,
+    adminApiHosts: ADMIN_API_HOSTS,
 };
 
 export interface GuestConfig {
