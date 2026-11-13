@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { EventEmitter } from "events";
 import { WebsocketEventHandler } from "../../src/websocket/websocketEventHandler";
 import { ExtendedWebSocket } from "../../src/interfaces/extendedWebsocket";
+import logger from "../../src/utils/logger";
 
 vi.mock("../../src/utils/logger", () => ({
     default: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
@@ -50,6 +51,45 @@ describe("WebsocketEventHandler message handling", () => {
 
         expect(onClose).not.toHaveBeenCalled();
         expect(onPong).not.toHaveBeenCalled();
+    });
+
+    it.each([{ type: "ERROR" }, { type: "ERROR", payload: null }, { type: "SUBSCRIBE", payload: { toString: 1 } }])(
+        "survives the malformed message %j without an unhandled rejection",
+        async (message) => {
+            const unhandled = vi.fn();
+            process.on("unhandledRejection", unhandled);
+            try {
+                expect(() => send(message)).not.toThrow();
+                await new Promise((resolve) => setImmediate(resolve));
+                expect(unhandled).not.toHaveBeenCalled();
+            } finally {
+                process.off("unhandledRejection", unhandled);
+            }
+        }
+    );
+
+    it("logs a failing handler instead of letting it reject", async () => {
+        const failing = new EventEmitter() as unknown as typeof ws;
+        Object.assign(failing, { payload: { uuid: "u1", username: "user" } });
+        const handler = new WebsocketEventHandler(failing);
+        handler.registerCustomEvents();
+        handler.enableMessageEvent();
+        const unhandled = vi.fn();
+        process.on("unhandledRejection", unhandled);
+
+        try {
+            // Without `user` the GET_STATE handler throws while reading its uuid
+            failing.emit("message", Buffer.from(JSON.stringify({ type: "GET_STATE" })));
+            await new Promise((resolve) => setImmediate(resolve));
+
+            expect(unhandled).not.toHaveBeenCalled();
+            expect(logger.error).toHaveBeenCalledWith(
+                'WebSocket handler for "GET_STATE" failed:',
+                expect.any(TypeError)
+            );
+        } finally {
+            process.off("unhandledRejection", unhandled);
+        }
     });
 
     it("closes the connection when the rate limit is exceeded", () => {

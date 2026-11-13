@@ -100,6 +100,24 @@ describe("WebsocketServerEventHandler", () => {
             await vi.waitFor(() => expect(received).toEqual(["early-1", "early-2"]));
         });
 
+        it("survives a socket error while the user is loaded", async () => {
+            let resolveUser!: (u: unknown) => void;
+            mockUserService.getUserByUUID.mockReturnValue(new Promise((r) => (resolveUser = r)) as any);
+            const handler = new WebsocketServerEventHandler(wss as any, mockUserService);
+            const permanent = vi.fn();
+            handler.enableConnectionEvent((ws) => ws.on("error", permanent));
+
+            const ws = createFakeWs();
+            wss.emit("connection", ws, req);
+            expect(() => ws.emit("error", new Error("Max payload size exceeded"))).not.toThrow();
+            expect(permanent).not.toHaveBeenCalled();
+
+            resolveUser(userObj);
+            await vi.waitFor(() => expect(ws.listenerCount("error")).toBe(1));
+            ws.emit("error", new Error("later"));
+            expect(permanent).toHaveBeenCalledOnce();
+        });
+
         it("skips setup when the socket closed while loading the user", async () => {
             const handler = new WebsocketServerEventHandler(wss as any, mockUserService);
             const cb = vi.fn();

@@ -73,8 +73,19 @@ export class WebsocketEventHandler {
         events.forEach(this.registerCustomEvent, this);
     }
 
+    // A handler that throws or rejects must not surface as an unhandled rejection, which ends the process
     private registerCustomEvent(customWebsocketEvent: WebsocketEvent) {
-        this.webSocket.on(customWebsocketEvent.event, customWebsocketEvent.handler.bind(customWebsocketEvent));
+        const { event } = customWebsocketEvent;
+        const handler = customWebsocketEvent.handler as (data: unknown) => void | Promise<void>;
+        const report = (error: unknown) => logger.error(`WebSocket handler for "${event}" failed:`, error);
+
+        this.webSocket.on(event, (data: unknown) => {
+            try {
+                Promise.resolve(handler(data)).catch(report);
+            } catch (error) {
+                report(error);
+            }
+        });
     }
 
     private validateMessage(message: string) {

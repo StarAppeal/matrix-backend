@@ -32,6 +32,9 @@ export class WebsocketServerEventHandler {
                 }
             };
             ws.on("message", bufferMessage);
+            // An "error" event without a listener is thrown; the permanent one is only added by the callback
+            const earlyError = (error: Error) => logger.warn(`WebSocket error while connecting: ${error.message}`);
+            ws.on("error", earlyError);
 
             try {
                 const user = await this.userService.getUserByUUID(request.payload.uuid);
@@ -58,6 +61,7 @@ export class WebsocketServerEventHandler {
 
                 // last: call the callback function, then replay what the client already sent
                 callback(ws, request);
+                if (ws.listenerCount("error") > 1) ws.off("error", earlyError);
                 buffered.forEach(([data, isBinary]) => ws.emit("message", data, isBinary));
             } catch (error) {
                 logger.error("Failed to set up WebSocket connection:", error);
