@@ -11,7 +11,7 @@ import { authenticateJwt } from "./middleware/authenticateJwt";
 import { extractTokenFromCookie } from "./middleware/extractTokenFromCookie";
 import { setAuthCookie } from "./utils/authCookie";
 import { extractBearerToken } from "../utils/bearerToken";
-import { guestDailyLimiter, guestLimiter } from "./middleware/rateLimit";
+import { guestDailyLimiter, guestLimiter, loginFailureLimiter } from "./middleware/rateLimit";
 import { GuestService } from "../services/guestService";
 import {
     AUTH_COOKIE_NAME,
@@ -90,6 +90,7 @@ export class RestAuth {
 
         router.post(
             "/login",
+            loginFailureLimiter,
             validateBody(loginSchema),
             asyncHandler(async (req, res) => {
                 const { username, password, stayLoggedIn } = bodyOf(req, loginSchema);

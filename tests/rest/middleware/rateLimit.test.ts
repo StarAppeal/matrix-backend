@@ -2,7 +2,10 @@ import { describe, it, expect } from "vitest";
 import request from "supertest";
 import express from "express";
 import {
+    apiLimiter,
     authLimiter,
+    loginFailureLimiter,
+    storageWriteLimiter,
     guestDailyLimiter,
     passwordChangeLimiter,
     previewLimiter,
@@ -84,5 +87,51 @@ describe("RateLimit", () => {
 
         const res = await request(app).get("/password-test").set("CF-Connecting-IP", "2001:db8:0:ff::1");
         expect(res.status).toBe(429);
+    });
+
+    it("counts only failed logins against the login failure limit", async () => {
+        const app = express();
+        app.set("trust proxy", 1);
+        app.post("/login", loginFailureLimiter, (req, res) => res.status(req.query.ok ? 200 : 401).send({}));
+        const from = (ip: string, ok: boolean) =>
+            request(app)
+                .post(ok ? "/login?ok=1" : "/login")
+                .set("CF-Connecting-IP", ip);
+
+        for (let i = 0; i < 30; i++) {
+            expect((await from("203.0.113.10", true)).status).toBe(200);
+        }
+        for (let i = 0; i < 10; i++) {
+            expect((await from("203.0.113.10", false)).status).toBe(401);
+        }
+
+        expect((await from("203.0.113.10", true)).status).toBe(429);
+        expect((await from("203.0.113.11", true)).status).toBe(200);
+    });
+
+    it("limits storage writes per client and leaves other clients alone", async () => {
+        const app = express();
+        app.set("trust proxy", 1);
+        app.post("/upload", storageWriteLimiter, (_req, res) => res.status(201).send({}));
+        const from = (ip: string) => request(app).post("/upload").set("CF-Connecting-IP", ip);
+
+        for (let i = 0; i < 60; i++) {
+            await from("203.0.113.20");
+        }
+
+        expect((await from("203.0.113.20")).status).toBe(429);
+        expect((await from("203.0.113.21")).status).toBe(201);
+    });
+
+    it("caps all API requests of one client per minute", async () => {
+        const app = express();
+        app.set("trust proxy", 1);
+        app.get("/any", apiLimiter, (_req, res) => res.status(200).send({}));
+        const from = (ip: string) => request(app).get("/any").set("CF-Connecting-IP", ip);
+
+        await Promise.all(Array.from({ length: 1000 }, () => from("203.0.113.30")));
+
+        expect((await from("203.0.113.30")).status).toBe(429);
+        expect((await from("203.0.113.31")).status).toBe(200);
     });
 });

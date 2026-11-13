@@ -6,6 +6,7 @@ import { badRequest, created, forbidden, notFound, ok, payloadTooLarge } from ".
 import { isKeyOwnedByUser } from "../utils/s3Keys";
 import { isS3NotFoundError } from "../utils/s3Errors";
 import { MAX_IMAGE_BYTES } from "../config/constants";
+import { storageWriteLimiter } from "./middleware/rateLimit";
 
 export const MAX_GUEST_FILES = 5;
 export const MAX_GUEST_IMAGE_BYTES = MAX_IMAGE_BYTES / 2;
@@ -23,6 +24,7 @@ export class RestStorage {
 
         router.post(
             "/upload",
+            storageWriteLimiter,
             upload.single("image"),
             asyncHandler(async (req, res) => {
                 if (!req.file) {
@@ -98,6 +100,7 @@ export class RestStorage {
 
         router.delete(
             /\/files\/(.*)/,
+            storageWriteLimiter,
             asyncHandler(async (req, res) => {
                 const userId = req.payload.uuid;
                 const objectKey = req.params[0];

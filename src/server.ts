@@ -14,6 +14,7 @@ import { PixelFrameEventListener } from "./websocket/listeners/pixelFrameEventLi
 import { RestUser } from "./rest/restUser";
 import { RestAuth } from "./rest/auth";
 import {
+    apiLimiter,
     authLimiter,
     weatherLimiter,
     previewLimiter,
@@ -296,6 +297,9 @@ export class Server {
         const restDevApi = new RestDevApi(pixelService, userService, deviceService);
 
         this.app.get("/api/healthz", (_req, res) => res.status(200).send({ status: "ok" }));
+
+        // After the health check, which Docker probes from inside the container
+        this.app.use("/api", apiLimiter);
 
         // Before /api/auth: logout reads the session cookie too
         this.app.use(requireAllowedOrigin(this.config.allowedOrigins));
