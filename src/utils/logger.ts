@@ -1,6 +1,8 @@
 import winston from "winston";
 import DailyRotateFile from "winston-daily-rotate-file";
 import fs from "fs";
+import path from "path";
+import { enforceLogBudget } from "./logBudget";
 
 const logLevels = {
     error: 0,
@@ -34,12 +36,17 @@ const colorizedFormat = winston.format.combine(
     })
 );
 
+const LOG_DIR = "logs";
 // Stated in the privacy policy: log files older than this are deleted
 const LOG_RETENTION = "14d";
+// maxFiles only limits the age, so without a size limit a flood of log lines would fill the disk
+const MAX_TOTAL_LOG_BYTES = 1024 ** 3;
+
+const openLogFiles = new Set<string>();
 
 function rotatingFile(name: string, level?: string): DailyRotateFile {
     const transport = new DailyRotateFile({
-        dirname: "logs",
+        dirname: LOG_DIR,
         filename: `${name}-%DATE%.log`,
         maxFiles: LOG_RETENTION,
         maxSize: "20m",
@@ -51,6 +58,18 @@ function rotatingFile(name: string, level?: string): DailyRotateFile {
         if (reported) return;
         reported = true;
         console.error(`Cannot write log file "${name}": ${error.message}`);
+    });
+
+    let current: string | undefined;
+    transport.on("new", (file: string) => {
+        if (current) openLogFiles.delete(current);
+        current = path.resolve(file);
+        openLogFiles.add(current);
+        try {
+            enforceLogBudget(LOG_DIR, MAX_TOTAL_LOG_BYTES, openLogFiles);
+        } catch (error) {
+            console.error(`Cannot enforce the log size limit: ${(error as Error).message}`);
+        }
     });
     return transport;
 }
@@ -70,6 +89,6 @@ const logger = winston.createLogger({
     rejectionHandlers: [rotatingFile("rejections")],
 });
 
-fs.mkdirSync("logs", { recursive: true });
+fs.mkdirSync(LOG_DIR, { recursive: true });
 
 export default logger;

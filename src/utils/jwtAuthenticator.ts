@@ -14,7 +14,8 @@ export class JwtAuthenticator {
             const decoded = jwt.verify(token, this.secret, { algorithms: ["HS256"] }) as Partial<DecodedToken>;
             return { ...decoded, tokenVersion: decoded.tokenVersion ?? 0 } as DecodedToken;
         } catch (error) {
-            logger.error("Error while verifying token:", error);
+            // Expected for expired or forged tokens, so one short line without a stack trace
+            logger.warn(`Token rejected: ${error instanceof Error ? error.message : "unknown error"}`);
         }
 
         return null;
