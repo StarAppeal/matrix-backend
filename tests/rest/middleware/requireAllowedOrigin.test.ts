@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { Request, Response, NextFunction } from "express";
-import { requireAllowedOrigin } from "../../../src/rest/middleware/requireAllowedOrigin";
+import { rejectForeignOrigin, requireAllowedOrigin } from "../../../src/rest/middleware/requireAllowedOrigin";
 
 const ALLOWED = "https://app.example.com";
 
@@ -62,5 +62,26 @@ describe("requireAllowedOrigin", () => {
     it.each(["GET", "HEAD", "OPTIONS"])("allows a cookie-authenticated %s from a foreign origin", (method) => {
         const { next } = run({ ...withCookie, method, headers: { origin: "https://evil.example" } });
         expect(next).toHaveBeenCalledOnce();
+    });
+});
+
+describe("rejectForeignOrigin", () => {
+    const runStrict = (headers: Record<string, string>) => {
+        const res = { status: vi.fn().mockReturnThis(), send: vi.fn().mockReturnThis() } as unknown as Response;
+        const next = vi.fn() as NextFunction;
+        rejectForeignOrigin([ALLOWED])({ method: "POST", headers, cookies: {} } as unknown as Request, res, next);
+        return { res, next };
+    };
+
+    it.each(["https://evil.example", "null"])("rejects the origin %s without any cookie", (origin) => {
+        const { res, next } = runStrict({ origin });
+
+        expect(next).not.toHaveBeenCalled();
+        expect(res.status).toHaveBeenCalledWith(403);
+    });
+
+    it("allows the configured origin and requests without an Origin header", () => {
+        expect(runStrict({ origin: ALLOWED }).next).toHaveBeenCalledOnce();
+        expect(runStrict({}).next).toHaveBeenCalledOnce();
     });
 });

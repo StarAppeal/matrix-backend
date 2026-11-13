@@ -309,6 +309,22 @@ describe("Server Class Integration Tests", () => {
             expect(response.body.data.code).toBe("ORIGIN_NOT_ALLOWED");
         });
 
+        it.each(["/api/auth/guest", "/api/auth/login", "/API/Auth/Guest/"])(
+            "should reject %s from a foreign origin even without a cookie",
+            async (path) => {
+                const response = await request(app).post(path).set("Origin", "https://evil.example").expect(403);
+                expect(response.body.data.code).toBe("ORIGIN_NOT_ALLOWED");
+            }
+        );
+
+        it("should let session-starting POSTs through from the frontend origin and without an Origin", async () => {
+            const sameOrigin = await request(app).post("/api/auth/login").set("Origin", "http://test-origin.com");
+            const noOrigin = await request(app).post("/api/auth/login");
+
+            expect(sameOrigin.status).not.toBe(403);
+            expect(noOrigin.status).not.toBe(403);
+        });
+
         it("should pass cookie-authenticated POSTs from the frontend origin on to authentication", async () => {
             await request(app)
                 .post("/api/devices/some-id/wifi-reset")

@@ -21,7 +21,7 @@ import {
     devApiIpLimiter,
 } from "./rest/middleware/rateLimit";
 import { extractTokenFromCookie } from "./rest/middleware/extractTokenFromCookie";
-import { requireAllowedOrigin } from "./rest/middleware/requireAllowedOrigin";
+import { rejectForeignOrigin, requireAllowedOrigin } from "./rest/middleware/requireAllowedOrigin";
 import { JwtAuthenticator } from "./utils/jwtAuthenticator";
 import { authenticateJwt } from "./rest/middleware/authenticateJwt";
 import { watchUserChanges } from "./db/models/userWatch";
@@ -296,6 +296,8 @@ export class Server {
 
         // Before /api/auth: logout reads the session cookie too
         this.app.use(requireAllowedOrigin(this.config.allowedOrigins));
+        // Both set the session cookie, so a form on a foreign page could swap the visitor's session
+        this.app.post(["/api/auth/login", "/api/auth/guest"], rejectForeignOrigin(this.config.allowedOrigins));
         this.app.use("/api/auth", authLimiter, restAuth.createRouter());
         this.app.use("/api/device", devicePairingLimiter, restDevice.createRouter());
         // Before extractTokenFromCookie: the developer API must not accept the session cookie
