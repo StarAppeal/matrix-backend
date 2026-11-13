@@ -265,7 +265,9 @@ export class RestAdmin {
         router.get(
             "/websocket/clients",
             asyncHandler(async (_req, res) => {
-                const clients = Array.from(this.webSocketServer.getConnectedClients()).map((c) => c.payload);
+                const clients = Array.from(this.webSocketServer.getConnectedClients()).map(
+                    ({ payload: { deviceTokenHash: _deviceTokenHash, ...payload } }) => payload
+                );
                 return ok(res, { clients });
             })
         );

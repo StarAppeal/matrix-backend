@@ -121,7 +121,10 @@ describe("RestAdmin User Routes", () => {
         mockPasswordUtils.validatePassword.mockReturnValue({ valid: true });
         mockPasswordUtils.hashPassword.mockResolvedValue("hashed");
 
-        const connectedClients = new Set([{ payload: { uuid: "uuid-a" } }, { payload: { uuid: "uuid-b" } }]);
+        const connectedClients = new Set([
+            { payload: { uuid: "uuid-a" } },
+            { payload: { uuid: "uuid-b", deviceId: "dev-1", deviceTokenHash: "hash-of-the-device-token" } },
+        ]);
         const mockWsServer = { getConnectedClients: vi.fn().mockReturnValue(connectedClients) };
 
         const restAdmin = new RestAdmin(
@@ -366,9 +369,11 @@ describe("RestAdmin User Routes", () => {
     });
 
     describe("GET /websocket/clients", () => {
-        it("lists the token payloads of connected clients", async () => {
+        it("lists the token payloads of connected clients without the device token hash", async () => {
             const response = await request(app).get("/api/admin/websocket/clients").expect(200);
-            expect(response.body.data).toEqual({ clients: [{ uuid: "uuid-a" }, { uuid: "uuid-b" }] });
+            expect(response.body.data).toEqual({
+                clients: [{ uuid: "uuid-a" }, { uuid: "uuid-b", deviceId: "dev-1" }],
+            });
         });
     });
 });
