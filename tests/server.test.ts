@@ -256,6 +256,8 @@ describe("Server Class Integration Tests", () => {
             const response = await request(app).get("/api/healthz").expect(200);
             expect(response.headers["x-frame-options"]).toBe("DENY");
             expect(response.headers["referrer-policy"]).toBe("no-referrer");
+            expect(response.headers["strict-transport-security"]).toBe("max-age=31536000");
+            expect(response.headers["x-powered-by"]).toBeUndefined();
         });
 
         it("should apply the auth rate limiter to an auth route", async () => {

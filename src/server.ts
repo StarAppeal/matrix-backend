@@ -249,6 +249,7 @@ export class Server {
 
     private _setupMiddleware(): void {
         this.app.set("trust proxy", 1);
+        this.app.disable("x-powered-by");
         this.app.use(cookieParser());
         const appCors = { origin: this.config.cors.origin, credentials: this.config.cors.credentials };
         this.app.use(
@@ -341,6 +342,8 @@ export class Server {
             "X-Frame-Options": "DENY",
             "Referrer-Policy": "no-referrer",
             "Permissions-Policy": "geolocation=()",
+            // Browsers ignore it over plain HTTP, so it is harmless in local development
+            "Strict-Transport-Security": "max-age=31536000",
         });
         next();
     }
