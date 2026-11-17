@@ -5,6 +5,7 @@ A small, key-authenticated HTTP API for driving your own 64×64 LED matrix from 
 - **Base URL:** `https://<your-host>/api/v1` (local dev stack: `http://localhost:8080/api/v1`)
 - **Auth:** `Authorization: Bearer lmx_...` (API key, see below). The session cookie of the web app is **not** accepted here.
 - **CORS:** open (`Access-Control-Allow-Origin: *`, no credentials), so browser scripts on any origin can call it.
+- **OpenAPI:** [`openapi.yaml`](openapi.yaml), served without a key at `GET /api/v1/openapi.yaml` (load it into Swagger Editor, Postman or a client generator).
 - **Implementation:** `src/rest/restDevApi.ts`, key handling in `src/rest/restApiKeys.ts` and `src/services/db/apiKeyService.ts`.
 
 ## Quick start
@@ -193,4 +194,4 @@ Exceeding a limit returns `429` with `code: "TOO_MANY_REQUESTS"`. Standard `Rate
 - Protect write routes with `requireApiScope(...)`. New scopes go into `API_SCOPES` in `src/db/models/apiKey.ts`.
 - Validate input with `defineSchema` + `validateBody`/`validateQuery` like the existing routes.
 - Tests live in `tests/rest/restDevApi.test.ts` and `tests/rest/restApiKeys.test.ts`.
-- Update this file.
+- Update this file and `openapi.yaml`; `tests/docs/openapi.test.ts` fails when a route or an enum is missing from the spec. Lint it with `bunx @redocly/cli lint docs/openapi.yaml`.

@@ -12,8 +12,8 @@ import { appEventBus, COMMAND_SEND_STATE } from "../utils/eventBus";
 import { MATRIX_HEIGHT, MATRIX_WIDTH, PIXEL_FRAME_BYTES } from "../config/constants";
 import logger from "../utils/logger";
 
-const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
-const MAX_TEXT_LENGTH = 1000;
+export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+export const MAX_TEXT_LENGTH = 1000;
 const PIXEL_COUNT = MATRIX_WIDTH * MATRIX_HEIGHT;
 
 const imageQuerySchema = defineSchema({
