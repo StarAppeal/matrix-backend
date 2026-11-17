@@ -2,7 +2,7 @@ import express from "express";
 import crypto from "crypto";
 import { asyncHandler } from "./middleware/asyncHandler";
 import { bodyOf, defineSchema, v, validateBody, validateParams } from "./middleware/validate";
-import { badRequest, conflict, created, notFound, ok } from "./utils/responses";
+import { badRequest, conflict, created, internalError, notFound, ok } from "./utils/responses";
 import { isAdmin } from "./middleware/isAdmin";
 import { UserService } from "../services/db/UserService";
 import { ExtendedWebSocketServer } from "../websocket/server";
@@ -12,8 +12,9 @@ import { createAccount } from "../services/accountService";
 import { IUser } from "../db/models/user";
 import { toTokenPayload } from "../utils/tokenPayload";
 import { TamagotchiService } from "../services/db/tamagotchiService";
+import { AccountDeletionService } from "../services/accountDeletion";
 import { auditLog } from "./middleware/auditLog";
-import { MAX_USERNAME_LENGTH, MONTH_IN_MS } from "../config/constants";
+import { MAX_LASTFM_USERNAME_LENGTH, MAX_TIMEZONE_LENGTH, MAX_USERNAME_LENGTH, MONTH_IN_MS } from "../config/constants";
 
 function generateRandomPassword(length = 12): string {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$%&";
@@ -23,19 +24,28 @@ function generateRandomPassword(length = 12): string {
 }
 
 const createUserSchema = defineSchema({
-    username: { required: true, validator: v.isString({ nonEmpty: true, min: 3, max: MAX_USERNAME_LENGTH }) },
+    username: {
+        required: true,
+        validator: v.isString({ nonEmpty: true, min: 3, max: MAX_USERNAME_LENGTH, singleLine: true }),
+    },
     password: { required: true, validator: v.isString({ nonEmpty: true }) },
-    timezone: { required: true, validator: v.isString({ nonEmpty: true }) },
+    timezone: { required: true, validator: v.isString({ nonEmpty: true, max: MAX_TIMEZONE_LENGTH }) },
     location: { required: true, validator: v.isLocation() },
     isAdmin: { required: false, validator: v.isBoolean() },
     isVisible: { required: false, validator: v.isBoolean() },
 });
 
 const updateUserSchema = defineSchema({
-    name: { required: false, validator: v.isString({ nonEmpty: true, min: 3, max: MAX_USERNAME_LENGTH }) },
-    timezone: { required: false, validator: v.isString({ nonEmpty: true }) },
+    name: {
+        required: false,
+        validator: v.isString({ nonEmpty: true, min: 3, max: MAX_USERNAME_LENGTH, singleLine: true }),
+    },
+    timezone: { required: false, validator: v.isString({ nonEmpty: true, max: MAX_TIMEZONE_LENGTH }) },
     location: { required: false, validator: v.isLocation() },
-    lastFmUsername: { required: false, validator: v.isString({ nonEmpty: true }) },
+    lastFmUsername: {
+        required: false,
+        validator: v.isString({ nonEmpty: true, max: MAX_LASTFM_USERNAME_LENGTH, singleLine: true }),
+    },
 });
 
 const updateConfigSchema = defineSchema({
@@ -55,7 +65,8 @@ export class RestAdmin {
         private readonly userService: UserService,
         private readonly jwtAuthenticator: JwtAuthenticator,
         private readonly tamagotchiService: TamagotchiService,
-        private readonly webSocketServer: ExtendedWebSocketServer
+        private readonly webSocketServer: ExtendedWebSocketServer,
+        private readonly accountDeletion: Pick<AccountDeletionService, "hardDeleteUser">
     ) {}
 
     public createRouter() {
@@ -237,10 +248,26 @@ export class RestAdmin {
             })
         );
 
+        // Only soft-deleted users, so a slip in the dashboard can't wipe an active account
+        router.post(
+            "/users/:id/purge",
+            validateParams({ id: { required: true, validator: v.isObjectId() } }),
+            asyncHandler(async (req, res) => {
+                const user = await this.userService.getDeletedUserById(req.params.id);
+                if (!user) return notFound(res, "Deleted user not found");
+
+                const purged = await this.accountDeletion.hardDeleteUser(user.uuid);
+                if (!purged) return internalError(res, "Some files could not be deleted, try again");
+                return ok(res, { uuid: user.uuid });
+            })
+        );
+
         router.get(
             "/websocket/clients",
             asyncHandler(async (_req, res) => {
-                const clients = Array.from(this.webSocketServer.getConnectedClients()).map((c) => c.payload);
+                const clients = Array.from(this.webSocketServer.getConnectedClients()).map(
+                    ({ payload: { deviceTokenHash: _deviceTokenHash, ...payload } }) => payload
+                );
                 return ok(res, { clients });
             })
         );

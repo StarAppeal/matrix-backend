@@ -131,8 +131,44 @@ describe("WebSocket Custom Event Handlers", () => {
             const errorData = { message: "Client-Side Error", traceback: "Component > render > error" };
             await event.handler(errorData);
 
-            expect(logger.warn).toHaveBeenCalledWith("Error message received", errorData.message);
-            expect(logger.warn).toHaveBeenCalledWith("Traceback", errorData.traceback);
+            expect(logger.warn).toHaveBeenCalledWith("Error message received: Client-Side Error");
+            expect(logger.warn).toHaveBeenCalledWith("Traceback: Component > render > error");
+        });
+
+        it.each([undefined, null, 42, "text", [], { message: { toString: 1 } }])(
+            "should not throw for the payload %j",
+            async (payload) => {
+                const event = new ErrorEvent(createMockWebSocket());
+                await expect(event.handler(payload)).resolves.toBeUndefined();
+            }
+        );
+
+        it("should shorten oversized messages before logging them", async () => {
+            const event = new ErrorEvent(createMockWebSocket());
+            await event.handler({ message: "x".repeat(60_000), traceback: "y".repeat(60_000) });
+
+            const logged = vi.mocked(logger.warn).mock.calls.map(([line]) => String(line));
+            expect(logged).toHaveLength(2);
+            expect(logged.every((line) => line.length < 2100)).toBe(true);
+        });
+    });
+
+    describe.each([
+        ["SubscribeEvent", SubscribeEvent],
+        ["UnsubscribeEvent", UnsubscribeEvent],
+    ])("%s with a malformed topic", (_name, Event) => {
+        it.each([undefined, null, 7, { toString: 1, valueOf: 1 }, ["music"]])("should ignore %j", async (topic) => {
+            const event = new Event(createMockWebSocket());
+            await expect(event.handler(topic)).resolves.toBeUndefined();
+            expect(appEventBus.emit).not.toHaveBeenCalled();
+        });
+
+        it("should not log an oversized topic in full", async () => {
+            const event = new Event(createMockWebSocket());
+            await event.handler("t".repeat(60_000));
+
+            const logged = vi.mocked(logger.info).mock.calls.map(([line]) => String(line));
+            expect(logged.every((line) => line.length < 300)).toBe(true);
         });
     });
 });

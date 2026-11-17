@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from "vitest";
 import request from "supertest";
 import { Server } from "../src/server";
 import { ExtendedWebSocketServer } from "../src/websocket/server";
@@ -107,6 +107,7 @@ const mockServerConfig = {
         credentials: true,
     },
     allowedOrigins: ["http://test-origin.com"],
+    adminApiHosts: [] as string[],
 };
 
 describe("Server Class Integration Tests", () => {
@@ -255,6 +256,8 @@ describe("Server Class Integration Tests", () => {
             const response = await request(app).get("/api/healthz").expect(200);
             expect(response.headers["x-frame-options"]).toBe("DENY");
             expect(response.headers["referrer-policy"]).toBe("no-referrer");
+            expect(response.headers["strict-transport-security"]).toBe("max-age=31536000");
+            expect(response.headers["x-powered-by"]).toBeUndefined();
         });
 
         it("should apply the auth rate limiter to an auth route", async () => {
@@ -309,6 +312,22 @@ describe("Server Class Integration Tests", () => {
             expect(response.body.data.code).toBe("ORIGIN_NOT_ALLOWED");
         });
 
+        it.each(["/api/auth/guest", "/api/auth/login", "/API/Auth/Guest/"])(
+            "should reject %s from a foreign origin even without a cookie",
+            async (path) => {
+                const response = await request(app).post(path).set("Origin", "https://evil.example").expect(403);
+                expect(response.body.data.code).toBe("ORIGIN_NOT_ALLOWED");
+            }
+        );
+
+        it("should let session-starting POSTs through from the frontend origin and without an Origin", async () => {
+            const sameOrigin = await request(app).post("/api/auth/login").set("Origin", "http://test-origin.com");
+            const noOrigin = await request(app).post("/api/auth/login");
+
+            expect(sameOrigin.status).not.toBe(403);
+            expect(noOrigin.status).not.toBe(403);
+        });
+
         it("should pass cookie-authenticated POSTs from the frontend origin on to authentication", async () => {
             await request(app)
                 .post("/api/devices/some-id/wifi-reset")
@@ -320,6 +339,28 @@ describe("Server Class Integration Tests", () => {
         it("should return a 404 for an unknown route", async () => {
             const response = await request(app).get("/api/this-route-does-not-exist").expect(404);
             expect(response.body).toEqual({ ok: false, data: { message: "Not Found" } });
+        });
+    });
+
+    describe("Admin API host restriction", () => {
+        beforeAll(() => {
+            mockServerConfig.adminApiHosts.push("admin.test");
+        });
+
+        afterAll(() => {
+            mockServerConfig.adminApiHosts.length = 0;
+        });
+
+        it("should answer 404 under another host, before authentication", async () => {
+            await request(app).get("/api/admin/stats").set("Host", "app.test").expect(404);
+        });
+
+        it("should pass requests under the admin host on to authentication", async () => {
+            await request(app).get("/api/admin/stats").set("Host", "admin.test").expect(401);
+        });
+
+        it("should leave the other routes reachable under every host", async () => {
+            await request(app).get("/api/user/me").set("Host", "app.test").expect(401);
         });
     });
 

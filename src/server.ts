@@ -14,6 +14,7 @@ import { PixelFrameEventListener } from "./websocket/listeners/pixelFrameEventLi
 import { RestUser } from "./rest/restUser";
 import { RestAuth } from "./rest/auth";
 import {
+    apiLimiter,
     authLimiter,
     weatherLimiter,
     previewLimiter,
@@ -21,7 +22,8 @@ import {
     devApiIpLimiter,
 } from "./rest/middleware/rateLimit";
 import { extractTokenFromCookie } from "./rest/middleware/extractTokenFromCookie";
-import { requireAllowedOrigin } from "./rest/middleware/requireAllowedOrigin";
+import { rejectForeignOrigin, requireAllowedOrigin } from "./rest/middleware/requireAllowedOrigin";
+import { requireHost } from "./rest/middleware/requireHost";
 import { JwtAuthenticator } from "./utils/jwtAuthenticator";
 import { authenticateJwt } from "./rest/middleware/authenticateJwt";
 import { watchUserChanges } from "./db/models/userWatch";
@@ -57,7 +59,7 @@ import { RestDevApi } from "./rest/restDevApi";
 import { authenticateApiKey } from "./rest/middleware/authenticateApiKey";
 import { GuestService } from "./services/guestService";
 import { AccountDeletionService } from "./services/accountDeletion";
-import { GuestCleanupJob } from "./services/guestCleanupJob";
+import { AccountCleanupJob } from "./services/accountCleanupJob";
 
 interface ServerDependencies {
     userService: UserService;
@@ -74,6 +76,7 @@ interface ServerDependencies {
     pixelService: PixelService;
     apiKeyService: ApiKeyService;
     guestService?: GuestService;
+    registrationEnabled?: boolean;
 }
 
 interface ServerConfig {
@@ -84,6 +87,8 @@ interface ServerConfig {
         credentials: boolean;
     };
     allowedOrigins: string[];
+    /** Hostnames /api/admin answers under; empty or missing means all. */
+    adminApiHosts?: string[];
 }
 
 const HTTP_CLOSE_TIMEOUT_MS = 5000;
@@ -102,7 +107,7 @@ export class Server {
     private deviceWatch: { close: () => Promise<void> } | null = null;
     private webSocketServer: ExtendedWebSocketServer | null = null;
     private eventListeners: Disposable[] = [];
-    private guestCleanupJob: GuestCleanupJob | null = null;
+    private accountCleanupJob: AccountCleanupJob | null = null;
 
     constructor(
         private readonly config: ServerConfig,
@@ -143,8 +148,20 @@ export class Server {
         this.httpServer = httpServer;
         this.webSocketServer = webSocketServer;
 
+        const accountDeletion = new AccountDeletionService({
+            userService,
+            deviceService,
+            apiKeyService,
+            pixelService,
+            tamagotchiService,
+            s3Service,
+            musicPollingService,
+            tamagotchiPollingService,
+            webSocketServer,
+        });
+
         this._setupMiddleware();
-        this._setupRoutes(webSocketServer);
+        this._setupRoutes(webSocketServer, accountDeletion);
         this._setupErrorHandling();
 
         this.eventListeners = [
@@ -165,20 +182,9 @@ export class Server {
             logger.info(`Server started and listening on port ${this.config.port}`);
         });
 
-        const accountDeletion = new AccountDeletionService({
-            userService,
-            deviceService,
-            apiKeyService,
-            pixelService,
-            tamagotchiService,
-            s3Service,
-            musicPollingService,
-            tamagotchiPollingService,
-            webSocketServer,
-        });
         // Runs even with guest access disabled, so guests from before the switch still get removed
-        this.guestCleanupJob = new GuestCleanupJob(userService, accountDeletion);
-        this.guestCleanupJob.start();
+        this.accountCleanupJob = new AccountCleanupJob(userService, accountDeletion);
+        this.accountCleanupJob.start();
 
         this._setupGracefulShutdown();
 
@@ -204,7 +210,7 @@ export class Server {
         await step("websocket", () => this.webSocketServer?.closeServer());
         await step("http", () => this._closeHttpServer());
         await step("event listeners", () => this._disposeEventListeners());
-        await step("guest cleanup", () => this.guestCleanupJob?.stop());
+        await step("account cleanup", () => this.accountCleanupJob?.stop());
         await step("music polling", () => musicPollingService.stopAll());
         await step("weather polling", () => weatherPollingService.stopAll());
         await step("tamagotchi polling", () => tamagotchiPollingService.stopAll());
@@ -243,6 +249,7 @@ export class Server {
 
     private _setupMiddleware(): void {
         this.app.set("trust proxy", 1);
+        this.app.disable("x-powered-by");
         this.app.use(cookieParser());
         const appCors = { origin: this.config.cors.origin, credentials: this.config.cors.credentials };
         this.app.use(
@@ -254,7 +261,7 @@ export class Server {
         this.app.use(express.json({ limit: "2mb" }));
     }
 
-    private _setupRoutes(webSocketServer: ExtendedWebSocketServer): void {
+    private _setupRoutes(webSocketServer: ExtendedWebSocketServer, accountDeletion: AccountDeletionService): void {
         const {
             userService,
             jwtAuthenticator,
@@ -267,15 +274,22 @@ export class Server {
             pixelService,
             apiKeyService,
             guestService,
+            registrationEnabled,
         } = this.dependencies;
         const _authenticateJwt = authenticateJwt(jwtAuthenticator, userService);
 
-        const restAuth = new RestAuth(userService, jwtAuthenticator, guestService);
+        const restAuth = new RestAuth(userService, jwtAuthenticator, guestService, registrationEnabled);
         const restUser = new RestUser(userService, lastFmApiService, owmApiService, jwtAuthenticator);
         const storage = new RestStorage(s3Service);
         const restLocation = new RestLocation(owmApiService);
         const restTamagotchi = new RestTamagotchi(tamagotchiService);
-        const restAdmin = new RestAdmin(userService, jwtAuthenticator, tamagotchiService, webSocketServer);
+        const restAdmin = new RestAdmin(
+            userService,
+            jwtAuthenticator,
+            tamagotchiService,
+            webSocketServer,
+            accountDeletion
+        );
         const restPreview = new RestPreview(s3Service, imageServiceFactory);
         const restDevice = new RestDevice(deviceService);
         const restDevices = new RestDevices(deviceService);
@@ -285,8 +299,13 @@ export class Server {
 
         this.app.get("/api/healthz", (_req, res) => res.status(200).send({ status: "ok" }));
 
+        // After the health check, which Docker probes from inside the container
+        this.app.use("/api", apiLimiter);
+
         // Before /api/auth: logout reads the session cookie too
         this.app.use(requireAllowedOrigin(this.config.allowedOrigins));
+        // Both set the session cookie, so a form on a foreign page could swap the visitor's session
+        this.app.post(["/api/auth/login", "/api/auth/guest"], rejectForeignOrigin(this.config.allowedOrigins));
         this.app.use("/api/auth", authLimiter, restAuth.createRouter());
         this.app.use("/api/device", devicePairingLimiter, restDevice.createRouter());
         // Before extractTokenFromCookie: the developer API must not accept the session cookie
@@ -302,7 +321,12 @@ export class Server {
         this.app.use("/api/storage", _authenticateJwt, storage.createRouter());
         this.app.use("/api/location", _authenticateJwt, weatherLimiter, restLocation.createRouter());
         this.app.use("/api/tamagotchi", _authenticateJwt, restTamagotchi.createRouter());
-        this.app.use("/api/admin", _authenticateJwt, restAdmin.createRouter());
+        this.app.use(
+            "/api/admin",
+            requireHost(this.config.adminApiHosts ?? []),
+            _authenticateJwt,
+            restAdmin.createRouter()
+        );
         this.app.use("/api/preview", _authenticateJwt, previewLimiter, restPreview.createRouter());
         this.app.use("/api/devices", _authenticateJwt, restDevices.createRouter());
         this.app.use("/api/pixel", _authenticateJwt, restPixel.createRouter());
@@ -318,6 +342,8 @@ export class Server {
             "X-Frame-Options": "DENY",
             "Referrer-Policy": "no-referrer",
             "Permissions-Policy": "geolocation=()",
+            // Browsers ignore it over plain HTTP, so it is harmless in local development
+            "Strict-Transport-Security": "max-age=31536000",
         });
         next();
     }

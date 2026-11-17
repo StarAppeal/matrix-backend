@@ -43,7 +43,7 @@ export const createMockUserService = () => ({
     setMatrixModeByUUID: vi.fn(),
     countActiveGuests: vi.fn(),
     expireGuest: vi.fn(),
-    findExpiredGuestUuids: vi.fn().mockResolvedValue([]),
+    findAccountsToPurge: vi.fn().mockResolvedValue([]),
     deleteUserByUUID: vi.fn(),
 });
 

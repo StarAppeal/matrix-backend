@@ -231,20 +231,30 @@ describe("UserService", () => {
     });
 
     describe("guest queries", () => {
-        it("finds expired guests, skipping the excluded ones", async () => {
-            const exec = vi.fn().mockResolvedValue([{ uuid: "g1" }, { uuid: "g2" }]);
+        it("finds expired guests and long soft-deleted accounts, skipping the excluded ones", async () => {
+            const exec = vi.fn().mockResolvedValue([{ uuid: "g1" }, { uuid: "u2" }]);
             const lean = vi.fn().mockReturnValue({ exec });
             const limit = vi.fn().mockReturnValue({ lean });
             const select = vi.fn().mockReturnValue({ limit });
             mockedUserModel.find.mockReturnValue({ select } as any);
+            const deletedBefore = new Date("2026-10-10T00:00:00Z");
 
-            await expect(userService.findExpiredGuestUuids(50, ["g0"])).resolves.toEqual(["g1", "g2"]);
+            await expect(userService.findAccountsToPurge(deletedBefore, 50, ["g0"])).resolves.toEqual(["g1", "u2"]);
             expect(mockedUserModel.find).toHaveBeenCalledWith({
-                "config.isGuest": true,
-                guestExpiresAt: { $lte: expect.any(Date) },
+                $or: [
+                    { "config.isGuest": true, guestExpiresAt: { $lte: expect.any(Date) } },
+                    { isDeleted: true, deletedAt: { $lte: deletedBefore } },
+                ],
                 uuid: { $nin: ["g0"] },
             });
             expect(limit).toHaveBeenCalledWith(50);
+        });
+
+        it("looks up only soft-deleted users for purging", async () => {
+            mockedUserModel.findOne.mockReturnValue(createMockMongooseQuery({ uuid: "u1" }) as any);
+
+            await expect(userService.getDeletedUserById("id1")).resolves.toEqual({ uuid: "u1" });
+            expect(mockedUserModel.findOne).toHaveBeenCalledWith({ _id: "id1", isDeleted: true });
         });
 
         it("lets an active guest expire now and leaves other users alone", async () => {

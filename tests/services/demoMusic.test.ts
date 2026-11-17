@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import sharp from "sharp";
 import {
     DEMO_LASTFM_USER,
     DEMO_TRACK_DURATION_MS,
     DEMO_TRACKS,
+    demoCoverFor,
     demoTrackAt,
     isDemoMusicUser,
 } from "../../src/services/demoMusic";
@@ -18,14 +20,27 @@ describe("demo music rotation", () => {
         expect(demoTrackAt(start + DEMO_TRACK_DURATION_MS * DEMO_TRACKS.length)).toEqual(demoTrackAt(start));
     });
 
-    it("has a title, artist and https cover for every track", () => {
+    it("has a unique title and an artist, and no external cover, for every track", () => {
         for (const track of DEMO_TRACKS) {
             expect(track.title && track.artist).toBeTruthy();
-            expect(track.imageUrl).toMatch(
-                /^https:\/\/lastfm-img\.freetls\.fastly\.net\/i\/u\/300x300\/[0-9a-f]{32}\.(png|jpg)$/
-            );
+            expect(track).not.toHaveProperty("imageUrl");
         }
         expect(new Set(DEMO_TRACKS.map((t) => t.title)).size).toBe(DEMO_TRACKS.length);
+    });
+
+    it("generates a distinct 64x64 cover for every track", async () => {
+        const covers = await Promise.all(DEMO_TRACKS.map((track) => demoCoverFor({ isPlaying: true, ...track })));
+
+        for (const cover of covers) {
+            const { format, width, height } = await sharp(cover!).metadata();
+            expect({ format, width, height }).toEqual({ format: "png", width: 64, height: 64 });
+        }
+        expect(new Set(covers.map((cover) => cover!.toString("base64"))).size).toBe(DEMO_TRACKS.length);
+    });
+
+    it("has no generated cover for other tracks", () => {
+        expect(demoCoverFor({ isPlaying: true, artist: "Someone", title: "Else" })).toBeNull();
+        expect(demoCoverFor({ isPlaying: false })).toBeNull();
     });
 
     it("recognizes the demo user case-insensitively", () => {

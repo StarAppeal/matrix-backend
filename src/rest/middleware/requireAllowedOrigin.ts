@@ -20,3 +20,18 @@ export function requireAllowedOrigin(allowedOrigins: string[]) {
         return forbidden(res, "Origin not allowed", undefined, "ORIGIN_NOT_ALLOWED");
     };
 }
+
+/** For routes that start a session: a foreign page must not trigger them, whether a cookie exists or not. */
+export function rejectForeignOrigin(allowedOrigins: string[]) {
+    const allowed = new Set(allowedOrigins);
+
+    return (req: Request, res: Response, next: NextFunction) => {
+        const origin = req.headers.origin;
+
+        if (!origin || allowed.has(origin)) {
+            return next();
+        }
+
+        return forbidden(res, "Origin not allowed", undefined, "ORIGIN_NOT_ALLOWED");
+    };
+}

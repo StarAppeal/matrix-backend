@@ -43,7 +43,7 @@ describe("RestAuth", () => {
         mockJwtAuthenticator = createMockJwtAuthenticator();
         vi.mocked(JwtAuthenticator).mockImplementation(() => mockJwtAuthenticator);
 
-        const restAuth = new RestAuth(mockUserService, mockJwtAuthenticator);
+        const restAuth = new RestAuth(mockUserService, mockJwtAuthenticator, undefined, true);
         app = createPublicTestApp(restAuth.createRouter(), "/auth");
 
         process.env.SECRET_KEY = "test-secret-key";
@@ -65,6 +65,18 @@ describe("RestAuth", () => {
                 lon: 13.405,
             },
         };
+
+        it("answers 404 and creates nothing while registration is closed", async () => {
+            const closedApp = createPublicTestApp(
+                new RestAuth(mockUserService, mockJwtAuthenticator).createRouter(),
+                "/auth"
+            );
+
+            await request(closedApp).post("/auth/register").send(validRegistrationData).expect(404);
+            await request(closedApp).post("/auth/register").send({}).expect(404);
+
+            expect(mockUserService.createUser).not.toHaveBeenCalled();
+        });
 
         it("should register a new user successfully", async () => {
             const mockUUID = "test-uuid-123";

@@ -62,7 +62,8 @@ describe("JwtAuthenticator", () => {
 
         const res = auth.verifyToken("broken.token");
         expect(res).toBeNull();
-        expect(logger.error).toHaveBeenCalled();
+        expect(logger.warn).toHaveBeenCalledWith("Token rejected: invalid");
+        expect(logger.error).not.toHaveBeenCalled();
     });
 
     it("generateToken signs payload with secret", () => {

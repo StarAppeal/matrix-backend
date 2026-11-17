@@ -3,6 +3,7 @@ import { appEventBus, MUSIC_STATE_UPDATED_EVENT } from "../../../src/utils/event
 import { MusicEventListener } from "../../../src/websocket/listeners/musicEventListener";
 import { ExtendedWebSocketServer } from "../../../src/websocket/server";
 import { ImageServiceFactory, TargetMode } from "../../../src/services/imageService";
+import { DEMO_TRACKS } from "../../../src/services/demoMusic";
 
 const eventBusListeners = new Map<string, (...args: any[]) => void>();
 
@@ -36,6 +37,7 @@ describe("MusicEventListener", () => {
 
         mockImageServiceFactory = {
             fromUrl: vi.fn().mockResolvedValue(mockImageService),
+            fromBuffer: vi.fn().mockReturnValue(mockImageService),
         } as unknown as Mocked<ImageServiceFactory>;
 
         new MusicEventListener(mockWss, mockImageServiceFactory).register();
@@ -81,6 +83,22 @@ describe("MusicEventListener", () => {
         expect(mockWss.sendPayload).toHaveBeenCalledWith("user-1", "MUSIC_UPDATE", fakeState, undefined);
         expect(mockImageServiceFactory.fromUrl).toHaveBeenCalledWith("http://cover.jpg");
         expect(mockImageService.toMatrixBinaryFrame).toHaveBeenCalledWith(TargetMode.MusicMode, 64, 64);
+        expect(mockWss.sendBinary).toHaveBeenCalledWith("user-1", fakeBinary, undefined);
+    });
+
+    it("sends the generated cover for a demo track without fetching anything", async () => {
+        mockWss.sendPayload.mockReturnValue(true);
+        const fakeBinary = Buffer.from([1, 2, 3]);
+        mockImageService.toMatrixBinaryFrame.mockResolvedValue(fakeBinary);
+
+        const musicHandler = eventBusListeners.get(MUSIC_STATE_UPDATED_EVENT);
+        await musicHandler!({ uuid: "user-1", state: { isPlaying: true, ...DEMO_TRACKS[0] } });
+
+        expect(mockImageServiceFactory.fromUrl).not.toHaveBeenCalled();
+        expect(mockImageServiceFactory.fromBuffer).toHaveBeenCalledWith(
+            expect.any(Buffer),
+            `demo-cover:${DEMO_TRACKS[0].artist}:${DEMO_TRACKS[0].title}`
+        );
         expect(mockWss.sendBinary).toHaveBeenCalledWith("user-1", fakeBinary, undefined);
     });
 

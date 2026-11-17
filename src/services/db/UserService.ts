@@ -162,6 +162,10 @@ export class UserService {
         ).exec();
     }
 
+    public async getDeletedUserById(id: string): Promise<IUser | null> {
+        return await UserModel.findOne({ _id: id, isDeleted: true }).exec();
+    }
+
     public async restoreUser(id: string): Promise<IUser | null> {
         return await translateDuplicateName(() =>
             UserModel.findByIdAndUpdate(
@@ -178,17 +182,24 @@ export class UserService {
         return result.deletedCount > 0;
     }
 
-    public async findExpiredGuestUuids(limit: number, excludeUuids: string[] = []): Promise<string[]> {
-        const guests = await UserModel.find({
-            "config.isGuest": true,
-            guestExpiresAt: { $lte: new Date() },
+    /** Expired guests and accounts soft-deleted at or before `deletedBefore`. */
+    public async findAccountsToPurge(
+        deletedBefore: Date,
+        limit: number,
+        excludeUuids: string[] = []
+    ): Promise<string[]> {
+        const users = await UserModel.find({
+            $or: [
+                { "config.isGuest": true, guestExpiresAt: { $lte: new Date() } },
+                { isDeleted: true, deletedAt: { $lte: deletedBefore } },
+            ],
             ...(excludeUuids.length > 0 && { uuid: { $nin: excludeUuids } }),
         })
             .select("uuid")
             .limit(limit)
             .lean<{ uuid: string }[]>()
             .exec();
-        return guests.map((guest) => guest.uuid);
+        return users.map((user) => user.uuid);
     }
 
     public async countActiveGuests(): Promise<number> {

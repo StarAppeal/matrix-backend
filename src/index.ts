@@ -69,6 +69,7 @@ async function bootstrap() {
             jwtSecret: runtimeConfig.secretKey,
             cors: baseConfig.cors,
             allowedOrigins: baseConfig.allowedOrigins,
+            adminApiHosts: baseConfig.adminApiHosts,
         },
         {
             s3Service,
@@ -85,6 +86,7 @@ async function bootstrap() {
             pixelService: new PixelService(userService),
             apiKeyService,
             guestService,
+            registrationEnabled: runtimeConfig.registrationEnabled,
         }
     );
 

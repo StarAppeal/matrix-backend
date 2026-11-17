@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import request from "supertest";
 
 import { RestUser } from "../../src/rest/restUser";
+import { locationLimiter, stateLimiter } from "../../src/rest/middleware/rateLimit";
 import {
     createMockLastFmApiService,
     createMockUserService,
@@ -22,6 +23,13 @@ vi.mock("../../src/utils/passwordUtils", () => ({
         comparePassword: vi.fn(),
     },
 }));
+
+// The limiters keep their counts for the whole file, which has more requests than a client gets per minute
+vi.mock("../../src/rest/middleware/rateLimit", async (importOriginal) => {
+    const original = await importOriginal<typeof import("../../src/rest/middleware/rateLimit")>();
+    const passThrough = (_req: unknown, _res: unknown, next: () => void) => next();
+    return { ...original, locationLimiter: vi.fn(passThrough), stateLimiter: vi.fn(passThrough) };
+});
 
 vi.mock("../../src/services/owmApiService", () => ({
     OwmApiService: vi.fn().mockImplementation(() => ({
@@ -87,6 +95,12 @@ describe("RestUser", () => {
             lat: 52.52,
             lon: 13.405,
         };
+
+        it("should run behind the location rate limiter", async () => {
+            await request(testEnv.app).put("/user/me/location").send(validLocationData);
+            expect(locationLimiter).toHaveBeenCalledOnce();
+            expect(stateLimiter).not.toHaveBeenCalled();
+        });
 
         it("should update user location successfully", async () => {
             const mockUser = {
@@ -300,6 +314,13 @@ describe("RestUser", () => {
     });
 
     describe("PUT /me/state", () => {
+        it("should run behind the state rate limiter", async () => {
+            await request(testEnv.app)
+                .put("/user/me/state")
+                .send({ lastState: { global: { mode: "idle" } } });
+            expect(stateLimiter).toHaveBeenCalledOnce();
+        });
+
         const validStateData = {
             lastState: {
                 global: {

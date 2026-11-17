@@ -11,11 +11,12 @@ import { authenticateJwt } from "./middleware/authenticateJwt";
 import { extractTokenFromCookie } from "./middleware/extractTokenFromCookie";
 import { setAuthCookie } from "./utils/authCookie";
 import { extractBearerToken } from "../utils/bearerToken";
-import { guestDailyLimiter, guestLimiter } from "./middleware/rateLimit";
+import { guestDailyLimiter, guestLimiter, loginFailureLimiter } from "./middleware/rateLimit";
 import { GuestService } from "../services/guestService";
 import {
     AUTH_COOKIE_NAME,
     DAY_IN_MS,
+    MAX_TIMEZONE_LENGTH,
     MAX_USERNAME_LENGTH,
     MONTH_IN_MS,
     SHORT_LIVED_TOKEN_TTL_MS,
@@ -25,14 +26,17 @@ import {
 const DUMMY_PASSWORD_HASH = "$2b$10$GgXH1F.anHsdFUmmpJWYRetBOte2rdY5IjWm31pxQbzutB9qR62rG";
 
 const registerSchema = defineSchema({
-    username: { required: true, validator: v.isString({ nonEmpty: true, min: 3, max: MAX_USERNAME_LENGTH }) },
+    username: {
+        required: true,
+        validator: v.isString({ nonEmpty: true, min: 3, max: MAX_USERNAME_LENGTH, singleLine: true }),
+    },
     password: { required: true, validator: v.isString({ nonEmpty: true }) },
-    timezone: { required: true, validator: v.isString({ nonEmpty: true }) },
+    timezone: { required: true, validator: v.isString({ nonEmpty: true, max: MAX_TIMEZONE_LENGTH }) },
     location: { required: true, validator: v.isLocation() },
 });
 
 const guestSchema = defineSchema({
-    timezone: { required: false, validator: v.isString({ nonEmpty: true, max: 64 }) },
+    timezone: { required: false, validator: v.isString({ nonEmpty: true, max: MAX_TIMEZONE_LENGTH }) },
 });
 
 const loginSchema = defineSchema({
@@ -48,7 +52,8 @@ export class RestAuth {
     constructor(
         userService: UserService,
         jwtAuthenticator: JwtAuthenticator,
-        private readonly guestService?: GuestService
+        private readonly guestService?: GuestService,
+        private readonly registrationEnabled = false
     ) {
         this.userService = userService;
         this.jwtAuthenticator = jwtAuthenticator;
@@ -59,6 +64,7 @@ export class RestAuth {
 
         router.post(
             "/register",
+            (_req, res, next) => (this.registrationEnabled ? next() : notFound(res)),
             validateBody(registerSchema),
             asyncHandler(async (req, res) => {
                 const { username, password, timezone, location } = bodyOf(req, registerSchema);
@@ -88,6 +94,7 @@ export class RestAuth {
 
         router.post(
             "/login",
+            loginFailureLimiter,
             validateBody(loginSchema),
             asyncHandler(async (req, res) => {
                 const { username, password, stayLoggedIn } = bodyOf(req, loginSchema);

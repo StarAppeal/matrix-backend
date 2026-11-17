@@ -18,9 +18,24 @@ const byClientIp = {
     keyGenerator: (req: Request) => ipKeyGenerator(clientIp(req)),
 };
 
+// Upper bound for everything under /api; the limiters below are tighter where a route needs it
+export const apiLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 1000,
+    ...byClientIp,
+});
+
 export const authLimiter = rateLimit({
     windowMs: 60_000,
     limit: 30,
+    ...byClientIp,
+});
+
+// Only failed attempts count, so guessing passwords is slow while normal logins never run into it
+export const loginFailureLimiter = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: 10,
+    skipSuccessfulRequests: true,
     ...byClientIp,
 });
 
@@ -46,6 +61,26 @@ export const previewLimiter = rateLimit({
 export const pixelLimiter = rateLimit({
     windowMs: 60_000,
     limit: 300,
+    ...byClientIp,
+});
+
+export const stateLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 120,
+    ...byClientIp,
+});
+
+// Every change of the location can trigger a weather request
+export const locationLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 10,
+    ...byClientIp,
+});
+
+// Uploads and deletions are billed object storage operations
+export const storageWriteLimiter = rateLimit({
+    windowMs: 10 * 60_000,
+    limit: 60,
     ...byClientIp,
 });
 
