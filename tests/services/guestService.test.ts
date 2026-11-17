@@ -36,6 +36,16 @@ describe("GuestService", () => {
         expect(userService.createUser).not.toHaveBeenCalled();
     });
 
+    it("remembers when the limit was last reached, for the health check", async () => {
+        expect(service.limitReachedWithin(60_000)).toBe(false);
+
+        userService.countActiveGuests.mockResolvedValue(2);
+        await service.createGuest();
+
+        expect(service.limitReachedWithin(60_000)).toBe(true);
+        expect(service.limitReachedWithin(60_000, Date.now() + 61_000)).toBe(false);
+    });
+
     it("creates a seeded guest with a virtual matrix and a demo key", async () => {
         const before = Date.now();
         const result = await service.createGuest({ timezone: "America/New_York" });
