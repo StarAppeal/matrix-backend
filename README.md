@@ -53,6 +53,7 @@ bun run dev
 | `PORT` | no | HTTP port, default `3000` |
 | `NODE_ENV` | no | `development` (default), `test` or `production` |
 | `APP_USER_AGENT` | no | User agent for outgoing HTTP requests, default `LEDMatrixApp/1.0` |
+| `PREVIEW_SIDECAR_URL` | no | Internal address of the preview sidecar for the deep health check, default `http://ledmatrix-preview-sidecar:8765` |
 
 The config is validated at startup; a missing required variable stops the server with an error.
 
@@ -90,7 +91,7 @@ docs/                 # Additional documentation
 
 ## REST API
 
-All routes live under `/api`. Responses use a common envelope (except `/api/healthz`, which answers `{ "status": "ok" }`):
+All routes live under `/api`. Responses use a common envelope (except `/api/healthz`, see below):
 
 ```jsonc
 { "ok": true, "data": { ... } }
@@ -101,7 +102,7 @@ Authentication is a JWT, sent either as the `auth-token` cookie (web app) or as 
 
 | Prefix | Auth | Purpose |
 |---|---|---|
-| `/api/healthz` | – | Health check |
+| `/api/healthz` | – | Health check, see below |
 | `/api/auth` | – | `register`, `login`, `logout`, `token` |
 | `/api/user` | JWT | Own profile (`/me`), location, Last.fm username, matrix state, password |
 | `/api/storage` | JWT | Upload, list, delete images; get signed URLs |
@@ -114,6 +115,16 @@ Authentication is a JWT, sent either as the `auth-token` cookie (web app) or as 
 | `/api/api-keys` | JWT | Manage API keys for the developer API |
 | `/api/admin` | JWT (admin) | Stats, user management, WebSocket clients, tamagotchis |
 | `/api/v1` | API key | **Developer API**, see [docs/dev-api.md](docs/dev-api.md) |
+
+### Health check
+
+- `GET /api/healthz` answers `{ "status": "ok" }` as long as the process runs; Docker uses it.
+- `GET /api/healthz?deep=1` is meant for an external monitor and answers
+  `{ "status": "ok" | "degraded" | "down", "checks": { "database", "preview", "capacity" } }`:
+  - `database`: Mongo ping within 3 s; `down` makes the whole status `down` and the response a `503`.
+  - `preview`: the sidecar's `/healthz` says the preview service is connected (`unknown` if the sidecar can't be reached).
+  - `capacity`: `full` when all virtual matrix sessions are taken or the guest limit was hit in the last 10 minutes.
+  - Anything but `ok` in `preview` or `capacity` gives `degraded` with a `200`. The result is cached for 15 s.
 
 For request/response details see the router classes in `src/rest/` and their tests in `tests/rest/`.
 

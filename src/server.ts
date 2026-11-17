@@ -58,6 +58,7 @@ import { RestApiKeys } from "./rest/restApiKeys";
 import { RestDevApi } from "./rest/restDevApi";
 import { authenticateApiKey } from "./rest/middleware/authenticateApiKey";
 import { GuestService } from "./services/guestService";
+import { HealthService } from "./services/healthService";
 import { AccountDeletionService } from "./services/accountDeletion";
 import { AccountCleanupJob } from "./services/accountCleanupJob";
 
@@ -76,6 +77,7 @@ interface ServerDependencies {
     pixelService: PixelService;
     apiKeyService: ApiKeyService;
     guestService?: GuestService;
+    healthService?: HealthService;
     registrationEnabled?: boolean;
 }
 
@@ -297,7 +299,15 @@ export class Server {
         const restApiKeys = new RestApiKeys(apiKeyService);
         const restDevApi = new RestDevApi(pixelService, userService, deviceService);
 
-        this.app.get("/api/healthz", (_req, res) => res.status(200).send({ status: "ok" }));
+        // Plain for Docker; ?deep=1 for an external monitor (database, preview service, capacity)
+        this.app.get("/api/healthz", async (req, res) => {
+            const healthService = this.dependencies.healthService;
+            if (req.query.deep === undefined || !healthService) {
+                return res.status(200).send({ status: "ok" });
+            }
+            const report = await healthService.report();
+            return res.status(report.status === "down" ? 503 : 200).send(report);
+        });
 
         // After the health check, which Docker probes from inside the container
         this.app.use("/api", apiLimiter);

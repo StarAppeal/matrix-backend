@@ -22,6 +22,10 @@ import { safeLookup } from "./utils/safeLookup";
 import { MAX_IMAGE_BYTES } from "./config/constants";
 import { restrictImageDecoders } from "./utils/imageDecoders";
 import { GuestService } from "./services/guestService";
+import { HealthService, pingMongo, sidecarPreviewStatus } from "./services/healthService";
+
+// A monitor polling every few minutes still sees a full demo before the window ends
+const GUEST_LIMIT_ALERT_WINDOW_MS = 10 * 60 * 1000;
 
 async function bootstrap() {
     restrictImageDecoders();
@@ -62,6 +66,11 @@ async function bootstrap() {
     const deviceService = new DeviceService();
     const apiKeyService = new ApiKeyService();
     const guestService = new GuestService(runtimeConfig.guest, userService, deviceService, apiKeyService);
+    const healthService = new HealthService({
+        pingDatabase: pingMongo,
+        previewStatus: sidecarPreviewStatus(runtimeConfig.previewSidecarUrl),
+        guestLimitReachedRecently: () => guestService.limitReachedWithin(GUEST_LIMIT_ALERT_WINDOW_MS),
+    });
 
     const server = new Server(
         {
@@ -86,6 +95,7 @@ async function bootstrap() {
             pixelService: new PixelService(userService),
             apiKeyService,
             guestService,
+            healthService,
             registrationEnabled: runtimeConfig.registrationEnabled,
         }
     );

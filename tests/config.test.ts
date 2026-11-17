@@ -206,7 +206,13 @@ describe("loadRuntimeConfig", () => {
             owmApiKey: "owm",
             guest: { enabled: false, maxActiveGuests: 200, ttlMs: 24 * 60 * 60 * 1000 },
             registrationEnabled: false,
+            previewSidecarUrl: "http://ledmatrix-preview-sidecar:8765",
         });
+    });
+
+    it("takes the sidecar address for the health check from PREVIEW_SIDECAR_URL", async () => {
+        const config = (await load({ ...validEnv, PREVIEW_SIDECAR_URL: "http://localhost:8765/" }))();
+        expect(config.previewSidecarUrl).toBe("http://localhost:8765");
     });
 
     it("reads the guest access settings", async () => {
