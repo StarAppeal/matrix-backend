@@ -8,6 +8,7 @@ import { DeviceService, PAIRING_CODE_ALPHABET } from "./db/deviceService";
 import { ApiKeyService } from "./db/apiKeyService";
 import { DEMO_LASTFM_USER } from "./demoMusic";
 import { FALLBACK_GUEST_TIMEZONE, guestLocationFor } from "./guestLocation";
+import logger from "../utils/logger";
 
 export const GUEST_NAME_PREFIX = "Guest-";
 export const DEMO_API_KEY_NAME = "Demo";
@@ -40,6 +41,8 @@ export function generateGuestName(): string {
 }
 
 export class GuestService {
+    private lastLimitReachedAt: number | null = null;
+
     constructor(
         private readonly config: GuestConfig,
         private readonly userService: UserService,
@@ -55,10 +58,16 @@ export class GuestService {
         return this.config.ttlMs;
     }
 
+    public limitReachedWithin(ms: number, now = Date.now()): boolean {
+        return this.lastLimitReachedAt !== null && now - this.lastLimitReachedAt <= ms;
+    }
+
     /** Creates a throwaway account with a virtual matrix and a demo API key. */
     public async createGuest(options: { timezone?: string } = {}): Promise<CreateGuestResult> {
         // Not atomic: concurrent requests can overshoot the limit slightly, which is fine for a soft cap
         if ((await this.userService.countActiveGuests()) >= this.config.maxActiveGuests) {
+            this.lastLimitReachedAt = Date.now();
+            logger.warn(`Guest limit of ${this.config.maxActiveGuests} active guests reached`);
             return { ok: false, error: "GUEST_LIMIT_REACHED" };
         }
 

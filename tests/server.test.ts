@@ -223,6 +223,24 @@ describe("Server Class Integration Tests", () => {
             expect(response.body).toEqual({ status: "ok" });
         });
 
+        it("answers the deep health check from the health service, with 503 only when down", async () => {
+            const healthService = { report: vi.fn() };
+            (server as any).dependencies.healthService = healthService;
+
+            await request(app).get("/api/healthz").expect(200);
+            await request(app).get("/api/healthz?deep=0").expect(200);
+            await request(app).get("/api/healthz?deep").expect(200);
+            expect(healthService.report).not.toHaveBeenCalled();
+
+            const degraded = { status: "degraded", checks: { database: "ok", preview: "down", capacity: "ok" } };
+            healthService.report.mockResolvedValueOnce(degraded);
+            const response = await request(app).get("/api/healthz?deep=1").expect(200);
+            expect(response.body).toEqual(degraded);
+
+            healthService.report.mockResolvedValueOnce({ ...degraded, status: "down" });
+            await request(app).get("/api/healthz?deep=1").expect(503);
+        });
+
         it("should apply CORS headers based on the configuration", async () => {
             const response = await request(app)
                 .options("/api/healthz")

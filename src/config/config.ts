@@ -113,6 +113,8 @@ export interface RuntimeConfig {
     owmApiKey: string;
     guest: GuestConfig;
     registrationEnabled: boolean;
+    /** Internal address of the preview sidecar, asked by the deep health check. */
+    previewSidecarUrl: string;
 }
 
 export function loadRuntimeConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig {
@@ -169,5 +171,6 @@ export function loadRuntimeConfig(env: NodeJS.ProcessEnv = process.env): Runtime
         owmApiKey: OWM_API_KEY,
         guest: loadGuestConfig(env),
         registrationEnabled: env.REGISTRATION_ENABLED === "true",
+        previewSidecarUrl: (env.PREVIEW_SIDECAR_URL || "http://ledmatrix-preview-sidecar:8765").replace(/\/$/, ""),
     };
 }
