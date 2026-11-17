@@ -57,6 +57,7 @@ import { ApiKeyService } from "./services/db/apiKeyService";
 import { RestApiKeys } from "./rest/restApiKeys";
 import { RestDevApi } from "./rest/restDevApi";
 import { authenticateApiKey } from "./rest/middleware/authenticateApiKey";
+import { serveOpenApiSpec } from "./rest/openApiSpec";
 import { GuestService } from "./services/guestService";
 import { AccountDeletionService } from "./services/accountDeletion";
 import { AccountCleanupJob } from "./services/accountCleanupJob";
@@ -308,6 +309,7 @@ export class Server {
         this.app.post(["/api/auth/login", "/api/auth/guest"], rejectForeignOrigin(this.config.allowedOrigins));
         this.app.use("/api/auth", authLimiter, restAuth.createRouter());
         this.app.use("/api/device", devicePairingLimiter, restDevice.createRouter());
+        this.app.get(`${DEV_API_PATH}/openapi.yaml`, serveOpenApiSpec());
         // Before extractTokenFromCookie: the developer API must not accept the session cookie
         this.app.use(
             DEV_API_PATH,

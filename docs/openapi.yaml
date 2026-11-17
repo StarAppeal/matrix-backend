@@ -1,0 +1,465 @@
+openapi: 3.1.0
+info:
+  title: LED Matrix Developer API
+  version: 1.0.0
+  summary: Drive your own 64×64 LED matrix over HTTP.
+  description: |
+    A small, key-authenticated API for scripts, home automation or anything else that can send HTTP requests.
+
+    - **Auth:** create an API key in the app under Settings → API keys and send it as `Authorization: Bearer lmx_...`.
+      The session cookie of the web app is not accepted here.
+    - **CORS:** open (`Access-Control-Allow-Origin: *`, no credentials).
+    - **Responses** use the envelope `{ "ok": true, "data": ... }`, errors `{ "ok": false, "data": { "message": ... } }`.
+    - **Rate limits:** 300 requests per minute per client IP before authentication, 60 per minute per API key.
+      Every response carries `RateLimit-*` headers, a `429` also `Retry-After`.
+
+    Writing to the display switches the matrix into the matching mode (`pixel` for pixels and images, `text` for text),
+    just like doing it in the app. This document is served at `/api/v1/openapi.yaml`.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: https://starappeal.tech/api/v1
+    description: Production
+  - url: http://localhost:8080/api/v1
+    description: Local development stack
+security:
+  - apiKey: []
+tags:
+  - name: Display
+    description: Read and change what the matrix shows.
+
+paths:
+  /display:
+    get:
+      tags: [Display]
+      operationId: getDisplay
+      summary: Current state of the matrix
+      description: Needs no scope.
+      responses:
+        "200":
+          description: The current mode and whether one of your matrix devices is online.
+          headers:
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimit-Limit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimit-Remaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimit-Reset"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/DisplayState"
+              example:
+                ok: true
+                data: { mode: text, online: true, width: 64, height: 64 }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /display/text:
+    post:
+      tags: [Display]
+      operationId: showText
+      summary: Show text
+      description: |
+        Scope `display:write`. Omitted optional fields keep the values you last used in the app.
+        The text settings are stored, so an offline matrix shows them once it connects.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TextRequest"
+            examples:
+              minimal:
+                summary: Only the text
+                value: { text: "Hello!" }
+              full:
+                summary: All fields
+                value: { text: "Build passed", color: "#00ff00", align: center, size: 2, speed: 4 }
+      responses:
+        "202":
+          $ref: "#/components/responses/Accepted"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /display/image:
+    post:
+      tags: [Display]
+      operationId: showImage
+      summary: Show an image
+      description: |
+        Scope `display:write`. Send the image as raw request body (not multipart), at most 2 MiB and
+        4096×4096 input pixels.
+
+        The server converts it to 64×64 RGB: EXIF orientation is applied, transparency becomes black, images of
+        at most 64×64 are scaled with nearest-neighbour so pixel art stays crisp. Animated GIFs show their first
+        frame. The frame is not stored; an offline matrix does not show it later.
+      parameters:
+        - name: fit
+          in: query
+          required: false
+          description: "`contain` letterboxes in black, `cover` crops, `fill` stretches."
+          schema:
+            type: string
+            enum: [contain, cover, fill]
+            default: contain
+      requestBody:
+        required: true
+        content:
+          image/png:
+            schema:
+              $ref: "#/components/schemas/ImageBody"
+          image/jpeg:
+            schema:
+              $ref: "#/components/schemas/ImageBody"
+          image/webp:
+            schema:
+              $ref: "#/components/schemas/ImageBody"
+          image/gif:
+            schema:
+              $ref: "#/components/schemas/ImageBody"
+      responses:
+        "202":
+          $ref: "#/components/responses/Accepted"
+        "400":
+          description: |
+            Empty body, an unsupported `Content-Type`, an unreadable image or one larger than 4096×4096 pixels,
+            or an invalid `fit`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                unreadable:
+                  value: { ok: false, data: { message: "Unsupported or corrupt image" } }
+                invalidFit:
+                  value:
+                    ok: false
+                    data:
+                      message: Validation failed
+                      code: VALIDATION_FAILED
+                      details: ["fit must be one of: contain, cover, fill"]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /display/pixels:
+    post:
+      tags: [Display]
+      operationId: showPixels
+      summary: Show one frame of raw pixels
+      description: |
+        Scope `display:write`. One full frame of 64×64 pixels, row by row from the top-left corner, either as
+        raw bytes or as JSON. The frame is not stored; an offline matrix does not show it later.
+
+        With 60 requests per minute per key a script can push about one frame per second.
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+              description: Exactly 12288 bytes (64 × 64 × 3), `R G B` per pixel.
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PixelsRequest"
+      responses:
+        "202":
+          $ref: "#/components/responses/Accepted"
+        "400":
+          description: Wrong number of bytes or colors, or an invalid color.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                wrongSize:
+                  value: { ok: false, data: { message: "Expected 12288 bytes of RGB data" } }
+                invalidColor:
+                  value: { ok: false, data: { message: 'pixels[17] must be a "#rrggbb" color' } }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+components:
+  securitySchemes:
+    apiKey:
+      type: http
+      scheme: bearer
+      bearerFormat: lmx_ followed by 43 base64url characters
+      description: |
+        Created in the app under Settings → API keys. The token is shown only once; a lost key can only be
+        replaced. Keys stop working as soon as they or their user are deleted.
+
+  headers:
+    RateLimit-Limit:
+      description: Requests allowed in the current window.
+      schema:
+        type: integer
+    RateLimit-Remaining:
+      description: Requests left in the current window.
+      schema:
+        type: integer
+    RateLimit-Reset:
+      description: Seconds until the window resets.
+      schema:
+        type: integer
+    Retry-After:
+      description: Seconds to wait before the next request.
+      schema:
+        type: integer
+
+  schemas:
+    HexColor:
+      type: string
+      description: "`#rrggbb`, the `#` is optional."
+      pattern: "^#?[0-9a-fA-F]{6}$"
+      examples: ["#ff8800"]
+
+    Mode:
+      type: string
+      enum: [image, text, idle, music, clock, game_of_life, tamagotchi, pixel]
+
+    DisplayState:
+      type: object
+      required: [mode, online, width, height]
+      properties:
+        mode:
+          $ref: "#/components/schemas/Mode"
+        online:
+          type: boolean
+          description: Whether at least one of your matrix devices is connected.
+        width:
+          type: integer
+          examples: [64]
+        height:
+          type: integer
+          examples: [64]
+
+    Delivery:
+      type: object
+      required: [delivered]
+      properties:
+        delivered:
+          type: boolean
+          description: |
+            Whether at least one of your matrix devices was online. `false` still means the request was accepted.
+
+    TextRequest:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          description: Must contain at least one non-whitespace character.
+          minLength: 1
+          maxLength: 1000
+          pattern: "\\S"
+        color:
+          $ref: "#/components/schemas/HexColor"
+        align:
+          type: string
+          enum: [left, center, right]
+        size:
+          type: integer
+          minimum: 1
+          maximum: 5
+        speed:
+          type: number
+          minimum: 0
+          maximum: 10
+
+    PixelsRequest:
+      type: object
+      required: [pixels]
+      properties:
+        pixels:
+          type: array
+          description: One color per LED, row by row from the top-left corner.
+          minItems: 4096
+          maxItems: 4096
+          items:
+            $ref: "#/components/schemas/HexColor"
+
+    ImageBody:
+      type: string
+      format: binary
+      description: The image file as raw bytes, at most 2 MiB.
+
+    Error:
+      type: object
+      required: [ok, data]
+      properties:
+        ok:
+          const: false
+        data:
+          type: object
+          required: [message]
+          properties:
+            message:
+              type: string
+            code:
+              type: string
+              description: Machine-readable reason, only on some errors.
+              examples: [VALIDATION_FAILED, TOO_MANY_REQUESTS]
+            details:
+              type: array
+              description: One entry per invalid field, with `code` `VALIDATION_FAILED`.
+              items:
+                type: string
+            errorId:
+              type: string
+              format: uuid
+              description: Only on `500`; quote it when reporting the error.
+
+  responses:
+    Accepted:
+      description: Accepted and sent to the matrix if one is online.
+      headers:
+        RateLimit-Limit:
+          $ref: "#/components/headers/RateLimit-Limit"
+        RateLimit-Remaining:
+          $ref: "#/components/headers/RateLimit-Remaining"
+        RateLimit-Reset:
+          $ref: "#/components/headers/RateLimit-Reset"
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [ok, data]
+            properties:
+              ok:
+                const: true
+              data:
+                $ref: "#/components/schemas/Delivery"
+          example:
+            ok: true
+            data: { delivered: true }
+
+    BadRequest:
+      description: Invalid body or query, or a body that is not valid JSON.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            ok: false
+            data:
+              message: Validation failed
+              code: VALIDATION_FAILED
+              details: ["text is required"]
+
+    Unauthorized:
+      description: Missing or malformed `Authorization` header, unknown key, or the key's user no longer exists.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            ok: false
+            data: { message: "Unauthorized: Invalid API key" }
+
+    Forbidden:
+      description: The key lacks the required scope.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            ok: false
+            data: { message: 'API key lacks the "display:write" scope' }
+
+    NotFound:
+      description: The key's user was not found.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            ok: false
+            data: { message: User not found }
+
+    PayloadTooLarge:
+      description: Body larger than allowed (raw pixels 16 KiB, images and JSON 2 MiB).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            ok: false
+            data: { message: request entity too large }
+
+    TooManyRequests:
+      description: A rate limit was hit; wait for `Retry-After` seconds.
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/Retry-After"
+        RateLimit-Limit:
+          $ref: "#/components/headers/RateLimit-Limit"
+        RateLimit-Remaining:
+          $ref: "#/components/headers/RateLimit-Remaining"
+        RateLimit-Reset:
+          $ref: "#/components/headers/RateLimit-Reset"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            ok: false
+            data: { message: Too Many Requests, code: TOO_MANY_REQUESTS }
+
+    InternalError:
+      description: Unexpected server error.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            ok: false
+            data:
+              message: An unexpected error occurred on the server.
+              errorId: 3f1c2b8e-9a4d-4e5f-8b6a-1c2d3e4f5a6b

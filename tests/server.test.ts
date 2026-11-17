@@ -294,6 +294,18 @@ describe("Server Class Integration Tests", () => {
             expect(response.body.data.message).toBe("Unauthorized: No API key provided");
         });
 
+        it("should serve the developer API spec without an API key to any origin", async () => {
+            const response = await request(app)
+                .get("/api/v1/openapi.yaml")
+                .set("Origin", "https://editor.swagger.io")
+                .buffer(true)
+                .expect(200);
+
+            expect(response.headers["content-type"]).toMatch(/^application\/yaml/);
+            expect(response.headers["access-control-allow-origin"]).toBe("*");
+            expect(response.text).toMatch(/^openapi: 3\.1\.0/);
+        });
+
         it("should reject cookie-authenticated POSTs from a foreign origin", async () => {
             const response = await request(app)
                 .post("/api/devices/some-id/wifi-reset")

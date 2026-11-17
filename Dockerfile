@@ -26,6 +26,7 @@ COPY --from=deps-prod /app/node_modules ./node_modules
 
 COPY package.json tsconfig.json ./
 COPY src ./src
+COPY docs/openapi.yaml ./docs/
 
 # The process needs no root; a bind-mounted logs directory has to belong to uid 1000 on the host
 RUN mkdir -p logs && chown bun:bun logs
