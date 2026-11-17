@@ -302,7 +302,8 @@ export class Server {
         // Plain for Docker; ?deep=1 for an external monitor (database, preview service, capacity)
         this.app.get("/api/healthz", async (req, res) => {
             const healthService = this.dependencies.healthService;
-            if (req.query.deep === undefined || !healthService) {
+            const deep = req.query.deep === "1" || req.query.deep === "true";
+            if (!deep || !healthService) {
                 return res.status(200).send({ status: "ok" });
             }
             const report = await healthService.report();

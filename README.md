@@ -119,7 +119,7 @@ Authentication is a JWT, sent either as the `auth-token` cookie (web app) or as 
 ### Health check
 
 - `GET /api/healthz` answers `{ "status": "ok" }` as long as the process runs; Docker uses it.
-- `GET /api/healthz?deep=1` is meant for an external monitor and answers
+- `GET /api/healthz?deep=1` (or `deep=true`) is meant for an external monitor and answers
   `{ "status": "ok" | "degraded" | "down", "checks": { "database", "preview", "capacity" } }`:
   - `database`: Mongo ping within 3 s; `down` makes the whole status `down` and the response a `503`.
   - `preview`: the sidecar's `/healthz` says the preview service is connected (`unknown` if the sidecar can't be reached).

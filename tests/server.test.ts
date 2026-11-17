@@ -228,6 +228,8 @@ describe("Server Class Integration Tests", () => {
             (server as any).dependencies.healthService = healthService;
 
             await request(app).get("/api/healthz").expect(200);
+            await request(app).get("/api/healthz?deep=0").expect(200);
+            await request(app).get("/api/healthz?deep").expect(200);
             expect(healthService.report).not.toHaveBeenCalled();
 
             const degraded = { status: "degraded", checks: { database: "ok", preview: "down", capacity: "ok" } };
