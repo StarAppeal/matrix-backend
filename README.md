@@ -114,7 +114,7 @@ Authentication is a JWT, sent either as the `auth-token` cookie (web app) or as 
 | `/api/devices` | JWT | Manage matrix devices: pair, rename, delete, virtual devices, preview sessions, Wi-Fi reset |
 | `/api/device` | device secret / token | Device-side pairing and `/me` |
 | `/api/api-keys` | JWT | Manage API keys for the developer API |
-| `/api/admin` | JWT (admin) | Stats, user management, WebSocket clients, tamagotchis |
+| `/api/admin` | JWT (admin) | Stats, usage counters of the last 30 days, user management, WebSocket clients, tamagotchis |
 | `/api/v1` | API key | **Developer API**, see [docs/dev-api.md](docs/dev-api.md) |
 
 ### Health check

@@ -295,7 +295,8 @@ export class Server {
             jwtAuthenticator,
             tamagotchiService,
             webSocketServer,
-            accountDeletion
+            accountDeletion,
+            usageService
         );
         const restPreview = new RestPreview(s3Service, imageServiceFactory);
         const restDevice = new RestDevice(deviceService);
