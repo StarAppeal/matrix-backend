@@ -36,6 +36,20 @@ describe("GuestService", () => {
         expect(userService.createUser).not.toHaveBeenCalled();
     });
 
+    it("counts successful guest starts, not refused or failed ones", async () => {
+        const usageService = { record: vi.fn().mockResolvedValue(undefined) };
+        service = new GuestService(config, userService, deviceService, apiKeyService, usageService);
+
+        await service.createGuest();
+        expect(usageService.record).toHaveBeenCalledExactlyOnceWith("guest_start");
+
+        userService.countActiveGuests.mockResolvedValueOnce(2);
+        await service.createGuest();
+        deviceService.createVirtual.mockRejectedValueOnce(new Error("db down"));
+        await expect(service.createGuest()).rejects.toThrow("db down");
+        expect(usageService.record).toHaveBeenCalledTimes(1);
+    });
+
     it("remembers when the limit was last reached, for the health check", async () => {
         expect(service.limitReachedWithin(60_000)).toBe(false);
 
