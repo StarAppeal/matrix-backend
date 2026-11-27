@@ -117,6 +117,13 @@ export const apiKeyManagementLimiter = rateLimit({
     ...byClientIp,
 });
 
+// A page view and a click per visit; more than that is someone inflating the numbers
+export const usageLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 20,
+    ...byClientIp,
+});
+
 export const guestLimiter = rateLimit({
     windowMs: 60 * 60_000,
     limit: 5,

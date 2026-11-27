@@ -18,6 +18,7 @@ import { CacheService } from "./services/cacheService";
 import { DeviceService } from "./services/db/deviceService";
 import { PixelService } from "./services/db/pixelService";
 import { ApiKeyService } from "./services/db/apiKeyService";
+import { UsageService } from "./services/db/usageService";
 import { safeLookup } from "./utils/safeLookup";
 import { MAX_IMAGE_BYTES } from "./config/constants";
 import { restrictImageDecoders } from "./utils/imageDecoders";
@@ -65,7 +66,8 @@ async function bootstrap() {
     const jwtAuthenticator = new JwtAuthenticator(runtimeConfig.secretKey);
     const deviceService = new DeviceService();
     const apiKeyService = new ApiKeyService();
-    const guestService = new GuestService(runtimeConfig.guest, userService, deviceService, apiKeyService);
+    const usageService = new UsageService();
+    const guestService = new GuestService(runtimeConfig.guest, userService, deviceService, apiKeyService, usageService);
     const healthService = new HealthService({
         pingDatabase: pingMongo,
         previewStatus: sidecarPreviewStatus(runtimeConfig.previewSidecarUrl),
@@ -94,6 +96,7 @@ async function bootstrap() {
             deviceService,
             pixelService: new PixelService(userService),
             apiKeyService,
+            usageService,
             guestService,
             healthService,
             registrationEnabled: runtimeConfig.registrationEnabled,

@@ -56,6 +56,8 @@ import { PixelService } from "./services/db/pixelService";
 import { ApiKeyService } from "./services/db/apiKeyService";
 import { RestApiKeys } from "./rest/restApiKeys";
 import { RestDevApi } from "./rest/restDevApi";
+import { RestUsage } from "./rest/restUsage";
+import { UsageService } from "./services/db/usageService";
 import { authenticateApiKey } from "./rest/middleware/authenticateApiKey";
 import { serveOpenApiSpec } from "./rest/openApiSpec";
 import { GuestService } from "./services/guestService";
@@ -77,6 +79,7 @@ interface ServerDependencies {
     deviceService: DeviceService;
     pixelService: PixelService;
     apiKeyService: ApiKeyService;
+    usageService: UsageService;
     guestService?: GuestService;
     healthService?: HealthService;
     registrationEnabled?: boolean;
@@ -276,6 +279,7 @@ export class Server {
             deviceService,
             pixelService,
             apiKeyService,
+            usageService,
             guestService,
             registrationEnabled,
         } = this.dependencies;
@@ -291,7 +295,8 @@ export class Server {
             jwtAuthenticator,
             tamagotchiService,
             webSocketServer,
-            accountDeletion
+            accountDeletion,
+            usageService
         );
         const restPreview = new RestPreview(s3Service, imageServiceFactory);
         const restDevice = new RestDevice(deviceService);
@@ -299,6 +304,7 @@ export class Server {
         const restPixel = new RestPixel(pixelService);
         const restApiKeys = new RestApiKeys(apiKeyService);
         const restDevApi = new RestDevApi(pixelService, userService, deviceService);
+        const restUsage = new RestUsage(usageService);
 
         // Plain for Docker; ?deep=1 for an external monitor (database, preview service, capacity)
         this.app.get("/api/healthz", async (req, res) => {
@@ -320,6 +326,7 @@ export class Server {
         this.app.post(["/api/auth/login", "/api/auth/guest"], rejectForeignOrigin(this.config.allowedOrigins));
         this.app.use("/api/auth", authLimiter, restAuth.createRouter());
         this.app.use("/api/device", devicePairingLimiter, restDevice.createRouter());
+        this.app.use("/api/usage", rejectForeignOrigin(this.config.allowedOrigins), restUsage.createRouter());
         this.app.get(`${DEV_API_PATH}/openapi.yaml`, serveOpenApiSpec());
         // Before extractTokenFromCookie: the developer API must not accept the session cookie
         this.app.use(

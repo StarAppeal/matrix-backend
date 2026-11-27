@@ -40,7 +40,14 @@ describe("RestAdmin Tamagotchi Routes", () => {
             getConnectedClients: vi.fn().mockReturnValue(new Set()),
         };
 
-        const restAdmin = new RestAdmin(mockUserService, mockJwtAuth, mockTamagotchiService, mockWsServer, {} as any);
+        const restAdmin = new RestAdmin(
+            mockUserService,
+            mockJwtAuth,
+            mockTamagotchiService,
+            mockWsServer,
+            {} as any,
+            {} as any
+        );
 
         app = express();
         app.use(express.json());
@@ -97,6 +104,11 @@ describe("RestAdmin User Routes", () => {
     let mockJwtAuth: any;
     let mockPasswordUtils: any;
     let mockAccountDeletion: { hardDeleteUser: ReturnType<typeof vi.fn> };
+    let mockUsageService: { summary: ReturnType<typeof vi.fn> };
+    const usageSummary = {
+        days: [{ day: "2026-11-21", landing_view: 4, guest_start: 1, interest_click: 1 }],
+        total: { landing_view: 9, guest_start: 2, interest_click: 1 },
+    };
 
     beforeEach(() => {
         vi.clearAllMocks();
@@ -126,13 +138,15 @@ describe("RestAdmin User Routes", () => {
             { payload: { uuid: "uuid-b", deviceId: "dev-1", deviceTokenHash: "hash-of-the-device-token" } },
         ]);
         const mockWsServer = { getConnectedClients: vi.fn().mockReturnValue(connectedClients) };
+        mockUsageService = { summary: vi.fn().mockResolvedValue(usageSummary) };
 
         const restAdmin = new RestAdmin(
             mockUserService,
             mockJwtAuth,
             {} as any,
             mockWsServer as any,
-            mockAccountDeletion
+            mockAccountDeletion,
+            mockUsageService
         );
         app = express();
         app.use(express.json());
@@ -141,6 +155,15 @@ describe("RestAdmin User Routes", () => {
             next();
         });
         app.use("/api/admin", restAdmin.createRouter());
+    });
+
+    describe("GET /usage", () => {
+        it("returns the daily counters of the last days and the totals", async () => {
+            const response = await request(app).get("/api/admin/usage").expect(200);
+
+            expect(response.body).toEqual({ ok: true, data: usageSummary });
+            expect(mockUsageService.summary).toHaveBeenCalledWith();
+        });
     });
 
     describe("GET /stats", () => {

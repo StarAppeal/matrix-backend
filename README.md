@@ -98,12 +98,13 @@ All routes live under `/api`. Responses use a common envelope (except `/api/heal
 { "ok": false, "data": { "message": "...", "code": "...", "details": ... } }
 ```
 
-Authentication is a JWT, sent either as the `auth-token` cookie (web app) or as `Authorization: Bearer <jwt>`. Everything except `/api/auth`, `/api/device`, `/api/v1` and `/api/healthz` requires it.
+Authentication is a JWT, sent either as the `auth-token` cookie (web app) or as `Authorization: Bearer <jwt>`. Everything except `/api/auth`, `/api/device`, `/api/usage`, `/api/v1` and `/api/healthz` requires it.
 
 | Prefix | Auth | Purpose |
 |---|---|---|
 | `/api/healthz` | – | Health check, see below |
 | `/api/auth` | – | `register`, `login`, `logout`, `token` |
+| `/api/usage` | – | Anonymous daily counters from the landing page (`landing_view`, `interest_click`); demo starts are counted by the server |
 | `/api/user` | JWT | Own profile (`/me`), location, Last.fm username, matrix state, password |
 | `/api/storage` | JWT | Upload, list, delete images; get signed URLs |
 | `/api/preview` | JWT | Matrix frame previews: S3 images (`/s3`) and the built-in music demo cover (`/music-demo`) |
@@ -113,7 +114,7 @@ Authentication is a JWT, sent either as the `auth-token` cookie (web app) or as 
 | `/api/devices` | JWT | Manage matrix devices: pair, rename, delete, virtual devices, preview sessions, Wi-Fi reset |
 | `/api/device` | device secret / token | Device-side pairing and `/me` |
 | `/api/api-keys` | JWT | Manage API keys for the developer API |
-| `/api/admin` | JWT (admin) | Stats, user management, WebSocket clients, tamagotchis |
+| `/api/admin` | JWT (admin) | Stats, usage counters of the last 30 days, user management, WebSocket clients, tamagotchis |
 | `/api/v1` | API key | **Developer API**, see [docs/dev-api.md](docs/dev-api.md) |
 
 ### Health check

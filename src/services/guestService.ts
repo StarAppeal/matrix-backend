@@ -6,6 +6,7 @@ import { UserService } from "./db/UserService";
 import { UsernameTakenError } from "./db/errors";
 import { DeviceService, PAIRING_CODE_ALPHABET } from "./db/deviceService";
 import { ApiKeyService } from "./db/apiKeyService";
+import { UsageService } from "./db/usageService";
 import { DEMO_LASTFM_USER } from "./demoMusic";
 import { FALLBACK_GUEST_TIMEZONE, guestLocationFor } from "./guestLocation";
 import logger from "../utils/logger";
@@ -47,7 +48,8 @@ export class GuestService {
         private readonly config: GuestConfig,
         private readonly userService: UserService,
         private readonly deviceService: DeviceService,
-        private readonly apiKeyService: ApiKeyService
+        private readonly apiKeyService: ApiKeyService,
+        private readonly usageService?: Pick<UsageService, "record">
     ) {}
 
     public get enabled(): boolean {
@@ -88,13 +90,17 @@ export class GuestService {
             lastFmUsername: this.config.lastFmUser ?? DEMO_LASTFM_USER,
         });
 
+        let result: CreateGuestResult;
         try {
-            return await this.finishGuest(created.uuid, expiresAt);
+            result = await this.finishGuest(created.uuid, expiresAt);
         } catch (error) {
             // A half-made guest would hold a slot for the whole TTL; the cleanup job removes it
             await this.userService.expireGuest(created.uuid).catch(() => {});
             throw error;
         }
+
+        await this.usageService?.record("guest_start");
+        return result;
     }
 
     private async finishGuest(uuid: string, expiresAt: Date): Promise<CreateGuestResult> {

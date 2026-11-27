@@ -13,6 +13,7 @@ import { IUser } from "../db/models/user";
 import { toTokenPayload } from "../utils/tokenPayload";
 import { TamagotchiService } from "../services/db/tamagotchiService";
 import { AccountDeletionService } from "../services/accountDeletion";
+import { UsageService } from "../services/db/usageService";
 import { auditLog } from "./middleware/auditLog";
 import { MAX_LASTFM_USERNAME_LENGTH, MAX_TIMEZONE_LENGTH, MAX_USERNAME_LENGTH, MONTH_IN_MS } from "../config/constants";
 
@@ -66,7 +67,8 @@ export class RestAdmin {
         private readonly jwtAuthenticator: JwtAuthenticator,
         private readonly tamagotchiService: TamagotchiService,
         private readonly webSocketServer: ExtendedWebSocketServer,
-        private readonly accountDeletion: Pick<AccountDeletionService, "hardDeleteUser">
+        private readonly accountDeletion: Pick<AccountDeletionService, "hardDeleteUser">,
+        private readonly usageService: Pick<UsageService, "summary">
     ) {}
 
     public createRouter() {
@@ -95,6 +97,13 @@ export class RestAdmin {
                     activeGuests,
                     activeConnections,
                 });
+            })
+        );
+
+        router.get(
+            "/usage",
+            asyncHandler(async (_req, res) => {
+                return ok(res, await this.usageService.summary());
             })
         );
 
