@@ -14,7 +14,7 @@ export class RestTamagotchi {
 
         const rejectIfBusy = (req: Request, res: Response, next: NextFunction) => {
             if (this.tamagotchiService.isBusy(req.payload.uuid)) {
-                return badRequest(res, "Pet is currently busy");
+                return badRequest(res, "Pet is currently busy", undefined, "PET_BUSY");
             }
             next();
         };
