@@ -24,6 +24,7 @@ describe("RestTamagotchi", () => {
         awake: ReturnType<typeof vi.fn>;
         revive: ReturnType<typeof vi.fn>;
         isBusy: ReturnType<typeof vi.fn>;
+        activeStatus: ReturnType<typeof vi.fn>;
     };
 
     beforeEach(() => {
@@ -38,6 +39,7 @@ describe("RestTamagotchi", () => {
             awake: vi.fn(),
             revive: vi.fn(),
             isBusy: vi.fn(),
+            activeStatus: vi.fn(),
         };
 
         const restTamagotchi = new RestTamagotchi(mockTamagotchiService as unknown as TamagotchiService);
@@ -67,6 +69,16 @@ describe("RestTamagotchi", () => {
 
             expect(mockTamagotchiService.getOrEvaluatePet).toHaveBeenCalledWith("test-user-uuid");
             expect(response.body.data).toEqual(mockPayload);
+        });
+
+        it("should report a running action instead of the stored status", async () => {
+            mockTamagotchiService.getOrEvaluatePet.mockResolvedValue({ ...mockPayload } as any);
+            mockTamagotchiService.activeStatus.mockReturnValue(TamagotchiState.EATING);
+
+            const response = await request(testEnv.app).get("/tamagotchi").expect(200);
+
+            expect(mockTamagotchiService.activeStatus).toHaveBeenCalledWith("test-user-uuid");
+            expect(response.body.data.status).toBe(TamagotchiState.EATING);
         });
     });
 

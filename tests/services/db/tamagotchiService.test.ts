@@ -331,12 +331,14 @@ describe("TamagotchiService", () => {
                 { uuid: "test-uuid", payload: expect.objectContaining({ status: TamagotchiState.PLAYING }) },
             ]);
             expect(tamagotchiService.isBusy("test-uuid")).toBe(true);
+            expect(tamagotchiService.activeStatus("test-uuid")).toBe(TamagotchiState.PLAYING);
 
             expect(mockPet.save).toHaveBeenCalledTimes(1);
 
             await vi.advanceTimersByTimeAsync(4000);
 
             expect(tamagotchiService.isBusy("test-uuid")).toBe(false);
+            expect(tamagotchiService.activeStatus("test-uuid")).toBeUndefined();
             expect(tamagotchiEmits(emitSpy).at(-1).payload.status).toBe(TamagotchiState.IDLE_HAPPY);
             // The settled status is persisted, not only broadcast
             expect(mockPet.save).toHaveBeenCalledTimes(2);
@@ -389,6 +391,7 @@ describe("TamagotchiService", () => {
             const result = await tamagotchiService.sleep("test-uuid");
 
             expect(tamagotchiService.isBusy("test-uuid")).toBe(false);
+            expect(tamagotchiService.activeStatus("test-uuid")).toBeUndefined();
             expect(tamagotchiEmits(emitSpy)).toEqual([{ uuid: "test-uuid", payload: result }]);
         });
 

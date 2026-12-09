@@ -22,8 +22,9 @@ export class RestTamagotchi {
         router.get(
             "/",
             asyncHandler(async (req, res) => {
-                const pet = await this.tamagotchiService.getOrEvaluatePet(req.payload.uuid);
-                return ok(res, TamagotchiService.toPayload(pet));
+                const uuid = req.payload.uuid;
+                const pet = await this.tamagotchiService.getOrEvaluatePet(uuid);
+                return ok(res, TamagotchiService.toPayload(pet, this.tamagotchiService.activeStatus(uuid)));
             })
         );
 
