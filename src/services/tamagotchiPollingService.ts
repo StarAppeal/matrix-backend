@@ -1,7 +1,7 @@
 import { appEventBus, TAMAGOTCHI_STATE_UPDATED_EVENT } from "../utils/eventBus";
 import logger from "../utils/logger";
 import { TamagotchiPayload, TamagotchiService } from "./db/tamagotchiService";
-import { TICK_INTERVAL_MS } from "../db/models/tamagotchi";
+import { ITamagotchi, TICK_INTERVAL_MS } from "../db/models/tamagotchi";
 import { IUserPollingService } from "./IUserPollingService";
 
 export class TamagotchiPollingService implements IUserPollingService {
@@ -26,7 +26,7 @@ export class TamagotchiPollingService implements IUserPollingService {
             if (!this.activeUsers.has(uuid)) return;
 
             // Also sent when already active, so a further connection of the user gets the pet right away.
-            this._emitUpdate(uuid, TamagotchiService.toPayload(pet), connectionId);
+            this._emitUpdate(uuid, this._payload(uuid, pet), connectionId);
         } catch (error) {
             if (!alreadyActive) this.stopPollingForUser(uuid);
             throw error;
@@ -60,13 +60,18 @@ export class TamagotchiPollingService implements IUserPollingService {
                 try {
                     const updatedPet = await this.tamagotchiService.processTick(uuid);
                     if (updatedPet) {
-                        this._emitUpdate(uuid, TamagotchiService.toPayload(updatedPet));
+                        this._emitUpdate(uuid, this._payload(uuid, updatedPet));
                     }
                 } catch (error) {
                     logger.error(`Error during Tamagotchi tick for user ${uuid}:`, error);
                 }
             }
         }, TICK_INTERVAL_MS);
+    }
+
+    // A tick during an action would otherwise cut its animation short on the matrix
+    private _payload(uuid: string, pet: ITamagotchi): TamagotchiPayload {
+        return TamagotchiService.toPayload(pet, this.tamagotchiService.activeStatus(uuid));
     }
 
     private _emitUpdate(uuid: string, payload: TamagotchiPayload, connectionId?: number) {

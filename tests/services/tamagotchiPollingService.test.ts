@@ -25,6 +25,7 @@ describe("TamagotchiPollingService", () => {
             feed: vi.fn(),
             evaluateStatus: vi.fn(),
             isBusy: vi.fn(),
+            activeStatus: vi.fn(),
         } as unknown as Mocked<TamagotchiService>;
 
         TamagotchiService.toPayload = vi.fn().mockReturnValue({
@@ -112,6 +113,21 @@ describe("TamagotchiPollingService", () => {
 
         // Initial emit + 1 tick emit
         expect(appEventBus.emit).toHaveBeenCalledTimes(2);
+    });
+
+    it("keeps a running action in the initial and the tick update", async () => {
+        const mockPet = { uuid: "test-uuid" } as any;
+        mockTamagotchiService.getOrEvaluatePet.mockResolvedValue(mockPet);
+        mockTamagotchiService.processTick.mockResolvedValue(mockPet);
+        mockTamagotchiService.activeStatus.mockReturnValue(TamagotchiState.EATING);
+
+        await tamagotchiPollingService.startPollingForUser("test-uuid");
+        await vi.advanceTimersByTimeAsync(TICK_INTERVAL_MS);
+
+        expect(mockTamagotchiService.activeStatus).toHaveBeenCalledWith("test-uuid");
+        expect(TamagotchiService.toPayload).toHaveBeenCalledTimes(2);
+        expect(TamagotchiService.toPayload).toHaveBeenNthCalledWith(1, mockPet, TamagotchiState.EATING);
+        expect(TamagotchiService.toPayload).toHaveBeenNthCalledWith(2, mockPet, TamagotchiState.EATING);
     });
 
     it("should stop polling", async () => {
