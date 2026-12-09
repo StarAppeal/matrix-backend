@@ -71,10 +71,15 @@ export function simulateTicks(pet: SimulatedPet, ticks: number): void {
 }
 
 export class TamagotchiService {
-    private readonly _activeAnimationTimers = new Map<string, NodeJS.Timeout>();
+    // The action states (EATING, ...) are never stored, so the running one is only known here
+    private readonly _activeAnimations = new Map<string, { timer: NodeJS.Timeout; status: TamagotchiState }>();
 
     public isBusy(uuid: string): boolean {
-        return this._activeAnimationTimers.has(uuid);
+        return this._activeAnimations.has(uuid);
+    }
+
+    public activeStatus(uuid: string): TamagotchiState | undefined {
+        return this._activeAnimations.get(uuid)?.status;
     }
 
     public static toPayload(pet: ITamagotchi, overrideStatus?: TamagotchiState): TamagotchiPayload {
@@ -228,10 +233,10 @@ export class TamagotchiService {
     }
 
     private _clearAnimationTimer(uuid: string) {
-        const existingTimer = this._activeAnimationTimers.get(uuid);
-        if (existingTimer) {
-            clearTimeout(existingTimer);
-            this._activeAnimationTimers.delete(uuid);
+        const existing = this._activeAnimations.get(uuid);
+        if (existing) {
+            clearTimeout(existing.timer);
+            this._activeAnimations.delete(uuid);
         }
     }
 
@@ -244,7 +249,7 @@ export class TamagotchiService {
         });
 
         const timer = setTimeout(async () => {
-            this._activeAnimationTimers.delete(uuid);
+            this._activeAnimations.delete(uuid);
             try {
                 const freshPet = await TamagotchiModel.findOne({ uuid });
                 if (freshPet && freshPet.status !== TamagotchiState.DEAD) {
@@ -258,7 +263,7 @@ export class TamagotchiService {
             }
         }, ANIMATION_DURATION_MS);
 
-        this._activeAnimationTimers.set(uuid, timer);
+        this._activeAnimations.set(uuid, { timer, status: transientStatus });
     }
 
     private async _executeAction(
