@@ -46,7 +46,7 @@ describe("matrixState schema defaults", () => {
         const user = new UserModel({ lastState: {} });
         expect(user.toObject().lastState).toEqual({
             global: { mode: "idle", brightness: 50 },
-            text: { text: "", align: "center", speed: 3, size: 3, color: [255, 255, 255] },
+            text: { text: "", align: "center", speed: 5, size: 3, color: [255, 255, 255] },
             image: { s3_key: "", fit: "contain" },
             clock: { color: [255, 255, 255] },
             music: { fullscreen: false },

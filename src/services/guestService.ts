@@ -17,7 +17,7 @@ const GUEST_NAME_SUFFIX_LENGTH = 4;
 const MAX_NAME_ATTEMPTS = 5;
 const SEED_STATE: Partial<MatrixState> = {
     global: { mode: "tamagotchi", brightness: 50 },
-    text: { text: "Hello!", align: "center", speed: 3, size: 3, color: [255, 255, 255] },
+    text: { text: "Hi!", align: "center", speed: 5, size: 3, color: [255, 255, 255] },
 };
 
 export type CreateGuestResult =

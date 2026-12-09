@@ -77,6 +77,7 @@ describe("RestTamagotchi", () => {
             const response = await request(testEnv.app).post("/tamagotchi/feed").expect(400);
 
             expect(response.body.data.message).toBe("Pet is currently busy");
+            expect(response.body.data.code).toBe("PET_BUSY");
         });
 
         it("should feed pet if not busy", async () => {
@@ -152,7 +153,7 @@ describe("RestTamagotchi", () => {
 
             const response = await request(testEnv.app).post(`/tamagotchi/${action}`).expect(400);
 
-            expect(response.body).toEqual({ ok: false, data: { message: "Pet is currently busy" } });
+            expect(response.body).toEqual({ ok: false, data: { message: "Pet is currently busy", code: "PET_BUSY" } });
             expect(mockTamagotchiService.isBusy).toHaveBeenCalledWith("test-user-uuid");
             expect(mockTamagotchiService[action]).not.toHaveBeenCalled();
         });

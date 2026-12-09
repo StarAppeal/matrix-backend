@@ -107,7 +107,7 @@ const matrixStateSchema = new Schema(
         text: {
             text: { type: String, maxlength: MAX_TEXT_LENGTH, default: "" },
             align: { type: String, enum: TEXT_ALIGNS, default: "center" },
-            speed: { type: Number, min: 0, max: 10, default: 3 },
+            speed: { type: Number, min: 0, max: 10, default: 5 },
             size: { type: Number, min: 1, max: 5, default: 3 },
             color: colorField(),
         },
