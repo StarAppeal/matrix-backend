@@ -37,7 +37,7 @@
         "geo-tz": "^8.1.10",
         "ipaddr.js": "^2.5.0",
         "jsonwebtoken": "^9.0.3",
-        "mongoose": "^8.24.7",
+        "mongoose": "^9.12.0",
         "multer": "^2.5.0",
         "openweather-api-node": "^3.1.5",
         "sharp": "^0.35.5",
